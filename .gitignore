@@ -1,0 +1,16 @@
+.godot/
+build/
+
+.idea/
+.vscode/
+.DS_Store
+._*
+
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
