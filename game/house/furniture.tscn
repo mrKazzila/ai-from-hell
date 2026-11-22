@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/house/furniture.gd" id="1_furniture"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_furniture"]
+resource_local_to_scene = true
+size = Vector2(32, 32)
+
+[node name="Furniture" type="StaticBody2D"]
+collision_layer = 17
+collision_mask = 0
+script = ExtResource("1_furniture")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_furniture")
+
+[node name="Visual" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+color = Color(0.458824, 0.396078, 0.309804, 1)
