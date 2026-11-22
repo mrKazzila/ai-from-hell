@@ -2,6 +2,9 @@ extends SceneTree
 
 const AI_AGENT_SCENE: PackedScene = preload("res://game/player/ai_agent.tscn")
 const ROUND_SCENE: PackedScene = preload("res://game/round/round.tscn")
+const NAVIGATION_PROBE_SCENE: PackedScene = preload("res://tests/fixtures/navigation_probe.tscn")
+const NavigationProbeScript = preload("res://tests/fixtures/navigation_probe.gd")
+const NavigationGeometryValidator = preload("res://tests/navigation_geometry_validator.gd")
 const PLAYER_INPUT_ACTIONS: Array[StringName] = [
 	&"move_left",
 	&"move_right",
@@ -36,6 +39,8 @@ func _run_tests() -> void:
 	await _run_test("player input exposes interaction intent", Callable(self, "_test_interaction_intent_api"))
 	await _run_test("interaction selection respects distance and action", Callable(self, "_test_interaction_selection"))
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
+	await _run_test("house has baked navigation geometry", Callable(self, "_test_navigation_geometry"))
+	await _run_test("navigation probe traverses Graybox route", Callable(self, "_test_navigation_route"))
 	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
 	await _run_test("sandbox escape uses a safe fallback", Callable(self, "_test_sandbox_escape_fallback"))
 	await _run_test("sandbox remains hidden when exits are blocked", Callable(self, "_test_sandbox_escape_blocked"))
@@ -194,6 +199,119 @@ func _test_round_contains_house() -> void:
 	_check_bool("reusable Device scene exists", ResourceLoader.exists("res://game/devices/device.tscn"), true)
 	_check_vector("agent starts inside Sandbox", agent.global_position, house.get_sandbox_entry_point().global_position)
 	_check_vector("fixed camera is centered on map", round.get_node("Camera2D").position, Vector2(480.0, 270.0))
+	round.queue_free()
+	await process_frame
+
+
+func _test_navigation_geometry() -> void:
+	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var house: House = round.get_node("House") as House
+	var navigation_region: NavigationRegion2D = house.get_node_or_null("NavigationRegion2D") as NavigationRegion2D
+	_check_bool("House has NavigationRegion2D", navigation_region != null, true)
+	if navigation_region == null:
+		round.queue_free()
+		return
+
+	var navigation_polygon: NavigationPolygon = navigation_region.navigation_polygon
+	_check_bool("navigation polygon is saved on the scene", navigation_polygon != null, true)
+	if navigation_polygon == null:
+		round.queue_free()
+		return
+	_check_bool("saved navigation polygon has walkable polygons", navigation_polygon.get_polygon_count() > 0, true)
+	var geometry_validator: NavigationGeometryValidator = NavigationGeometryValidator.new()
+	var fresh_navigation_polygon: NavigationPolygon = await geometry_validator.bake_from_house(self, house)
+	_check_bool(
+		"saved navigation geometry matches a fresh bake of House",
+		geometry_validator.geometry_signature(navigation_polygon)
+			== geometry_validator.geometry_signature(fresh_navigation_polygon),
+		true
+	)
+	var off_route_furniture: StaticBody2D = house.get_node("Furniture/BedroomBed") as StaticBody2D
+	off_route_furniture.position += Vector2(32.0, 0.0)
+	var mutated_navigation_polygon: NavigationPolygon = await geometry_validator.bake_from_house(self, house)
+	_check_bool(
+		"fresh bake detects off-route static geometry changes",
+		geometry_validator.geometry_signature(navigation_polygon)
+			!= geometry_validator.geometry_signature(mutated_navigation_polygon),
+		true
+	)
+	round.queue_free()
+	await process_frame
+
+
+func _test_navigation_route() -> void:
+	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var house: House = round.get_node("House") as House
+	var waypoint_container: Node = house.get_node_or_null("PatrolPoints")
+	_check_bool("House exposes the ordered PatrolPoints contract", waypoint_container != null, true)
+	if waypoint_container == null:
+		round.queue_free()
+		await process_frame
+		return
+	var waypoints: Array[Marker2D] = []
+	for child: Node in waypoint_container.get_children():
+		if child is Marker2D:
+			waypoints.append(child as Marker2D)
+	_check_bool("Graybox route has nine ordered waypoints", waypoints.size() == 9, true)
+	if waypoints.size() != 9:
+		round.queue_free()
+		await process_frame
+		return
+	var expected_waypoint_names: Array[StringName] = [
+		&"StudyExit",
+		&"StudyPassage",
+		&"KitchenPassage",
+		&"KitchenSouth",
+		&"LivingRoomSouth",
+		&"BedroomSouth",
+		&"AlternateStudySouth",
+		&"AlternateStudyNorth",
+		&"StudyReturn",
+	]
+	for waypoint_index: int in range(expected_waypoint_names.size()):
+		_check_bool(
+			"navigation waypoint order is stable",
+			waypoints[waypoint_index].name == expected_waypoint_names[waypoint_index],
+			true
+		)
+
+	var probe: NavigationProbeScript = NAVIGATION_PROBE_SCENE.instantiate() as NavigationProbeScript
+	probe.global_position = waypoints[0].global_position
+	round.add_child(probe)
+	probe.start_route(waypoints)
+	_check_bool("probe collides only with WorldSolid", probe.collision_mask == House.WORLD_SOLID_MASK, true)
+	_check_bool("probe does not block the player", probe.collision_layer == 0, true)
+	var viewport: Viewport = round.get_viewport()
+	var probe_remained_visible: bool = _canvas_item_fits_viewport(probe.get_node("Body") as CanvasItem, viewport)
+	for _frame_index: int in range(1200):
+		if probe.route_complete or probe.target_unreachable:
+			break
+		await physics_frame
+		probe_remained_visible = probe_remained_visible and _canvas_item_fits_viewport(
+			probe.get_node("Body") as CanvasItem, viewport
+		)
+
+	_check_bool("probe reaches the full room and alternate-return route", probe.route_complete, true)
+	_check_bool("probe reaches every route waypoint", probe.reached_waypoints == waypoints.size() - 1, true)
+	_check_bool("probe does not collide with walls or furniture", not probe.had_world_collision, true)
+	_check_bool("probe movement remains inside the rendered viewport", probe_remained_visible, true)
+	_check_bool(
+		"probe movement has no frame-sized jumps",
+		probe.max_frame_displacement <= NavigationProbeScript.MOVE_SPEED / float(Engine.physics_ticks_per_second) + 0.01,
+		true
+	)
+	var position_before_unreachable_target: Vector2 = probe.global_position
+	probe.set_target_position(Vector2(464.0, 272.0))
+	for _frame_index: int in range(60):
+		if probe.target_unreachable:
+			break
+		await physics_frame
+	_check_bool("solid-wall target is rejected", probe.target_unreachable, true)
+	_check_vector("unreachable target does not teleport probe", probe.global_position, position_before_unreachable_target, 0.01)
 	round.queue_free()
 	await process_frame
 
@@ -480,12 +598,55 @@ func _test_house_routes_and_blockers() -> void:
 func _test_spawn_points_fit_agent() -> void:
 	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
 	root.add_child(round)
-	await physics_frame
+	await _wait_physics_frames(2)
 	var house: House = round.get_node("House") as House
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var camera: Camera2D = round.get_node("Camera2D") as Camera2D
+	var viewport: Viewport = round.get_viewport()
+	_check_bool(
+		"all visible House geometry fits the rendered viewport",
+		_house_visuals_fit_viewport(house, viewport, true),
+		true
+	)
+	_check_vector("fixed camera centers the map", camera.position, Vector2(480.0, 270.0))
+	var patrol_points: Node = house.get_node_or_null("PatrolPoints")
+	_check_bool("PatrolPoints is present for viewport validation", patrol_points != null, true)
+	var route_in_viewport: bool = patrol_points != null
+	if patrol_points != null:
+		for waypoint: Node in patrol_points.get_children():
+			if waypoint is Marker2D:
+				route_in_viewport = route_in_viewport and _world_point_fits_viewport(
+					(waypoint as Marker2D).global_position, viewport
+				)
+	_check_bool("PatrolPoints stay inside the rendered viewport", route_in_viewport, true)
 	_check_bool("Sandbox entry fits agent body", agent.can_occupy_position(house.get_sandbox_entry_point().global_position), true)
 	_check_bool("Sandbox exit fits agent body", agent.can_occupy_position(house.get_sandbox_exit_point().global_position), true)
-	_check_bool("fallback exit fits agent body", agent.can_occupy_position(house.get_node("SpawnPoints/FallbackExit").global_position), true)
+	var fallback_exit: Marker2D = house.get_node("SpawnPoints/FallbackExit") as Marker2D
+	_check_bool("fallback exit fits agent body", agent.can_occupy_position(fallback_exit.global_position), true)
+	_check_bool(
+		"all Sandbox points are inside the rendered viewport",
+		_world_point_fits_viewport(house.get_sandbox_entry_point().global_position, viewport)
+			and _world_point_fits_viewport(house.get_sandbox_exit_point().global_position, viewport)
+			and _world_point_fits_viewport(fallback_exit.global_position, viewport),
+		true
+	)
+	camera.zoom = Vector2(2.0, 2.0)
+	await physics_frame
+	_check_bool(
+		"viewport validation detects camera zoom cropping House geometry",
+		not _house_visuals_fit_viewport(house, viewport),
+		true
+	)
+	camera.zoom = Vector2.ONE
+	await physics_frame
+	var sandbox_cell: Polygon2D = house.get_node("Sandbox/Cell") as Polygon2D
+	sandbox_cell.position.x += 1200.0
+	_check_bool(
+		"viewport validation detects a visual object moved out of frame",
+		not _house_visuals_fit_viewport(house, viewport),
+		true
+	)
+	sandbox_cell.position.x -= 1200.0
 	var furniture_blocks_agent: bool = false
 	for child: Node in house.get_node("Furniture").get_children():
 		if child is Furniture and not agent.can_occupy_position(child.global_position):
@@ -500,6 +661,84 @@ func _test_spawn_points_fit_agent() -> void:
 	_check_bool("wall rejects agent body", wall_blocks_agent, true)
 	round.queue_free()
 	await process_frame
+
+
+func _house_visuals_fit_viewport(house: Node, viewport: Viewport, report_outside_item: bool = false) -> bool:
+	var visible_visual_count: int = 0
+	for child: Node in house.find_children("*", "CanvasItem", true, false):
+		var canvas_item: CanvasItem = child as CanvasItem
+		if not canvas_item.is_visible_in_tree() or not _canvas_item_rect(canvas_item).has_area():
+			continue
+		visible_visual_count += 1
+		if not _canvas_item_fits_viewport(canvas_item, viewport):
+			if report_outside_item:
+				var visual_bounds: Rect2 = _transform_rect(
+					_canvas_item_rect(canvas_item), canvas_item.get_global_transform_with_canvas()
+				)
+				print(
+					"FAIL | House visual is outside the rendered viewport | item=%s | actual=%s | viewport=%s"
+					% [house.get_path_to(canvas_item), visual_bounds, viewport.get_visible_rect()]
+				)
+			return false
+	return visible_visual_count > 0
+
+
+func _canvas_item_fits_viewport(canvas_item: CanvasItem, viewport: Viewport) -> bool:
+	var local_rect: Rect2 = _canvas_item_rect(canvas_item)
+	if not local_rect.has_area():
+		return true
+	var canvas_transform: Transform2D = canvas_item.get_global_transform_with_canvas()
+	var screen_rect: Rect2 = _transform_rect(local_rect, canvas_transform)
+	return viewport.get_visible_rect().encloses(screen_rect)
+
+
+func _canvas_item_rect(canvas_item: CanvasItem) -> Rect2:
+	if canvas_item is TileMapLayer:
+		var tile_layer: TileMapLayer = canvas_item as TileMapLayer
+		var used_rect: Rect2i = tile_layer.get_used_rect()
+		if used_rect.has_area() and tile_layer.tile_set != null:
+			var half_tile_size: Vector2 = Vector2(tile_layer.tile_set.tile_size) * 0.5
+			var first_cell: Vector2 = tile_layer.map_to_local(used_rect.position) - half_tile_size
+			var last_cell: Vector2 = tile_layer.map_to_local(used_rect.end - Vector2i.ONE) + half_tile_size
+			return Rect2(first_cell, last_cell - first_cell)
+		return Rect2()
+	if canvas_item is Polygon2D:
+		return _points_rect((canvas_item as Polygon2D).polygon)
+	if canvas_item is Line2D:
+		var line: Line2D = canvas_item as Line2D
+		return _points_rect(line.points).grow(line.width * 0.5)
+	if canvas_item is Control:
+		var control: Control = canvas_item as Control
+		return Rect2(Vector2.ZERO, control.size)
+	if canvas_item is Sprite2D:
+		return (canvas_item as Sprite2D).get_rect()
+	return Rect2()
+
+
+func _points_rect(points: PackedVector2Array) -> Rect2:
+	if points.is_empty():
+		return Rect2()
+	var points_rect: Rect2 = Rect2(points[0], Vector2.ZERO)
+	for point: Vector2 in points:
+		points_rect = points_rect.expand(point)
+	return points_rect
+
+
+func _transform_rect(rect: Rect2, transform: Transform2D) -> Rect2:
+	var first_corner: Vector2 = transform * rect.position
+	var transformed_rect: Rect2 = Rect2(first_corner, Vector2.ZERO)
+	for corner: Vector2 in [
+		rect.position + Vector2(rect.size.x, 0.0),
+		rect.position + Vector2(0.0, rect.size.y),
+		rect.end,
+	]:
+		transformed_rect = transformed_rect.expand(transform * corner)
+	return transformed_rect
+
+
+func _world_point_fits_viewport(world_position: Vector2, viewport: Viewport) -> bool:
+	var screen_position: Vector2 = viewport.get_canvas_transform() * world_position
+	return viewport.get_visible_rect().has_point(screen_position)
 
 
 func _can_travel(agent: AIAgent, start: Vector2, end: Vector2) -> bool:

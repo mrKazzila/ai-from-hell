@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://game/house/furniture.gd" id="4_a74jl"]
 [ext_resource type="Script" path="res://game/interaction/interaction_target.gd" id="5_interaction_target"]
 [ext_resource type="PackedScene" path="res://game/devices/device.tscn" id="6_device"]
+[ext_resource type="NavigationPolygon" path="res://game/house/house_navigation.tres" id="7_navigation"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gnnhm"]
 size = Vector2(960, 32)
@@ -199,6 +200,9 @@ script = ExtResource("4_a74jl")
 footprint = Vector2(80, 40)
 surface_color = Color(0.462745, 0.396078, 0.317647, 1)
 
+[node name="NavigationRegion2D" type="NavigationRegion2D" parent="."]
+navigation_polygon = ExtResource("7_navigation")
+
 [node name="Sandbox" type="Node2D" parent="." unique_id=1060365611]
 position = Vector2(112, 112)
 
@@ -299,4 +303,33 @@ shape = SubResource("CircleShape2D_sandbox_interaction")
 position = Vector2(320, 160)
 
 [node name="DeveloperStart" type="Marker2D" parent="SpawnPoints" unique_id=2057751168]
+position = Vector2(320, 160)
+
+[node name="PatrolPoints" type="Node2D" parent="."]
+
+[node name="StudyExit" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(224, 112)
+
+[node name="StudyPassage" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(320, 160)
+
+[node name="KitchenPassage" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(560, 160)
+
+[node name="KitchenSouth" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(704, 160)
+
+[node name="LivingRoomSouth" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(704, 384)
+
+[node name="BedroomSouth" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(320, 384)
+
+[node name="AlternateStudySouth" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(224, 384)
+
+[node name="AlternateStudyNorth" type="Marker2D" parent="PatrolPoints"]
+position = Vector2(224, 160)
+
+[node name="StudyReturn" type="Marker2D" parent="PatrolPoints"]
 position = Vector2(320, 160)
