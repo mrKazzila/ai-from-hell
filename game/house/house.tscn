@@ -4,6 +4,8 @@
 [ext_resource type="TileSet" path="res://game/house/graybox_tileset.tres" id="2_tileset"]
 [ext_resource type="PackedScene" path="res://game/house/furniture.tscn" id="3_furniture"]
 [ext_resource type="Script" path="res://game/house/furniture.gd" id="4_a74jl"]
+[ext_resource type="Script" path="res://game/interaction/interaction_target.gd" id="5_interaction_target"]
+[ext_resource type="PackedScene" path="res://game/devices/device.tscn" id="6_device"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gnnhm"]
 size = Vector2(960, 32)
@@ -34,6 +36,9 @@ size = Vector2(416, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_r301v"]
 size = Vector2(192, 32)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_sandbox_interaction"]
+radius = 24.0
 
 [node name="House" type="Node2D" unique_id=411772016]
 script = ExtResource("1_house")
@@ -273,6 +278,25 @@ position = Vector2(224, 112)
 
 [node name="FallbackExit" type="Marker2D" parent="SpawnPoints" unique_id=599720014]
 position = Vector2(256, 112)
+
+[node name="InteractionTargets" type="Node2D" parent="."]
+
+[node name="SandboxExitTarget" type="Area2D" parent="InteractionTargets"]
+position = Vector2(152, 112)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("5_interaction_target")
+target_id = &"sandbox_exit"
+display_name = "Sandbox Exit"
+interaction_prompt = "[E] Escape Sandbox"
+highlight_radius = 20.0
+interact_available = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionTargets/SandboxExitTarget"]
+shape = SubResource("CircleShape2D_sandbox_interaction")
+
+[node name="TestDevice" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(320, 160)
 
 [node name="DeveloperStart" type="Marker2D" parent="SpawnPoints" unique_id=2057751168]
 position = Vector2(320, 160)

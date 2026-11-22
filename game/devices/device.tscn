@@ -1,0 +1,30 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/devices/device.gd" id="1_device"]
+[ext_resource type="Resource" path="res://game/content/devices/test_device.tres" id="2_definition"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_interaction"]
+radius = 32.0
+
+[node name="Device" type="Area2D"]
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("1_device")
+definition = ExtResource("2_definition")
+interact_available = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_interaction")
+
+[node name="Visual" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-12, -12, 12, -12, 12, 12, -12, 12)
+color = Color(0.35, 0.55, 0.68, 1)
+
+[node name="StatusLabel" type="Label" parent="."]
+offset_left = -26.0
+offset_top = 15.0
+offset_right = 27.0
+offset_bottom = 30.0
+theme_override_font_sizes/font_size = 8
+text = "OFFLINE"
+horizontal_alignment = 1

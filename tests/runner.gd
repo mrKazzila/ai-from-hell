@@ -2,11 +2,13 @@ extends SceneTree
 
 const AI_AGENT_SCENE: PackedScene = preload("res://game/player/ai_agent.tscn")
 const ROUND_SCENE: PackedScene = preload("res://game/round/round.tscn")
-const MOVEMENT_ACTIONS: Array[StringName] = [
+const PLAYER_INPUT_ACTIONS: Array[StringName] = [
 	&"move_left",
 	&"move_right",
 	&"move_up",
 	&"move_down",
+	&"interact",
+	&"mimic",
 ]
 const PHYSICS_FRAMES_PER_SAMPLE: int = 8
 
@@ -14,6 +16,7 @@ var _tests_run: int = 0
 var _checks_run: int = 0
 var _failures: int = 0
 var _player_input: PlayerInput
+var _last_action_target_id: StringName
 
 
 func _initialize() -> void:
@@ -21,7 +24,7 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
-	print("Running movement tests")
+	print("Running movement and interaction tests")
 	_player_input = PlayerInput.new()
 	root.add_child(_player_input)
 
@@ -30,13 +33,20 @@ func _run_tests() -> void:
 	await _run_test("diagonal input is normalized", Callable(self, "_test_diagonal_input"))
 	await _run_test("diagonal movement does not increase speed", Callable(self, "_test_movement_speed"))
 	await _run_test("movement stops without input", Callable(self, "_test_stops_without_input"))
+	await _run_test("player input exposes interaction intent", Callable(self, "_test_interaction_intent_api"))
+	await _run_test("interaction selection respects distance and action", Callable(self, "_test_interaction_selection"))
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
+	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
+	await _run_test("sandbox escape uses a safe fallback", Callable(self, "_test_sandbox_escape_fallback"))
+	await _run_test("sandbox remains hidden when exits are blocked", Callable(self, "_test_sandbox_escape_blocked"))
+	await _run_test("device interaction is intentional and visual", Callable(self, "_test_device_interaction"))
+	await _run_test("round syncs action targets and HUD", Callable(self, "_test_round_action_hud"))
 	await _run_test("wall collision shapes have explicit names", Callable(self, "_test_wall_collision_shape_names"))
 	await _run_test("agent has a physical body shape", Callable(self, "_test_agent_has_collision_shape"))
 	await _run_test("graybox ring routes and blockers", Callable(self, "_test_house_routes_and_blockers"))
 	await _run_test("sandbox spawn points fit the agent", Callable(self, "_test_spawn_points_fit_agent"))
 
-	_release_movement_actions()
+	_release_input_actions()
 	_player_input.queue_free()
 	print("RESULT | tests=%d | checks=%d | failures=%d" % [_tests_run, _checks_run, _failures])
 	quit(0 if _failures == 0 else 1)
@@ -49,44 +59,44 @@ func _run_test(test_name: String, test: Callable) -> void:
 
 
 func _test_neutral_input() -> void:
-	_release_movement_actions()
+	_release_input_actions()
 	_check_vector("neutral movement vector", _player_input.get_movement_vector(), Vector2.ZERO)
 
 
 func _test_cardinal_input() -> void:
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_left")
 	_check_vector("left movement vector", _player_input.get_movement_vector(), Vector2.LEFT)
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_right")
 	_check_vector("right movement vector", _player_input.get_movement_vector(), Vector2.RIGHT)
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_up")
 	_check_vector("up movement vector", _player_input.get_movement_vector(), Vector2.UP)
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_down")
 	_check_vector("down movement vector", _player_input.get_movement_vector(), Vector2.DOWN)
-	_release_movement_actions()
+	_release_input_actions()
 
 
 func _test_diagonal_input() -> void:
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_left")
 	Input.action_press(&"move_up")
 	_check_vector("left-up movement vector", _player_input.get_movement_vector(), Vector2(-1.0, -1.0).normalized())
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_right")
 	Input.action_press(&"move_up")
 	_check_vector("right-up movement vector", _player_input.get_movement_vector(), Vector2(1.0, -1.0).normalized())
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_right")
 	Input.action_press(&"move_down")
 	_check_vector("right-down movement vector", _player_input.get_movement_vector(), Vector2(1.0, 1.0).normalized())
-	_release_movement_actions()
+	_release_input_actions()
 	Input.action_press(&"move_left")
 	Input.action_press(&"move_down")
 	_check_vector("left-down movement vector", _player_input.get_movement_vector(), Vector2(-1.0, 1.0).normalized())
-	_release_movement_actions()
+	_release_input_actions()
 
 
 func _test_movement_speed() -> void:
@@ -96,7 +106,7 @@ func _test_movement_speed() -> void:
 
 
 func _test_stops_without_input() -> void:
-	_release_movement_actions()
+	_release_input_actions()
 	var agent: AIAgent = AI_AGENT_SCENE.instantiate() as AIAgent
 	root.add_child(agent)
 	await _wait_physics_frames(1)
@@ -108,6 +118,71 @@ func _test_stops_without_input() -> void:
 	await process_frame
 
 
+func _test_interaction_intent_api() -> void:
+	_check_bool("PlayerInput exposes interaction intent", _player_input.has_method("get_interaction_intent"), true)
+	if not _player_input.has_method("get_interaction_intent"):
+		return
+
+	_release_input_actions()
+	_check_bool("neutral interaction intent", _player_input.get_interaction_intent() == &"", true)
+	Input.action_press(&"interact")
+	_check_bool("E reports interaction intent", _player_input.get_interaction_intent() == &"interact", true)
+	_check_bool("held E does not emit a second intent", _player_input.get_interaction_intent() == &"", true)
+	await _wait_physics_frames(3)
+	_check_bool("held E remains one intent across physics steps", _player_input.get_interaction_intent() == &"", true)
+	_release_input_actions()
+	await process_frame
+	_check_bool("released E clears the intent latch", _player_input.get_interaction_intent() == &"", true)
+	Input.action_press(&"mimic")
+	_check_bool("Space reports mimic intent", _player_input.get_interaction_intent() == &"mimic", true)
+	Input.action_press(&"interact")
+	_check_bool("holding Space does not block a new E press", _player_input.get_interaction_intent() == &"interact", true)
+	_release_input_actions()
+
+
+func _test_interaction_selection() -> void:
+	_release_input_actions()
+	var agent: AIAgent = AI_AGENT_SCENE.instantiate() as AIAgent
+	agent.global_position = Vector2(500.0, 300.0)
+	agent.set_physics_process(false)
+	root.add_child(agent)
+	var beta: InteractionTarget = _make_interaction_target(&"beta", Vector2(516.0, 300.0), true, false)
+	var alpha: InteractionTarget = _make_interaction_target(&"alpha", Vector2(484.0, 300.0), true, false)
+	var gamma: InteractionTarget = _make_interaction_target(&"gamma", Vector2(505.0, 300.0), true, false)
+	var delta: InteractionTarget = _make_interaction_target(&"delta", Vector2(550.0, 300.0), true, false)
+	await _wait_physics_frames(2)
+
+	var candidates: Array[InteractionTarget] = [beta, alpha, gamma, delta]
+	_check_bool(
+		"closest available target wins",
+		InteractionSelector.find_nearest(candidates, agent, InteractionTarget.INTERACT_ACTION) == gamma,
+		true
+	)
+	_check_bool(
+		"targets outside the interaction zone are ignored",
+		InteractionSelector.find_nearest([delta], agent, InteractionTarget.INTERACT_ACTION) == null,
+		true
+	)
+	gamma.interact_available = false
+	_check_bool(
+		"equal distances resolve by stable target ID",
+		InteractionSelector.find_nearest(candidates, agent, InteractionTarget.INTERACT_ACTION) == alpha,
+		true
+	)
+	beta.mimic_available = true
+	_check_bool(
+		"action availability is independent",
+		InteractionSelector.find_nearest(candidates, agent, InteractionTarget.MIMIC_ACTION) == beta,
+		true
+	)
+	_check_bool("unavailable action is rejected", not alpha.request_action(InteractionTarget.MIMIC_ACTION), true)
+
+	for target: InteractionTarget in candidates:
+		target.queue_free()
+	agent.queue_free()
+	await process_frame
+
+
 func _test_round_contains_house() -> void:
 	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
 	root.add_child(round)
@@ -115,10 +190,229 @@ func _test_round_contains_house() -> void:
 	var house: House = round.get_node("House") as House
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	_check_bool("round contains House", house != null, true)
-	_check_vector("agent starts by Sandbox exit", agent.global_position, house.get_sandbox_exit_point().global_position)
+	_check_bool("House exposes interaction targets", house.has_method("get_interaction_targets"), true)
+	_check_bool("reusable Device scene exists", ResourceLoader.exists("res://game/devices/device.tscn"), true)
+	_check_vector("agent starts inside Sandbox", agent.global_position, house.get_sandbox_entry_point().global_position)
 	_check_vector("fixed camera is centered on map", round.get_node("Camera2D").position, Vector2(480.0, 270.0))
 	round.queue_free()
 	await process_frame
+
+
+func _test_sandbox_start_and_escape() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var interaction_prompt: Label = round.get_node("Interface/HUD/InteractionPrompt") as Label
+	var objective_label: Label = round.get_node("Interface/HUD/ObjectiveLabel") as Label
+	_check_bool("round begins In Sandbox", agent.is_in_sandbox(), true)
+	_check_bool("initial objective names Sandbox escape", objective_label.text == "Escape the Sandbox", true)
+	_check_bool("E outside exit zone does not escape", not round.request_interaction(), true)
+	_check_bool("Space is unavailable in Sandbox", not round.request_mimic(), true)
+
+	Input.action_press(&"move_left")
+	await _wait_physics_frames(30)
+	Input.action_release(&"move_left")
+	_check_bool("movement remains inside Sandbox bounds", house.get_sandbox_bounds().has_point(agent.global_position), true)
+	_check_bool("Sandbox start movement cannot leave state", agent.is_in_sandbox(), true)
+
+	Input.action_press(&"move_right")
+	await _wait_physics_frames(40)
+	Input.action_release(&"move_right")
+	await physics_frame
+	var exit_target: InteractionTarget = round.get_nearest_target(InteractionTarget.INTERACT_ACTION)
+	_check_bool("exit becomes selected inside its zone", exit_target != null and exit_target.target_id == &"sandbox_exit", true)
+	_check_bool("available exit prompt is visible", interaction_prompt.visible and interaction_prompt.text == "[E] Escape Sandbox", true)
+	Input.action_press(&"interact")
+	await physics_frame
+	Input.action_release(&"interact")
+	await physics_frame
+	_check_bool("E changes state to Free", not agent.is_in_sandbox(), true)
+	_check_vector("E uses the clear exit point", agent.global_position, house.get_sandbox_exit_point().global_position)
+	_check_bool("objective changes after escape", objective_label.text == "Enrage the Developer", true)
+	round.queue_free()
+	await process_frame
+	_release_input_actions()
+
+
+func _test_sandbox_escape_fallback() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var house: House = round.get_node("House") as House
+	var blocker: StaticBody2D = StaticBody2D.new()
+	blocker.position = house.get_sandbox_exit_point().position
+	blocker.collision_layer = House.WORLD_SOLID_MASK
+	var blocker_shape: CollisionShape2D = CollisionShape2D.new()
+	var blocker_circle: CircleShape2D = CircleShape2D.new()
+	blocker_circle.radius = 12.0
+	blocker_shape.shape = blocker_circle
+	blocker.add_child(blocker_shape)
+	house.add_child(blocker)
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool(
+		"blocked exit is rejected by occupancy check",
+		not agent.can_occupy_position(house.get_sandbox_exit_point().global_position),
+		true
+	)
+	_check_bool(
+		"intentional E uses safe fallback",
+		round.request_interaction(),
+		true
+	)
+	_check_bool("fallback transition reaches Free", not agent.is_in_sandbox(), true)
+	_check_vector("fallback exit position", agent.global_position, house.get_sandbox_fallback_exit_point().global_position)
+	round.queue_free()
+	await process_frame
+
+
+func _test_sandbox_escape_blocked() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var house: House = round.get_node("House") as House
+	var exit_points: Array[Marker2D] = [
+		house.get_sandbox_exit_point(), house.get_sandbox_fallback_exit_point()
+	]
+	for exit_point: Marker2D in exit_points:
+		var blocker: StaticBody2D = StaticBody2D.new()
+		blocker.position = exit_point.position
+		blocker.collision_layer = House.WORLD_SOLID_MASK
+		var blocker_shape: CollisionShape2D = CollisionShape2D.new()
+		var blocker_circle: CircleShape2D = CircleShape2D.new()
+		blocker_circle.radius = 12.0
+		blocker_shape.shape = blocker_circle
+		blocker.add_child(blocker_shape)
+		house.add_child(blocker)
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("primary Sandbox exit is blocked", not agent.can_occupy_position(exit_points[0].global_position), true)
+	_check_bool("fallback Sandbox exit is blocked", not agent.can_occupy_position(exit_points[1].global_position), true)
+	_check_bool("E cannot leave when every point is occupied", not round.request_interaction(), true)
+	_check_bool("blocked exit preserves Sandbox state", agent.is_in_sandbox(), true)
+	_check_bool("blocked exit keeps AI hidden", not agent.get_collision_layer_value(2), true)
+	round.queue_free()
+	await process_frame
+
+
+func _test_device_interaction() -> void:
+	_release_input_actions()
+	await process_frame
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool(
+		"exit is selectable before first E",
+		round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == exit_target,
+		true
+	)
+	_check_bool(
+		"RoundController accepts escape E",
+		round.request_interaction(),
+		true
+	)
+	_check_bool("first E leaves Sandbox", not agent.is_in_sandbox(), true)
+	agent.global_position = device.global_position
+	await _wait_physics_frames(3)
+	_check_bool("leaving alone does not activate Device", device.interaction_count == 0, true)
+	_check_bool("device prompt appears when available", round.get_node("Interface/HUD/InteractionPrompt").visible, true)
+
+	_check_bool(
+		"RoundController accepts Device E",
+		round.request_interaction(),
+		true
+	)
+	_check_bool("E activates Device once", device.interaction_count == 1, true)
+	_check_bool("Device shows visual feedback", device.get_node("StatusLabel").text == "ONLINE", true)
+	_check_bool(
+		"Space is rejected for non-Mimic Device",
+		not round.request_mimic(),
+		true
+	)
+	_check_bool("Space does not activate non-Mimic Device", device.interaction_count == 1, true)
+	_check_bool(
+		"device prompt does not advertise unavailable Mimic",
+		round.get_node("Interface/HUD/InteractionPrompt").text == "[E] Interact with Test Device",
+		true
+	)
+	round.queue_free()
+	await process_frame
+	_release_input_actions()
+
+
+func _test_round_action_hud() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	var hud: Control = round.get_node("Interface/HUD") as Control
+	var interact_prompt: Label = hud.get_node("InteractionPrompt") as Label
+	var mimic_prompt: Label = hud.get_node_or_null("MimicPrompt") as Label
+	_check_bool("Sandbox AI is absent from Player layer", not agent.get_collision_layer_value(2), true)
+	_check_bool("Sandbox exit is on Interaction layer", exit_target.get_collision_layer_value(4), true)
+	_check_bool("device zone is on Interaction layer", device.get_collision_layer_value(4), true)
+
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Interaction-layer query finds Sandbox exit", round.request_interaction(), true)
+	_check_bool("released AI returns to Player layer", agent.get_collision_layer_value(2), true)
+	var mimic_target: InteractionTarget = _make_interaction_target(
+		&"review_mimic", device.position + Vector2(24.0, 0.0), false, true
+	)
+	mimic_target.mimic_prompt = "[Space] Hide in Test Mimic"
+	mimic_target.reparent(house.get_node("InteractionTargets"))
+	await _wait_physics_frames(2)
+	agent.global_position = device.global_position
+	await _wait_physics_frames(2)
+	_check_bool("E selects the device", round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == device, true)
+	_check_bool("Space selects the mimic target", round.get_nearest_target(InteractionTarget.MIMIC_ACTION) == mimic_target, true)
+	_check_bool("separate E and Space targets are both highlighted", device._highlighted and mimic_target._highlighted, true)
+	_check_bool("E prompt names its selected target", interact_prompt.visible and "Test Device" in interact_prompt.text, true)
+	_check_bool(
+		"Space prompt names its selected target",
+		mimic_prompt != null and mimic_prompt.visible and mimic_target.mimic_prompt in mimic_prompt.text,
+		true
+	)
+	mimic_target.action_requested.connect(_record_action_target.bind(mimic_target.target_id))
+	_last_action_target_id = &""
+	_check_bool("Space request succeeds", round.request_mimic(), true)
+	_check_bool("Space request reaches its selected target", _last_action_target_id == mimic_target.target_id, true)
+
+	mimic_target.mimic_available = false
+	device.mimic_available = true
+	device.mimic_prompt = "[Space] Hide in Test Device"
+	await _wait_physics_frames(2)
+	_check_bool("shared E and Space target is selected", round.get_nearest_target(InteractionTarget.MIMIC_ACTION) == device, true)
+	_check_bool("shared target displays both action prompts", interact_prompt.visible and mimic_prompt != null and mimic_prompt.visible, true)
+	_check_bool("shared target remains highlighted once", device._highlighted, true)
+	device.mimic_available = false
+
+	agent.global_position = Vector2(540.0, 360.0)
+	await _wait_physics_frames(2)
+	_check_bool("out-of-range E prompt is cleared", not interact_prompt.visible, true)
+	_check_bool("out-of-range Space prompt is cleared", mimic_prompt == null or not mimic_prompt.visible, true)
+	_check_bool("out-of-range targets are unhighlighted", not device._highlighted and not mimic_target._highlighted, true)
+	mimic_target.queue_free()
+	round.queue_free()
+	await process_frame
+	_release_input_actions()
 
 
 func _test_wall_collision_shape_names() -> void:
@@ -212,8 +506,31 @@ func _can_travel(agent: AIAgent, start: Vector2, end: Vector2) -> bool:
 	return not agent.test_move(Transform2D(0.0, start), end - start)
 
 
+func _make_interaction_target(
+	target_id: StringName, position: Vector2, can_interact: bool, can_mimic: bool
+) -> InteractionTarget:
+	var target: InteractionTarget = InteractionTarget.new()
+	target.target_id = target_id
+	target.position = position
+	target.set_collision_layer_value(4, true)
+	target.collision_mask = 2
+	target.interact_available = can_interact
+	target.mimic_available = can_mimic
+	var collision_shape: CollisionShape2D = CollisionShape2D.new()
+	var interaction_shape: CircleShape2D = CircleShape2D.new()
+	interaction_shape.radius = 32.0
+	collision_shape.shape = interaction_shape
+	target.add_child(collision_shape)
+	root.add_child(target)
+	return target
+
+
+func _record_action_target(_action: StringName, target_id: StringName) -> void:
+	_last_action_target_id = target_id
+
+
 func _measure_distance(horizontal_action: StringName, vertical_action: StringName = &"") -> float:
-	_release_movement_actions()
+	_release_input_actions()
 	var agent: AIAgent = AI_AGENT_SCENE.instantiate() as AIAgent
 	root.add_child(agent)
 	await process_frame
@@ -225,7 +542,7 @@ func _measure_distance(horizontal_action: StringName, vertical_action: StringNam
 	var distance: float = agent.global_position.distance_to(start_position)
 	_check_float("movement speed", agent.velocity.length(), AIAgent.MOVE_SPEED, 0.01)
 	_check_bool("agent moved", distance > 0.0, true)
-	_release_movement_actions()
+	_release_input_actions()
 	agent.queue_free()
 	await process_frame
 	return distance
@@ -236,8 +553,8 @@ func _wait_physics_frames(frame_count: int) -> void:
 		await physics_frame
 
 
-func _release_movement_actions() -> void:
-	for action: StringName in MOVEMENT_ACTIONS:
+func _release_input_actions() -> void:
+	for action: StringName in PLAYER_INPUT_ACTIONS:
 		Input.action_release(action)
 
 
