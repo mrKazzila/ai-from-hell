@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DeveloperProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/developer/developer_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+patrol_interval_seconds = 20.0
+movement_speed_multiplier = 0.55
+chase_speed_multiplier = 0.8
+vision_distance = 160.0
+vision_half_angle_degrees = 45.0
+detection_duration_seconds = 0.4
+capture_distance = 16.0

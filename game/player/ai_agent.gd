@@ -99,6 +99,22 @@ func release_from_sandbox(spawn_position: Vector2) -> bool:
 	return true
 
 
+func mark_captured() -> void:
+	if location_state != LocationState.FREE:
+		return
+	location_state = LocationState.CAPTURED
+	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
+	velocity = Vector2.ZERO
+	_clear_current_action()
+
+
+func return_captured_to_sandbox(bounds: Rect2, spawn_position: Vector2) -> void:
+	if location_state != LocationState.CAPTURED:
+		return
+	global_position = spawn_position
+	confine_to_sandbox(bounds)
+
+
 func is_in_sandbox() -> bool:
 	return location_state == LocationState.IN_SANDBOX
 

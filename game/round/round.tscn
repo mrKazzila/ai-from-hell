@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://game/round/round.gd" id="1_round"]
 [ext_resource type="PackedScene" path="res://game/house/house.tscn" id="2_house"]
 [ext_resource type="PackedScene" path="res://game/player/ai_agent.tscn" id="3_ai_agent"]
 [ext_resource type="Script" path="res://game/round/round_hud.gd" id="4_round_hud"]
+[ext_resource type="PackedScene" path="res://game/developer/developer.tscn" id="5_developer"]
 
 [node name="Round" type="Node2D"]
 script = ExtResource("1_round")
@@ -13,6 +14,8 @@ script = ExtResource("1_round")
 [node name="Actors" type="Node2D" parent="."]
 
 [node name="AIAgent" parent="Actors" instance=ExtResource("3_ai_agent")]
+
+[node name="Developer" parent="Actors" instance=ExtResource("5_developer")]
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(480, 270)

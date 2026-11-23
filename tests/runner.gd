@@ -41,6 +41,10 @@ func _run_tests() -> void:
 	await _run_test("player input exposes interaction intent", Callable(self, "_test_interaction_intent_api"))
 	await _run_test("interaction selection respects distance and action", Callable(self, "_test_interaction_selection"))
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
+	await _run_test("Developer starts at its work point", Callable(self, "_test_developer_work_start"))
+	await _run_test("Developer patrols and returns to Work", Callable(self, "_test_developer_patrol_route"))
+	await _run_test("pause freezes the Developer patrol interval", Callable(self, "_test_developer_pause"))
+	await _run_test("Developer skips unreachable patrol points without teleporting", Callable(self, "_test_developer_unreachable_target"))
 	await _run_test("RoundClock tracks and stops active time", Callable(self, "_test_round_clock"))
 	await _run_test("RoundRules prioritize capture and gate victories", Callable(self, "_test_round_rules"))
 	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
@@ -54,6 +58,12 @@ func _run_tests() -> void:
 	await _run_test("Sandbox return before the threshold is temporary", Callable(self, "_test_early_sandbox_return"))
 	await _run_test("100 percent anger wins only on Sandbox return", Callable(self, "_test_ordinary_win"))
 	await _run_test("capture notification respects pause", Callable(self, "_test_capture_notification_pause"))
+	await _run_test("captured AI returns to Sandbox after capture", Callable(self, "_test_capture_return_presentation"))
+	await _run_test("capture return fallback still finishes once", Callable(self, "_test_capture_return_fallback"))
+	await _run_test("Developer stays in Patrol while returning to Work", Callable(self, "_test_developer_return_to_work"))
+	await _run_test("witnessed Sandbox entry ends Chase and relays detection", Callable(self, "_test_witnessed_sandbox_entry"))
+	await _run_test("Developer perception requires continuous clear vision", Callable(self, "_test_developer_perception"))
+	await _run_test("Developer captures only free agents through clear space", Callable(self, "_test_developer_capture"))
 	await _run_test("App replaces Round with a fresh instance", Callable(self, "_test_round_restart"))
 	await _run_test("round syncs action targets and HUD", Callable(self, "_test_round_action_hud"))
 	await _run_test("wall collision shapes have explicit names", Callable(self, "_test_wall_collision_shape_names"))
@@ -210,6 +220,138 @@ func _test_round_contains_house() -> void:
 	_check_vector("fixed camera is centered on map", round.get_node("Camera2D").position, Vector2(480.0, 270.0))
 	round.queue_free()
 	await process_frame
+
+
+func _test_developer_work_start() -> void:
+	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
+	root.add_child(round)
+	await physics_frame
+	var developer: Node = round.get_node_or_null("Actors/Developer")
+	var house: House = round.get_node("House") as House
+	var developer_start: Marker2D = house.get_node("SpawnPoints/DeveloperStart") as Marker2D
+	_check_bool("round creates a CharacterBody2D Developer", developer is CharacterBody2D, true)
+	if developer is CharacterBody2D:
+		_check_bool("Developer starts in Work state", (developer as Developer).brain.state == DeveloperBrain.State.WORK, true)
+		_check_vector(
+			"Developer starts at the House work point",
+			(developer as CharacterBody2D).global_position,
+			developer_start.global_position
+		)
+	round.queue_free()
+	await process_frame
+
+
+func _test_developer_patrol_route() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var navigation_agent: NavigationAgent2D = developer.get_node("NavigationAgent2D") as NavigationAgent2D
+	var patrol_points: Array[Marker2D] = house.get_patrol_points()
+	var start_position: Vector2 = house.get_developer_start_point().global_position
+	var max_frame_displacement: float = 0.0
+
+	round.advance_gameplay(developer.balance_profile.patrol_interval_seconds)
+	_check_bool("Calm Developer leaves Work for Patrol", developer.brain.state == DeveloperBrain.State.PATROL, true)
+	for waypoint: Marker2D in patrol_points:
+		_check_vector("Developer selects the next ordered patrol point", developer.brain.current_target_position, waypoint.global_position)
+		var waypoint_reached: bool = false
+		for _frame_index: int in range(600):
+			if (
+				developer.brain.state != DeveloperBrain.State.PATROL
+				or developer.brain.current_target_position.distance_to(waypoint.global_position) > 0.1
+			):
+				waypoint_reached = true
+				break
+			var previous_position: Vector2 = developer.global_position
+			await physics_frame
+			max_frame_displacement = maxf(
+				max_frame_displacement,
+				developer.global_position.distance_to(previous_position)
+			)
+		_check_bool("Developer physically reaches each patrol point", waypoint_reached, true)
+		_check_bool(
+			"Developer stops near each patrol point",
+			developer.global_position.distance_to(waypoint.global_position)
+				<= navigation_agent.target_desired_distance + 0.1,
+			true
+		)
+
+	for _frame_index: int in range(600):
+		if developer.brain.state == DeveloperBrain.State.WORK:
+			break
+		var previous_position: Vector2 = developer.global_position
+		await physics_frame
+		max_frame_displacement = maxf(
+			max_frame_displacement,
+			developer.global_position.distance_to(previous_position)
+		)
+	_check_bool("patrol cycle returns Developer to Work", developer.brain.state == DeveloperBrain.State.WORK, true)
+	_check_bool("Developer walks back to its work point", developer.global_position.distance_to(start_position) <= 8.1, true)
+	_check_bool("Developer stops moving after reaching Work", developer.velocity.is_zero_approx(), true)
+	_check_bool(
+		"Developer movement has no frame-sized jumps",
+		max_frame_displacement <= developer.balance_profile.movement_speed_multiplier * AIAgent.MOVE_SPEED
+			/ float(Engine.physics_ticks_per_second) + 0.02,
+		true
+	)
+	await _round_cleanup(round)
+
+
+func _test_developer_pause() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	round.advance_gameplay(10.0)
+	_check_bool("Developer waits before the patrol interval", developer.brain.state == DeveloperBrain.State.WORK, true)
+	paused = true
+	round.advance_gameplay(40.0)
+	paused = false
+	_check_bool("paused gameplay does not advance Developer schedule", developer.brain.state == DeveloperBrain.State.WORK, true)
+	round.advance_gameplay(9.9)
+	_check_bool("Developer remains at Work before the active interval ends", developer.brain.state == DeveloperBrain.State.WORK, true)
+	round.advance_gameplay(0.1)
+	_check_bool("Developer starts Patrol after 20 active seconds", developer.brain.state == DeveloperBrain.State.PATROL, true)
+	await _round_cleanup(round)
+
+
+func _test_developer_unreachable_target() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var patrol_points: Array[Marker2D] = house.get_patrol_points()
+	var impossible_target: Vector2 = Vector2(464.0, 272.0)
+	patrol_points[0].global_position = impossible_target
+	developer.start_at(house.get_developer_start_point().global_position, patrol_points)
+	var position_before_patrol: Vector2 = developer.global_position
+	var max_frame_displacement: float = 0.0
+	round.advance_gameplay(developer.balance_profile.patrol_interval_seconds)
+	max_frame_displacement = developer.global_position.distance_to(position_before_patrol)
+	var target_skipped: bool = developer.brain.current_target_position != impossible_target
+	for _frame_index: int in range(120):
+		if target_skipped:
+			break
+		var previous_position: Vector2 = developer.global_position
+		round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
+		await physics_frame
+		max_frame_displacement = maxf(
+			max_frame_displacement,
+			developer.global_position.distance_to(previous_position)
+		)
+		target_skipped = developer.brain.current_target_position != impossible_target
+	_check_bool("unreachable route point is skipped", target_skipped, true)
+	_check_vector("skipping a point preserves the patrol route", developer.brain.current_target_position, patrol_points[1].global_position)
+	_check_bool("unreachable target does not teleport Developer", max_frame_displacement <= 1.12, true)
+	_check_bool("Developer remains in Patrol after skipping a point", developer.brain.state == DeveloperBrain.State.PATROL, true)
+	_check_bool("NPC has not finished the Round", round.round_result == null, true)
+	await _round_cleanup(round)
 
 
 func _test_round_clock() -> void:
@@ -485,7 +627,9 @@ func _test_device_interaction() -> void:
 	await _wait_physics_frames(2)
 	round.set_physics_process(false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
+	developer.global_position = Vector2(928.0, 464.0)
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
 	agent.global_position = exit_target.global_position
@@ -685,6 +829,314 @@ func _test_capture_notification_pause() -> void:
 	await _round_cleanup(round)
 
 
+func _test_capture_return_presentation() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	_check_bool("capture presentation has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
+	round.set_physics_process(false)
+	var finished_events: Array[RoundResult] = []
+	round.round_finished.connect(func(result: RoundResult) -> void: finished_events.append(result))
+	_check_bool("capture setup releases AI from Sandbox", agent.release_from_sandbox(Vector2(336.0, 160.0)), true)
+	round.advance_gameplay(0.0)
+	var fixed_result: RoundResult = round.round_result
+	var elapsed_at_capture: float = round.round_clock.elapsed_seconds
+	_check_bool(
+		"contact fixes AGENT_CAPTURED before return presentation",
+		fixed_result != null and fixed_result.outcome == RoundResult.Outcome.AGENT_CAPTURED,
+		true
+	)
+	_check_bool("capture presentation keeps Round resolving", round.phase == RoundController.Phase.RESOLVING, true)
+	_check_bool("captured AI remains locked during return", agent.location_state == AIAgent.LocationState.CAPTURED, true)
+	_check_bool("capture presentation does not publish finished early", finished_events.is_empty(), true)
+	_check_bool("capture puts Developer in Capture state", developer.brain.state == DeveloperBrain.State.CAPTURE, true)
+	_check_bool("gameplay input is blocked during return", not round.request_interaction(), true)
+	var developer_position_before_pause: Vector2 = developer.global_position
+	paused = true
+	round.advance_gameplay(1.0)
+	paused = false
+	_check_vector("pause freezes the capture return movement", developer.global_position, developer_position_before_pause)
+	_check_float("pause freezes the capture presentation clock", round.round_clock.elapsed_seconds, elapsed_at_capture, 0.001)
+
+	var developer_carried_agent: bool = false
+	var captured_agent_offset: Vector2 = agent.global_position - developer.global_position
+	for _frame_index: int in range(600):
+		if agent.is_in_sandbox():
+			break
+		var previous_developer_position: Vector2 = developer.global_position
+		round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
+		if not developer.global_position.is_equal_approx(previous_developer_position):
+			developer_carried_agent = true
+			_check_vector(
+				"captured AI follows Developer at a fixed offset",
+				agent.global_position - developer.global_position,
+				captured_agent_offset
+			)
+		await physics_frame
+
+	_check_bool("Developer physically returns captured AI", developer_carried_agent, true)
+	_check_bool("captured AI returns to Sandbox", agent.is_in_sandbox(), true)
+	_check_vector("captured AI arrives at the Sandbox entry", agent.global_position, house.get_sandbox_entry_point().global_position)
+	_check_bool("result is unchanged after return", round.round_result == fixed_result, true)
+	_check_bool("return presentation finishes Round", round.phase == RoundController.Phase.FINISHED, true)
+	_check_bool("round_finished emits once after return", finished_events.size() == 1 and finished_events[0] == fixed_result, true)
+	_check_float("RoundClock stays frozen during return", round.round_clock.elapsed_seconds, elapsed_at_capture, 0.001)
+	await _round_cleanup(round)
+
+
+func _test_capture_return_fallback() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	_check_bool("fallback setup has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
+	round.set_physics_process(false)
+	var exit_point: Marker2D = house.get_sandbox_exit_point()
+	var finished_events: Array[RoundResult] = []
+	round.round_finished.connect(func(result: RoundResult) -> void: finished_events.append(result))
+	exit_point.global_position = Vector2(10000.0, 10000.0)
+	_check_bool("fallback setup releases AI from Sandbox", agent.release_from_sandbox(Vector2(336.0, 160.0)), true)
+	round.advance_gameplay(0.0)
+	var fixed_result: RoundResult = round.round_result
+	round.advance_gameplay(RoundController.CAPTURE_RETURN_PRESENTATION_TIMEOUT_SECONDS)
+	_check_bool("capture return budget falls back to Sandbox", agent.is_in_sandbox(), true)
+	_check_vector("fallback uses the Sandbox entry point", agent.global_position, house.get_sandbox_entry_point().global_position)
+	_check_bool("fallback preserves AGENT_CAPTURED", fixed_result != null and fixed_result.outcome == RoundResult.Outcome.AGENT_CAPTURED, true)
+	_check_bool("fallback publishes round_finished exactly once", finished_events.size() == 1 and finished_events[0] == fixed_result, true)
+	await _round_cleanup(round)
+
+
+func _test_developer_return_to_work() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	_check_bool("return-to-work setup has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
+	round.set_physics_process(false)
+	var last_known_position: Vector2 = Vector2(224.0, 112.0)
+	_check_bool("return-to-work setup releases AI from Sandbox", agent.release_from_sandbox(last_known_position), true)
+	round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	_check_bool("Developer detects the free AI", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	agent.global_position = Vector2(560.0, 160.0)
+	round.advance_gameplay(0.0)
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	_check_bool("test hidden target is no longer visible", not perception.target_visible, true)
+	_check_bool("test confirmed target remains confirmed", perception.detection_confirmed, true)
+	_check_bool("test hidden target keeps Developer in Chase", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	developer.global_position = last_known_position
+	await physics_frame
+	_check_vector("test Developer reaches last known position", developer.global_position, last_known_position)
+	round.advance_gameplay(0.0)
+	_report_check(
+		"test Developer FSM state after reaching last known position",
+		developer.brain.state == DeveloperBrain.State.PATROL,
+		str(developer.brain.state),
+		str(DeveloperBrain.State.PATROL)
+	)
+	_check_bool("reaching the known position clears detection", not perception.detection_confirmed, true)
+	round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
+	_check_bool(
+		"Developer uses Patrol while physically returning to Work",
+		developer.brain.state == DeveloperBrain.State.PATROL,
+		true
+	)
+	_check_bool("Developer moves while returning to Work", not developer.velocity.is_zero_approx(), true)
+	_check_vector(
+		"returning Developer keeps the work point as its navigation target",
+		developer.brain.current_target_position,
+		house.get_developer_start_point().global_position
+	)
+	await _round_cleanup(round)
+
+
+func _test_witnessed_sandbox_entry() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var detection_events: Array[bool] = []
+	if round.has_signal(&"detection_changed"):
+		round.connect(&"detection_changed", func(detected: bool) -> void: detection_events.append(detected))
+	_check_bool("witnessed-entry setup releases AI from Sandbox", agent.release_from_sandbox(exit_target.global_position), true)
+	developer.global_position = Vector2(248.0, 112.0)
+	developer.facing_direction = Vector2.LEFT
+	round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	_check_bool("Developer detects AI at Sandbox entrance", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("Round accepts voluntary Sandbox entry", round.request_interaction(), true)
+	_check_bool(
+		"witnessed entry ends Chase and clears the indicator",
+		developer.brain.state == DeveloperBrain.State.PATROL
+			and not (developer.get_node("DetectionIndicator") as Label).visible,
+		true
+	)
+	_check_bool("Round relays both detection transitions", detection_events == [true, false], true)
+	await _round_cleanup(round)
+
+	var hidden_entry_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(hidden_entry_round)
+	await _wait_physics_frames(2)
+	hidden_entry_round.set_physics_process(false)
+	var hidden_agent: AIAgent = hidden_entry_round.get_node("Actors/AIAgent") as AIAgent
+	var hidden_developer: Developer = hidden_entry_round.get_node("Actors/Developer") as Developer
+	var hidden_house: House = hidden_entry_round.get_node("House") as House
+	var hidden_exit: InteractionTarget = hidden_house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var hidden_detection_events: Array[bool] = []
+	hidden_entry_round.detection_changed.connect(
+		func(detected: bool) -> void: hidden_detection_events.append(detected)
+	)
+	_check_bool("unwitnessed-entry setup releases AI from Sandbox", hidden_agent.release_from_sandbox(hidden_exit.global_position), true)
+	hidden_developer.global_position = Vector2(248.0, 112.0)
+	hidden_developer.facing_direction = Vector2.LEFT
+	hidden_entry_round.advance_gameplay(hidden_developer.balance_profile.detection_duration_seconds)
+	_check_bool("unwitnessed-entry setup detects AI first", hidden_developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_make_world_blocker(hidden_house, Vector2(180.0, 112.0), Vector2(8.0, 64.0), House.VISION_BLOCKER_MASK)
+	await physics_frame
+	hidden_entry_round.advance_gameplay(0.0)
+	_check_bool("line-of-sight loss does not clear confirmed detection", hidden_developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("unwitnessed Sandbox entry is accepted", hidden_entry_round.request_interaction(), true)
+	_check_bool("unwitnessed entry does not disclose Sandbox use", hidden_developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("unwitnessed entry does not clear detection indicator", (hidden_developer.get_node("DetectionIndicator") as Label).visible, true)
+	_check_bool("unwitnessed entry emits no false detection event", hidden_detection_events == [true], true)
+	await _round_cleanup(hidden_entry_round)
+
+
+func _test_developer_perception() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	_check_bool("perception test exits Sandbox", agent.release_from_sandbox(exit_target.global_position), true)
+	agent.global_position = Vector2(224.0, 112.0)
+	developer.facing_direction = Vector2.RIGHT
+	await physics_frame
+	round.advance_gameplay(0.2)
+	_check_bool("AI outside the 90-degree vision cone is not visible", not perception.target_visible, true)
+	_check_bool("outside-cone exposure does not detect AI", not perception.detection_confirmed, true)
+
+	developer.facing_direction = Vector2(-1.0, -0.5).normalized()
+	round.advance_gameplay(0.2)
+	_check_bool("brief in-cone exposure is visible", perception.target_visible, true)
+	_check_bool("brief exposure does not confirm detection", not perception.detection_confirmed, true)
+	var vision_blocker: StaticBody2D = _make_world_blocker(
+		house, Vector2(272.0, 136.0), Vector2(8.0, 64.0), House.VISION_BLOCKER_MASK
+	)
+	await physics_frame
+	round.advance_gameplay(0.2)
+	_check_bool("VisionBlocker interrupts continuous exposure", not perception.target_visible, true)
+	_check_bool("blocked exposure resets detection progress", not perception.detection_confirmed, true)
+	vision_blocker.queue_free()
+	await physics_frame
+	round.advance_gameplay(0.2)
+	_check_bool("reacquisition starts a fresh detection interval", not perception.detection_confirmed, true)
+	round.advance_gameplay(0.2)
+	_check_bool("0.4 seconds of continuous vision confirms detection", perception.detection_confirmed, true)
+	_check_bool("confirmed detection switches the brain to Chase", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("confirmed detection displays the Graybox indicator", developer.get_node("DetectionIndicator").visible, true)
+	_check_vector("Perception records the observed position", perception.last_known_position, agent.global_position)
+
+	var last_known_position: Vector2 = perception.last_known_position
+	vision_blocker = _make_world_blocker(
+		house, Vector2(264.0, 136.0), Vector2(8.0, 64.0), House.VISION_BLOCKER_MASK
+	)
+	agent.global_position = Vector2(208.0, 112.0)
+	await physics_frame
+	round.advance_gameplay(0.1)
+	_check_bool("lost sight keeps the Developer in Chase", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_vector("lost sight preserves the last observed position", developer.brain.current_target_position, last_known_position)
+	_check_vector("hidden movement does not update Perception position", perception.last_known_position, last_known_position)
+	_check_bool("hidden movement does not cause capture", round.round_result == null, true)
+	await _round_cleanup(round)
+
+
+func _test_developer_capture() -> void:
+	_release_input_actions()
+	var sandbox_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(sandbox_round)
+	await _wait_physics_frames(2)
+	sandbox_round.set_physics_process(false)
+	var sandbox_agent: AIAgent = sandbox_round.get_node("Actors/AIAgent") as AIAgent
+	var sandbox_developer: Developer = sandbox_round.get_node("Actors/Developer") as Developer
+	sandbox_developer.global_position = sandbox_agent.global_position
+	sandbox_round.advance_gameplay(0.0)
+	_check_bool("Developer cannot capture AI in Sandbox", sandbox_round.round_result == null, true)
+	_check_bool("Sandbox AI remains protected", sandbox_agent.is_in_sandbox(), true)
+	sandbox_agent.location_state = AIAgent.LocationState.POSSESSED
+	sandbox_agent.global_position = sandbox_developer.global_position
+	sandbox_round.advance_gameplay(0.0)
+	_check_bool("Developer cannot capture a hidden AI", sandbox_round.round_result == null, true)
+	await _round_cleanup(sandbox_round)
+
+	var clear_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(clear_round)
+	await _wait_physics_frames(2)
+	clear_round.set_physics_process(false)
+	var clear_agent: AIAgent = clear_round.get_node("Actors/AIAgent") as AIAgent
+	var clear_developer: Developer = clear_round.get_node("Actors/Developer") as Developer
+	var clear_house: House = clear_round.get_node("House") as House
+	_check_bool(
+		"capture setup releases AI from Sandbox",
+		clear_agent.release_from_sandbox(clear_house.get_sandbox_exit_point().global_position),
+		true
+	)
+	clear_agent.global_position = Vector2(336.0, 160.0)
+	await physics_frame
+	clear_round.advance_gameplay(0.0)
+	var clear_result: RoundResult = clear_round.round_result
+	_check_bool(
+		"direct contact through clear space fixes AGENT_CAPTURED",
+		clear_result != null and clear_result.outcome == RoundResult.Outcome.AGENT_CAPTURED,
+		true
+	)
+	_check_bool("contact capture changes AI state to Captured", clear_agent.location_state == AIAgent.LocationState.CAPTURED, true)
+	_check_bool("capture moves Developer brain to Capture", clear_developer.brain.state == DeveloperBrain.State.CAPTURE, true)
+	await _round_cleanup(clear_round)
+
+	for blocker_layer: int in [House.WORLD_SOLID_MASK, House.VISION_BLOCKER_MASK]:
+		var blocked_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+		root.add_child(blocked_round)
+		await _wait_physics_frames(2)
+		blocked_round.set_physics_process(false)
+		var blocked_agent: AIAgent = blocked_round.get_node("Actors/AIAgent") as AIAgent
+		var blocked_house: House = blocked_round.get_node("House") as House
+		_check_bool(
+			"blocked capture setup releases AI from Sandbox",
+			blocked_agent.release_from_sandbox(blocked_house.get_sandbox_exit_point().global_position),
+			true
+		)
+		blocked_agent.global_position = Vector2(336.0, 160.0)
+		_make_world_blocker(
+			blocked_house, Vector2(328.0, 160.0), Vector2(2.0, 32.0), blocker_layer
+		)
+		await physics_frame
+		blocked_round.advance_gameplay(0.0)
+		_check_bool(
+			"WorldSolid and VisionBlocker prevent contact capture",
+			blocked_round.round_result == null,
+			true
+		)
+		_check_bool("blocked contact leaves AI free", blocked_agent.location_state == AIAgent.LocationState.FREE, true)
+		await _round_cleanup(blocked_round)
+
+
 func _test_round_restart() -> void:
 	var app: App = APP_SCENE.instantiate() as App
 	root.add_child(app)
@@ -724,8 +1176,10 @@ func _test_round_action_hud() -> void:
 	await _wait_physics_frames(2)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var house: House = round.get_node("House") as House
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	developer.global_position = Vector2(928.0, 464.0)
 	var hud: Control = round.get_node("Interface/HUD") as Control
 	var interact_prompt: Label = hud.get_node("InteractionPrompt") as Label
 	var mimic_prompt: Label = hud.get_node_or_null("MimicPrompt") as Label
@@ -1010,6 +1464,21 @@ func _make_interaction_target(
 	return target
 
 
+func _make_world_blocker(
+	parent: Node2D, position: Vector2, size: Vector2, collision_layer: int
+) -> StaticBody2D:
+	var blocker: StaticBody2D = StaticBody2D.new()
+	blocker.position = position
+	blocker.collision_layer = collision_layer
+	var collision_shape: CollisionShape2D = CollisionShape2D.new()
+	var rectangle: RectangleShape2D = RectangleShape2D.new()
+	rectangle.size = size
+	collision_shape.shape = rectangle
+	blocker.add_child(collision_shape)
+	parent.add_child(blocker)
+	return blocker
+
+
 func _record_action_target(_action: StringName, target_id: StringName) -> void:
 	_last_action_target_id = target_id
 
@@ -1019,6 +1488,8 @@ func _prepare_round_at_device(round: RoundController) -> Device:
 	await _wait_physics_frames(2)
 	round.set_physics_process(false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	developer.global_position = Vector2(928.0, 464.0)
 	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
@@ -1076,6 +1547,14 @@ func _measure_distance(horizontal_action: StringName, vertical_action: StringNam
 func _wait_physics_frames(frame_count: int) -> void:
 	for _frame_index in range(frame_count):
 		await physics_frame
+
+
+func _wait_for_developer_navigation(developer: Developer) -> bool:
+	for _frame_index: int in range(120):
+		if developer._is_navigation_ready():
+			return true
+		await physics_frame
+	return developer._is_navigation_ready()
 
 
 func _release_input_actions() -> void:

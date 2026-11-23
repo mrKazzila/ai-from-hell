@@ -1,0 +1,44 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://game/developer/developer.gd" id="1_developer"]
+[ext_resource type="Script" path="res://game/developer/perception.gd" id="2_perception"]
+[ext_resource type="Resource" path="res://game/developer/developer_profile_calm.tres" id="3_calm_profile"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_developer"]
+radius = 10.0
+
+[node name="Developer" type="CharacterBody2D"]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_developer")
+balance_profile = ExtResource("3_calm_profile")
+
+[node name="Body" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-10, -10, 10, -10, 10, 10, -10, 10)
+color = Color(0.88, 0.35, 0.27, 1)
+
+[node name="Direction" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-3, -5, 3, -5, 0, -13)
+color = Color(1, 0.85, 0.58, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_developer")
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="."]
+path_desired_distance = 4.0
+target_desired_distance = 8.0
+avoidance_enabled = false
+
+[node name="Perception" type="Node" parent="."]
+script = ExtResource("2_perception")
+
+[node name="DetectionIndicator" type="Label" parent="."]
+visible = false
+offset_left = 10.0
+offset_top = -27.0
+offset_right = 27.0
+offset_bottom = -7.0
+theme_override_colors/font_color = Color(1, 0.35, 0.2, 1)
+theme_override_font_sizes/font_size = 24
+text = "!"
+horizontal_alignment = 1

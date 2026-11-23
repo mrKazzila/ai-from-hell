@@ -2,16 +2,19 @@ extends Node2D
 class_name RoundController
 
 const SANDBOX_EXIT_TARGET_ID: StringName = &"sandbox_exit"
+const CAPTURE_RETURN_PRESENTATION_TIMEOUT_SECONDS: float = 10.0
 
 signal anger_changed(value: int, tier: AngerMeter.Tier)
 signal final_hunt_started(duration: float)
 signal sabotage_completed(device_id: StringName, action_id: StringName)
+signal detection_changed(detected: bool)
 signal round_finished(result: RoundResult)
 
 enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 
 @onready var _house: House = $House
 @onready var _agent: AIAgent = $Actors/AIAgent
+@onready var _developer: Developer = $Actors/Developer
 @onready var _hud: RoundHUD = $Interface/HUD
 
 var phase: Phase = Phase.READY
@@ -19,11 +22,13 @@ var round_clock: RoundClock = RoundClock.new()
 var anger_meter: AngerMeter = AngerMeter.new()
 var round_rules: RoundRules = RoundRules.new()
 var round_result: RoundResult
+var _capture_return_elapsed_seconds: float = 0.0
 
 func _ready() -> void:
 	final_hunt_started.connect(_house.start_final_hunt_presentation)
 	final_hunt_started.connect(_hud.present_final_hunt)
 	round_finished.connect(_house.stop_final_hunt_presentation)
+	_developer.detection_changed.connect(_on_developer_detection_changed)
 	start_round()
 
 
@@ -33,6 +38,10 @@ func start_round() -> void:
 
 	_agent.global_position = _house.get_sandbox_entry_point().global_position
 	_agent.confine_to_sandbox(_house.get_sandbox_bounds())
+	_developer.start_at(
+		_house.get_developer_start_point().global_position,
+		_house.get_patrol_points()
+	)
 	phase = Phase.ACTIVE
 	round_clock.start_round()
 	_sync_hud()
@@ -43,11 +52,26 @@ func _physics_process(delta: float) -> void:
 
 
 func advance_gameplay(delta: float) -> void:
-	if not _is_gameplay_active() or get_tree().paused:
+	if get_tree().paused:
+		return
+	if phase == Phase.RESOLVING:
+		_advance_result_presentation(delta)
+		return
+	if not _is_gameplay_active():
 		return
 
 	round_clock.advance(delta)
 	var interaction_intent: StringName = _agent.get_interaction_intent()
+	var movement_vector: Vector2 = (
+		_agent.get_movement_vector()
+		if _agent.current_action == AIAgent.CurrentAction.NONE
+		else Vector2.ZERO
+	)
+	_agent.advance_movement(delta, movement_vector)
+	if _developer.advance_step(delta, _agent):
+		notify_agent_captured()
+		return
+
 	if _agent.current_action == AIAgent.CurrentAction.SABOTAGING:
 		_advance_sabotage(delta)
 	elif interaction_intent == InteractionTarget.INTERACT_ACTION:
@@ -55,15 +79,6 @@ func advance_gameplay(delta: float) -> void:
 			_advance_sabotage(delta)
 	elif interaction_intent == InteractionTarget.MIMIC_ACTION:
 		request_mimic()
-
-	if not _is_gameplay_active():
-		return
-	var movement_vector: Vector2 = (
-		_agent.get_movement_vector()
-		if _agent.current_action == AIAgent.CurrentAction.NONE
-		else Vector2.ZERO
-	)
-	_agent.advance_movement(delta, movement_vector)
 	_sync_hud()
 
 
@@ -116,6 +131,7 @@ func get_sabotage_progress() -> float:
 func notify_agent_captured() -> void:
 	if not _is_gameplay_active() or get_tree().paused or _agent.is_in_sandbox():
 		return
+	_agent.mark_captured()
 	_finish_round(
 		round_rules.resolve_outcome(anger_meter.value, true, false, _get_completed_sabotage_count())
 	)
@@ -169,6 +185,7 @@ func _enter_sandbox() -> bool:
 	var entry_position: Vector2 = _house.get_sandbox_entry_point().global_position
 	if not _agent.enter_sandbox(_house.get_sandbox_bounds(), entry_position):
 		return false
+	_developer.handle_known_sandbox_entry()
 	var outcome: RoundResult.Outcome = round_rules.resolve_outcome(
 		anger_meter.value,
 		false,
@@ -208,8 +225,36 @@ func _finish_round(outcome: RoundResult.Outcome) -> void:
 		_get_completed_sabotage_count(),
 		round_clock.elapsed_seconds
 	)
+	if outcome == RoundResult.Outcome.AGENT_CAPTURED:
+		_capture_return_elapsed_seconds = 0.0
+		_developer.confirm_capture(_house.get_sandbox_exit_point().global_position, _agent)
+		return
+	_complete_result_presentation()
+
+
+func _advance_result_presentation(delta: float) -> void:
+	if round_result == null or round_result.outcome != RoundResult.Outcome.AGENT_CAPTURED:
+		_complete_result_presentation()
+		return
+
+	_capture_return_elapsed_seconds += maxf(delta, 0.0)
+	var return_complete: bool = _developer.advance_capture_return(_agent)
+	if not return_complete and _capture_return_elapsed_seconds < CAPTURE_RETURN_PRESENTATION_TIMEOUT_SECONDS:
+		return
+
+	_agent.return_captured_to_sandbox(
+		_house.get_sandbox_bounds(), _house.get_sandbox_entry_point().global_position
+	)
+	_complete_result_presentation()
+
+
+func _complete_result_presentation() -> void:
 	phase = Phase.FINISHED
 	round_finished.emit(round_result)
+
+
+func _on_developer_detection_changed(detected: bool) -> void:
+	detection_changed.emit(detected)
 
 
 func _get_completed_sabotage_count() -> int:

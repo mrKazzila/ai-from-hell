@@ -1,0 +1,76 @@
+extends Node
+class_name DeveloperPerception
+
+const WORLD_AND_VISION_BLOCKER_MASK: int = House.WORLD_SOLID_MASK | House.VISION_BLOCKER_MASK
+
+var balance_profile: DeveloperProfile
+
+var target_visible: bool = false
+var detection_confirmed: bool = false
+var has_last_known_position: bool = false
+var last_known_position: Vector2
+
+var _detection_elapsed_seconds: float = 0.0
+
+
+func observe_target(
+	observer: CharacterBody2D, target: AIAgent, facing_direction: Vector2, delta: float
+) -> bool:
+	if balance_profile == null:
+		forget_target()
+		return false
+
+	target_visible = _can_see_target(observer, target, facing_direction)
+	if not target_visible:
+		_detection_elapsed_seconds = 0.0
+		return detection_confirmed
+
+	last_known_position = target.global_position
+	has_last_known_position = true
+	if detection_confirmed:
+		return true
+
+	_detection_elapsed_seconds += maxf(delta, 0.0)
+	if _detection_elapsed_seconds >= balance_profile.detection_duration_seconds:
+		detection_confirmed = true
+	return detection_confirmed
+
+
+func can_capture(observer: CharacterBody2D, target: AIAgent) -> bool:
+	if balance_profile == null or target.location_state != AIAgent.LocationState.FREE:
+		return false
+	if observer.global_position.distance_to(target.global_position) > balance_profile.capture_distance:
+		return false
+	return _has_clear_line(observer, target.global_position)
+
+
+func forget_target() -> void:
+	target_visible = false
+	detection_confirmed = false
+	has_last_known_position = false
+	_detection_elapsed_seconds = 0.0
+
+
+func _can_see_target(observer: CharacterBody2D, target: AIAgent, facing_direction: Vector2) -> bool:
+	if balance_profile == null or target.location_state != AIAgent.LocationState.FREE:
+		return false
+
+	var offset: Vector2 = target.global_position - observer.global_position
+	if offset.length() > balance_profile.vision_distance or offset.is_zero_approx():
+		return false
+	var facing: Vector2 = facing_direction.normalized()
+	if facing.is_zero_approx():
+		return false
+	if facing.dot(offset.normalized()) < cos(deg_to_rad(balance_profile.vision_half_angle_degrees)):
+		return false
+	return _has_clear_line(observer, target.global_position)
+
+
+func _has_clear_line(observer: CharacterBody2D, target_position: Vector2) -> bool:
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+		observer.global_position,
+		target_position,
+		WORLD_AND_VISION_BLOCKER_MASK,
+		[observer.get_rid()]
+	)
+	return observer.get_world_2d().direct_space_state.intersect_ray(query).is_empty()

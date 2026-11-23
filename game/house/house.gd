@@ -32,6 +32,18 @@ func get_sandbox_fallback_exit_point() -> Marker2D:
 	return $SpawnPoints/FallbackExit
 
 
+func get_developer_start_point() -> Marker2D:
+	return $SpawnPoints/DeveloperStart
+
+
+func get_patrol_points() -> Array[Marker2D]:
+	var patrol_points: Array[Marker2D] = []
+	for child: Node in $PatrolPoints.get_children():
+		if child is Marker2D:
+			patrol_points.append(child as Marker2D)
+	return patrol_points
+
+
 func get_sandbox_bounds() -> Rect2:
 	var sandbox_position: Vector2 = $Sandbox.global_position
 	return Rect2(sandbox_position + Vector2(-40.0, -24.0), Vector2(80.0, 48.0))
