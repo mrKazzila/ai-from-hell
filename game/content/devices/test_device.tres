@@ -1,9 +1,13 @@
-[gd_resource type="Resource" script_class="DeviceDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="DeviceDefinition" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/devices/device_definition.gd" id="1_definition"]
+[ext_resource type="Resource" path="res://game/content/sabotages/test_database_drop.tres" id="2_database_drop"]
+[ext_resource type="Resource" path="res://game/content/sabotages/test_logs_delete.tres" id="3_logs_delete"]
+[ext_resource type="Script" path="res://game/devices/sabotage_action.gd" id="4_sabotage_action"]
 
 [resource]
 script = ExtResource("1_definition")
 device_id = &"test_device"
 display_name = "Test Device"
 interaction_prompt = "[E] Interact with Test Device"
+sabotages = Array[ExtResource("4_sabotage_action")]([ExtResource("2_database_drop"), ExtResource("3_logs_delete")])

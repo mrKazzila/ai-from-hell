@@ -1,0 +1,19 @@
+extends RefCounted
+class_name RoundRules
+
+const REQUIRED_SABOTAGE_COUNT: int = 8
+
+
+func resolve_outcome(
+	anger: int,
+	agent_captured: bool,
+	sandbox_entry_confirmed: bool,
+	completed_sabotages_count: int
+) -> RoundResult.Outcome:
+	if agent_captured:
+		return RoundResult.Outcome.AGENT_CAPTURED
+	if not sandbox_entry_confirmed or anger < AngerMeter.WIN_THRESHOLD:
+		return RoundResult.Outcome.NONE
+	if anger >= AngerMeter.MAX_VALUE and completed_sabotages_count >= REQUIRED_SABOTAGE_COUNT:
+		return RoundResult.Outcome.PERFECT_WIN
+	return RoundResult.Outcome.AI_WINS

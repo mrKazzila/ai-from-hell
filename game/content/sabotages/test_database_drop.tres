@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SabotageAction" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/devices/sabotage_action.gd" id="1_action"]
+
+[resource]
+script = ExtResource("1_action")
+action_id = &"test_database_drop"
+display_name = "Drop the Test Database"
+anger_gain = 50
+duration = 0.5
+effect_id = &"database_dropped"

@@ -5,24 +5,70 @@ const MOVE_SPEED: float = 120.0
 const WORLD_SOLID_MASK: int = 1
 const PLAYER_LAYER_INDEX: int = 2
 
-enum LocationState { FREE, IN_SANDBOX }
+enum LocationState { FREE, IN_SANDBOX, POSSESSED, CAPTURED }
+enum CurrentAction { NONE, SABOTAGING }
 
 @onready var _player_input: PlayerInput = $PlayerInput
 @onready var _collision_shape: CollisionShape2D = $CollisionShape2D
 
 var location_state: LocationState = LocationState.FREE
 var sandbox_bounds: Rect2
+var current_action: CurrentAction = CurrentAction.NONE
+var current_sabotage_device: Device
+var current_sabotage: SabotageAction
+var _current_action_elapsed_seconds: float = 0.0
 
 
-func _physics_process(delta: float) -> void:
-	velocity = _player_input.get_movement_vector() * MOVE_SPEED
+func advance_movement(delta: float, movement_vector: Vector2) -> void:
+	velocity = movement_vector * MOVE_SPEED
 	if location_state == LocationState.IN_SANDBOX:
 		_constrain_sandbox_movement(delta)
 	move_and_slide()
 
 
+func get_movement_vector() -> Vector2:
+	return _player_input.get_movement_vector()
+
+
 func get_interaction_intent() -> StringName:
 	return _player_input.get_interaction_intent()
+
+
+func is_interaction_held() -> bool:
+	return _player_input.is_interaction_held()
+
+
+func begin_sabotage(device: Device, sabotage: SabotageAction) -> bool:
+	if current_action != CurrentAction.NONE or device == null or sabotage == null or sabotage.duration <= 0.0:
+		return false
+
+	current_sabotage_device = device
+	current_sabotage = sabotage
+	_current_action_elapsed_seconds = 0.0
+	current_action = CurrentAction.SABOTAGING
+	return true
+
+
+func advance_current_action(delta: float) -> bool:
+	if current_action != CurrentAction.SABOTAGING or current_sabotage == null:
+		return false
+
+	_current_action_elapsed_seconds += maxf(delta, 0.0)
+	return _current_action_elapsed_seconds >= current_sabotage.duration
+
+
+func get_current_action_progress() -> float:
+	if current_action != CurrentAction.SABOTAGING or current_sabotage == null:
+		return 0.0
+	return clampf(_current_action_elapsed_seconds / current_sabotage.duration, 0.0, 1.0)
+
+
+func cancel_current_action() -> void:
+	_clear_current_action()
+
+
+func finish_current_action() -> void:
+	_clear_current_action()
 
 
 func confine_to_sandbox(bounds: Rect2) -> void:
@@ -30,6 +76,15 @@ func confine_to_sandbox(bounds: Rect2) -> void:
 	sandbox_bounds = bounds
 	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
 	velocity = Vector2.ZERO
+
+
+func enter_sandbox(bounds: Rect2, spawn_position: Vector2) -> bool:
+	if is_in_sandbox() or not can_occupy_position(spawn_position):
+		return false
+
+	global_position = spawn_position
+	confine_to_sandbox(bounds)
+	return true
 
 
 func release_from_sandbox(spawn_position: Vector2) -> bool:
@@ -71,3 +126,10 @@ func _constrain_sandbox_movement(delta: float) -> void:
 		velocity.x = 0.0
 	if not sandbox_bounds.has_point(Vector2(global_position.x, next_position.y)):
 		velocity.y = 0.0
+
+
+func _clear_current_action() -> void:
+	current_action = CurrentAction.NONE
+	current_sabotage_device = null
+	current_sabotage = null
+	_current_action_elapsed_seconds = 0.0

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const AI_AGENT_SCENE: PackedScene = preload("res://game/player/ai_agent.tscn")
+const APP_SCENE: PackedScene = preload("res://game/app/app.tscn")
 const ROUND_SCENE: PackedScene = preload("res://game/round/round.tscn")
 const NAVIGATION_PROBE_SCENE: PackedScene = preload("res://tests/fixtures/navigation_probe.tscn")
 const NavigationProbeScript = preload("res://tests/fixtures/navigation_probe.gd")
@@ -18,6 +19,7 @@ const PHYSICS_FRAMES_PER_SAMPLE: int = 8
 var _tests_run: int = 0
 var _checks_run: int = 0
 var _failures: int = 0
+var _final_hunt_durations: Array[float] = []
 var _player_input: PlayerInput
 var _last_action_target_id: StringName
 
@@ -39,12 +41,19 @@ func _run_tests() -> void:
 	await _run_test("player input exposes interaction intent", Callable(self, "_test_interaction_intent_api"))
 	await _run_test("interaction selection respects distance and action", Callable(self, "_test_interaction_selection"))
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
+	await _run_test("RoundClock tracks and stops active time", Callable(self, "_test_round_clock"))
+	await _run_test("RoundRules prioritize capture and gate victories", Callable(self, "_test_round_rules"))
+	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
 	await _run_test("house has baked navigation geometry", Callable(self, "_test_navigation_geometry"))
 	await _run_test("navigation probe traverses Graybox route", Callable(self, "_test_navigation_route"))
 	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
 	await _run_test("sandbox escape uses a safe fallback", Callable(self, "_test_sandbox_escape_fallback"))
 	await _run_test("sandbox remains hidden when exits are blocked", Callable(self, "_test_sandbox_escape_blocked"))
 	await _run_test("device interaction is intentional and visual", Callable(self, "_test_device_interaction"))
+	await _run_test("sabotage cancels on release and completes once", Callable(self, "_test_sabotage_cancel_and_complete"))
+	await _run_test("Sandbox return before the threshold is temporary", Callable(self, "_test_early_sandbox_return"))
+	await _run_test("100 percent anger wins only on Sandbox return", Callable(self, "_test_ordinary_win"))
+	await _run_test("App replaces Round with a fresh instance", Callable(self, "_test_round_restart"))
 	await _run_test("round syncs action targets and HUD", Callable(self, "_test_round_action_hud"))
 	await _run_test("wall collision shapes have explicit names", Callable(self, "_test_wall_collision_shape_names"))
 	await _run_test("agent has a physical body shape", Callable(self, "_test_agent_has_collision_shape"))
@@ -112,21 +121,20 @@ func _test_movement_speed() -> void:
 
 func _test_stops_without_input() -> void:
 	_release_input_actions()
-	var agent: AIAgent = AI_AGENT_SCENE.instantiate() as AIAgent
-	root.add_child(agent)
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
 	await _wait_physics_frames(1)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var start_position: Vector2 = agent.global_position
 	await _wait_physics_frames(3)
 	_check_vector("position change without input", agent.global_position - start_position, Vector2.ZERO)
 	_check_vector("velocity without input", agent.velocity, Vector2.ZERO)
-	agent.queue_free()
+	round.queue_free()
 	await process_frame
 
 
 func _test_interaction_intent_api() -> void:
-	_check_bool("PlayerInput exposes interaction intent", _player_input.has_method("get_interaction_intent"), true)
-	if not _player_input.has_method("get_interaction_intent"):
-		return
+	_check_bool("PlayerInput reports no initial interaction intent", _player_input.get_interaction_intent() == &"", true)
 
 	_release_input_actions()
 	_check_bool("neutral interaction intent", _player_input.get_interaction_intent() == &"", true)
@@ -195,12 +203,60 @@ func _test_round_contains_house() -> void:
 	var house: House = round.get_node("House") as House
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	_check_bool("round contains House", house != null, true)
-	_check_bool("House exposes interaction targets", house.has_method("get_interaction_targets"), true)
+	_check_bool("House has interaction targets", not house.get_interaction_targets().is_empty(), true)
 	_check_bool("reusable Device scene exists", ResourceLoader.exists("res://game/devices/device.tscn"), true)
 	_check_vector("agent starts inside Sandbox", agent.global_position, house.get_sandbox_entry_point().global_position)
 	_check_vector("fixed camera is centered on map", round.get_node("Camera2D").position, Vector2(480.0, 270.0))
 	round.queue_free()
 	await process_frame
+
+
+func _test_round_clock() -> void:
+	var clock: RoundClock = RoundClock.new()
+	clock.start_round()
+	clock.advance(2.5)
+	_check_float("active clock elapsed time", clock.elapsed_seconds, 2.5, 0.001)
+	clock.stop()
+	clock.advance(3.0)
+	_check_float("stopped clock remains frozen", clock.elapsed_seconds, 2.5, 0.001)
+
+
+func _test_round_rules() -> void:
+	var rules: RoundRules = RoundRules.new()
+	_check_bool(
+		"115 percent with an incomplete sabotage catalog is not a perfect win",
+		rules.resolve_outcome(115, false, true, 2) == RoundResult.Outcome.AI_WINS,
+		true
+	)
+	_check_bool(
+		"115 percent with all eight sabotages resolves perfect win",
+		rules.resolve_outcome(115, false, true, 8) == RoundResult.Outcome.PERFECT_WIN,
+		true
+	)
+	_check_bool(
+		"100 percent return resolves ordinary win",
+		rules.resolve_outcome(100, false, true, 8) == RoundResult.Outcome.AI_WINS,
+		true
+	)
+	_check_bool(
+		"early Sandbox return is not a result",
+		rules.resolve_outcome(99, false, true, 8) == RoundResult.Outcome.NONE,
+		true
+	)
+	_check_bool(
+		"capture outranks simultaneous Sandbox return",
+		rules.resolve_outcome(115, true, true, 8) == RoundResult.Outcome.AGENT_CAPTURED,
+		true
+	)
+
+
+func _test_anger_meter() -> void:
+	var anger_meter: AngerMeter = AngerMeter.new()
+	_check_bool("anger below threshold does not start Final Hunt", not anger_meter.add_anger(99), true)
+	_check_bool("first threshold crossing starts Final Hunt", anger_meter.add_anger(1), true)
+	_check_bool("later anger does not restart Final Hunt", not anger_meter.add_anger(15), true)
+	_check_bool("anger is capped at 115", anger_meter.value == 115, true)
+	_check_bool("anger tier changes to Berserk", anger_meter.get_tier() == AngerMeter.Tier.BERSERK, true)
 
 
 func _test_navigation_geometry() -> void:
@@ -426,6 +482,7 @@ func _test_device_interaction() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
 	await _wait_physics_frames(2)
+	round.set_physics_process(false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var house: House = round.get_node("House") as House
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
@@ -446,15 +503,18 @@ func _test_device_interaction() -> void:
 	agent.global_position = device.global_position
 	await _wait_physics_frames(3)
 	_check_bool("leaving alone does not activate Device", device.interaction_count == 0, true)
+	round.advance_gameplay(0.0)
 	_check_bool("device prompt appears when available", round.get_node("Interface/HUD/InteractionPrompt").visible, true)
 
-	_check_bool(
-		"RoundController accepts Device E",
-		round.request_interaction(),
-		true
-	)
+	Input.action_press(&"interact")
+	_check_bool("Device is selected before sabotage input", round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == device, true)
+	_check_bool("RoundController accepts a held Device action", round.request_interaction(), true)
+	round.advance_gameplay(0.5)
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.01)
+	_check_bool("Device has a configured temporary action", device.get_next_sabotage() != null, true)
 	_check_bool("E activates Device once", device.interaction_count == 1, true)
-	_check_bool("Device shows visual feedback", device.get_node("StatusLabel").text == "ONLINE", true)
+	_check_bool("Device shows sabotage feedback", device.get_node("StatusLabel").text == "DATABASE_DROPPED", true)
 	_check_bool(
 		"Space is rejected for non-Mimic Device",
 		not round.request_mimic(),
@@ -462,13 +522,172 @@ func _test_device_interaction() -> void:
 	)
 	_check_bool("Space does not activate non-Mimic Device", device.interaction_count == 1, true)
 	_check_bool(
-		"device prompt does not advertise unavailable Mimic",
-		round.get_node("Interface/HUD/InteractionPrompt").text == "[E] Interact with Test Device",
+		"device prompt names the next sabotage and not Mimic",
+		"Delete the Test Logs" in String(round.get_node("Interface/HUD/InteractionPrompt").text),
 		true
 	)
 	round.queue_free()
 	await process_frame
 	_release_input_actions()
+
+
+func _test_sabotage_cancel_and_complete() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var sandbox_outline: Line2D = house.get_node("Sandbox/CageOutline") as Line2D
+	var initial_sandbox_outline_width: float = sandbox_outline.width
+	_final_hunt_durations.clear()
+	round.final_hunt_started.connect(_record_final_hunt_started)
+	_check_bool("first temporary sabotage resource is loaded", device.get_next_sabotage() != null, true)
+	round.set_physics_process(true)
+	agent.location_state = AIAgent.LocationState.POSSESSED
+	Input.action_press(&"interact")
+	await physics_frame
+	_check_bool("gameplay tick starts sabotage on E edge", round.get_sabotage_progress() > 0.0, true)
+	_check_bool(
+		"sabotage is an agent action independent from its location",
+		agent.current_action == AIAgent.CurrentAction.SABOTAGING
+			and agent.location_state == AIAgent.LocationState.POSSESSED,
+		true
+	)
+	Input.action_release(&"interact")
+	await physics_frame
+	_check_bool("releasing E through gameplay tick cancels without anger", round.get_anger() == 0, true)
+	_check_bool("cancelled E-edge action is not consumed", device.get_completed_sabotage_count() == 0, true)
+	_check_bool(
+		"cancelling sabotage clears only the current action",
+		agent.current_action == AIAgent.CurrentAction.NONE
+			and agent.location_state == AIAgent.LocationState.POSSESSED,
+		true
+	)
+	agent.location_state = AIAgent.LocationState.FREE
+	round.set_physics_process(false)
+
+	Input.action_press(&"interact")
+	_check_bool("Device is selected before sabotage progress", round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == device, true)
+	_check_bool("RoundController accepts timed sabotage", round.request_interaction(), true)
+	var position_during_sabotage: Vector2 = agent.global_position
+	Input.action_press(&"move_right")
+	round.advance_gameplay(0.25)
+	_check_float("half-held sabotage reports half progress", round.get_sabotage_progress(), 0.5, 0.01)
+	_check_vector("movement is blocked during sabotage", agent.global_position, position_during_sabotage)
+	Input.action_release(&"move_right")
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.01)
+	_check_bool("released sabotage does not add anger", round.get_anger() == 0, true)
+	_check_bool("released sabotage does not consume an action", device.get_completed_sabotage_count() == 0, true)
+
+	Input.action_press(&"interact")
+	_check_bool("RoundController accepts first sabotage", round.request_interaction(), true)
+	agent.location_state = AIAgent.LocationState.POSSESSED
+	round.advance_gameplay(0.5)
+	_check_bool("completed sabotage adds its configured anger once", round.get_anger() == 50, true)
+	_check_bool("completed sabotage is recorded once", device.get_completed_sabotage_count() == 1, true)
+	_check_bool(
+		"completing sabotage leaves the agent spatial state unchanged",
+		agent.current_action == AIAgent.CurrentAction.NONE
+			and agent.location_state == AIAgent.LocationState.POSSESSED,
+		true
+	)
+	agent.location_state = AIAgent.LocationState.FREE
+	round.advance_gameplay(0.25)
+	_check_bool("holding through completion does not start the next action", device.get_completed_sabotage_count() == 1, true)
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.01)
+	Input.action_press(&"interact")
+	_check_bool("RoundController accepts second sabotage", round.request_interaction(), true)
+	round.advance_gameplay(0.5)
+	_check_bool("second action brings temporary catalog to 100 percent", round.get_anger() == 100, true)
+	_check_bool("threshold does not finish the Round automatically", round.round_result == null, true)
+	_check_bool("threshold enters Final Hunt phase once", round.phase == RoundController.Phase.FINAL_HUNT, true)
+	_check_bool("Final Hunt is announced exactly once", _final_hunt_durations.size() == 1, true)
+	_check_float(
+		"Final Hunt presentation receives its specified duration",
+		_final_hunt_durations[0] if not _final_hunt_durations.is_empty() else 0.0,
+		RoundClock.FINAL_HUNT_DURATION_SECONDS,
+		0.001
+	)
+	await process_frame
+	_check_bool("House presentation animates the Sandbox after the signal", sandbox_outline.width > initial_sandbox_outline_width, true)
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.01)
+	_check_bool("later active steps do not announce Final Hunt again", _final_hunt_durations.size() == 1, true)
+	await _round_cleanup(round)
+	_release_input_actions()
+
+
+func _test_early_sandbox_return() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	_check_bool("temporary catalog is present", device != null, true)
+	agent.global_position = exit_target.global_position
+	await physics_frame
+	_check_bool("early Sandbox entry is accepted", round.request_interaction(), true)
+	_check_bool("early entry is safe but not a result", agent.is_in_sandbox() and round.round_result == null, true)
+	await _round_cleanup(round)
+
+
+func _test_ordinary_win() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	_perform_all_sabotages(round, device)
+	_check_bool("100 percent is reached before return", round.get_anger() == 100, true)
+	_check_bool("successful sabotage does not itself finish the Round", round.round_result == null, true)
+	agent.global_position = exit_target.global_position
+	await physics_frame
+	_check_bool("voluntary return at threshold is accepted", round.request_interaction(), true)
+	var result: RoundResult = round.round_result
+	_check_bool("AI returns to Sandbox on victory", agent.is_in_sandbox(), true)
+	_check_bool(
+		"ordinary victory is fixed as AI_WINS",
+		result != null and result.outcome == RoundResult.Outcome.AI_WINS,
+		true
+	)
+	var elapsed_at_finish: float = round.round_clock.elapsed_seconds
+	round.notify_agent_captured()
+	round.round_clock.advance(10.0)
+	_check_bool("late capture cannot replace a fixed result", round.round_result == result, true)
+	_check_float("round clock stays stopped after a result", round.round_clock.elapsed_seconds, elapsed_at_finish, 0.001)
+	await _round_cleanup(round)
+
+
+func _test_round_restart() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	root.add_child(app)
+	await _wait_physics_frames(2)
+	var screen_container: Node = app.get_node("ScreenContainer")
+	_check_bool("App creates one Round", screen_container.get_child_count() == 1, true)
+	if screen_container.get_child_count() != 1:
+		app.queue_free()
+		return
+	var old_round: RoundController = screen_container.get_child(0) as RoundController
+	old_round.set_physics_process(false)
+	var old_agent: AIAgent = old_round.get_node("Actors/AIAgent") as AIAgent
+	var old_exit: InteractionTarget = old_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	old_agent.global_position = old_exit.global_position
+	await physics_frame
+	old_round.request_interaction()
+	old_round.notify_agent_captured()
+	_check_bool("finished Round has a fixed result before replacement", old_round.round_result != null, true)
+	app.restart_round()
+	await _wait_physics_frames(2)
+	_check_bool("restart replaces the old Round instance", screen_container.get_child_count() == 1 and screen_container.get_child(0) != old_round, true)
+	if screen_container.get_child_count() == 1:
+		var new_round: RoundController = screen_container.get_child(0) as RoundController
+		var new_agent: AIAgent = new_round.get_node("Actors/AIAgent") as AIAgent
+		_check_bool("restarted Round returns to initial Sandbox", new_agent.is_in_sandbox(), true)
+		_check_bool("restarted Round resets anger", new_round.get_anger() == 0, true)
+		var new_device: Device = new_round.get_node("House/InteractionTargets/TestDevice") as Device
+		_check_bool("restarted Round restores its sabotage catalog", new_device.get_completed_sabotage_count() == 0, true)
+	app.queue_free()
+	await process_frame
 
 
 func _test_round_action_hud() -> void:
@@ -502,7 +721,7 @@ func _test_round_action_hud() -> void:
 	_check_bool("E selects the device", round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == device, true)
 	_check_bool("Space selects the mimic target", round.get_nearest_target(InteractionTarget.MIMIC_ACTION) == mimic_target, true)
 	_check_bool("separate E and Space targets are both highlighted", device._highlighted and mimic_target._highlighted, true)
-	_check_bool("E prompt names its selected target", interact_prompt.visible and "Test Device" in interact_prompt.text, true)
+	_check_bool("E prompt names its next sabotage", interact_prompt.visible and "Drop the Test Database" in interact_prompt.text, true)
 	_check_bool(
 		"Space prompt names its selected target",
 		mimic_prompt != null and mimic_prompt.visible and mimic_target.mimic_prompt in mimic_prompt.text,
@@ -768,11 +987,51 @@ func _record_action_target(_action: StringName, target_id: StringName) -> void:
 	_last_action_target_id = target_id
 
 
+func _prepare_round_at_device(round: RoundController) -> Device:
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("test setup can leave Sandbox", round.request_interaction(), true)
+	var device: Device = round.get_node("House/InteractionTargets/TestDevice") as Device
+	agent.global_position = device.global_position
+	await _wait_physics_frames(2)
+	return device
+
+
+func _perform_all_sabotages(round: RoundController, device: Device) -> void:
+	_release_input_actions()
+	var actions_completed: int = 0
+	var action: SabotageAction = device.get_next_sabotage()
+	while action != null and actions_completed < 8:
+		Input.action_press(&"interact")
+		round.request_interaction()
+		round.advance_gameplay(action.duration)
+		Input.action_release(&"interact")
+		round.advance_gameplay(0.01)
+		actions_completed += 1
+		action = device.get_next_sabotage()
+	_check_bool("temporary catalog completes both actions", actions_completed == 2, true)
+
+
+func _record_final_hunt_started(duration: float) -> void:
+	_final_hunt_durations.append(duration)
+
+
+func _round_cleanup(round: RoundController) -> void:
+	round.queue_free()
+	await process_frame
+
+
 func _measure_distance(horizontal_action: StringName, vertical_action: StringName = &"") -> float:
 	_release_input_actions()
-	var agent: AIAgent = AI_AGENT_SCENE.instantiate() as AIAgent
-	root.add_child(agent)
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
 	await process_frame
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var start_position: Vector2 = agent.global_position
 	Input.action_press(horizontal_action)
 	if vertical_action != &"":
@@ -782,7 +1041,7 @@ func _measure_distance(horizontal_action: StringName, vertical_action: StringNam
 	_check_float("movement speed", agent.velocity.length(), AIAgent.MOVE_SPEED, 0.01)
 	_check_bool("agent moved", distance > 0.0, true)
 	_release_input_actions()
-	agent.queue_free()
+	round.queue_free()
 	await process_frame
 	return distance
 

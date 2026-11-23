@@ -3,31 +3,79 @@ class_name RoundController
 
 const SANDBOX_EXIT_TARGET_ID: StringName = &"sandbox_exit"
 
+signal anger_changed(value: int, tier: AngerMeter.Tier)
+signal final_hunt_started(duration: float)
+signal sabotage_completed(device_id: StringName, action_id: StringName)
+signal round_finished(result: RoundResult)
+
+enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
+
 @onready var _house: House = $House
 @onready var _agent: AIAgent = $Actors/AIAgent
 @onready var _hud: RoundHUD = $Interface/HUD
 
+var phase: Phase = Phase.READY
+var round_clock: RoundClock = RoundClock.new()
+var anger_meter: AngerMeter = AngerMeter.new()
+var round_rules: RoundRules = RoundRules.new()
+var round_result: RoundResult
 
 func _ready() -> void:
+	final_hunt_started.connect(_house.start_final_hunt_presentation)
+	final_hunt_started.connect(_hud.present_final_hunt)
+	round_finished.connect(_house.stop_final_hunt_presentation)
+	start_round()
+
+
+func start_round() -> void:
+	if phase != Phase.READY:
+		return
+
 	_agent.global_position = _house.get_sandbox_entry_point().global_position
 	_agent.confine_to_sandbox(_house.get_sandbox_bounds())
+	phase = Phase.ACTIVE
+	round_clock.start_round()
 	_sync_hud()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	advance_gameplay(delta)
+
+
+func advance_gameplay(delta: float) -> void:
+	if not _is_gameplay_active() or get_tree().paused:
+		return
+
+	round_clock.advance(delta)
 	var interaction_intent: StringName = _agent.get_interaction_intent()
-	if interaction_intent == InteractionTarget.INTERACT_ACTION:
-		request_interaction()
+	if _agent.current_action == AIAgent.CurrentAction.SABOTAGING:
+		_advance_sabotage(delta)
+	elif interaction_intent == InteractionTarget.INTERACT_ACTION:
+		if request_interaction() and _agent.current_action == AIAgent.CurrentAction.SABOTAGING:
+			_advance_sabotage(delta)
 	elif interaction_intent == InteractionTarget.MIMIC_ACTION:
 		request_mimic()
+
+	if not _is_gameplay_active():
+		return
+	var movement_vector: Vector2 = (
+		_agent.get_movement_vector()
+		if _agent.current_action == AIAgent.CurrentAction.NONE
+		else Vector2.ZERO
+	)
+	_agent.advance_movement(delta, movement_vector)
 	_sync_hud()
 
 
 func request_interaction() -> bool:
+	if not _is_gameplay_active() or get_tree().paused or _agent.current_action != AIAgent.CurrentAction.NONE:
+		return false
 	return _request_action(InteractionTarget.INTERACT_ACTION)
 
 
 func request_mimic() -> bool:
+	if not _is_gameplay_active() or get_tree().paused or _agent.current_action != AIAgent.CurrentAction.NONE:
+		return false
 	return _request_action(InteractionTarget.MIMIC_ACTION)
 
 
@@ -36,8 +84,12 @@ func _request_action(action: StringName) -> bool:
 	if target == null:
 		return false
 
-	if action == InteractionTarget.INTERACT_ACTION and target.target_id == SANDBOX_EXIT_TARGET_ID:
-		if not _leave_sandbox():
+	if action == InteractionTarget.INTERACT_ACTION:
+		if target.target_id == SANDBOX_EXIT_TARGET_ID:
+			return _leave_sandbox() if _agent.is_in_sandbox() else _enter_sandbox()
+		elif target is Device:
+			return _begin_sabotage(target as Device)
+		else:
 			return false
 
 	return target.request_action(action)
@@ -46,12 +98,86 @@ func _request_action(action: StringName) -> bool:
 func get_nearest_target(action: StringName) -> InteractionTarget:
 	var available_targets: Array[InteractionTarget] = []
 	for target: InteractionTarget in _house.get_interaction_targets():
-		var is_sandbox_target: bool = target.target_id == SANDBOX_EXIT_TARGET_ID
-		if _agent.is_in_sandbox() != is_sandbox_target:
+		if _agent.is_in_sandbox() and target.target_id != SANDBOX_EXIT_TARGET_ID:
 			continue
 		available_targets.append(target)
 
 	return InteractionSelector.find_nearest(available_targets, _agent, action)
+
+
+func get_anger() -> int:
+	return anger_meter.value
+
+
+func get_sabotage_progress() -> float:
+	return _agent.get_current_action_progress()
+
+
+func notify_agent_captured() -> void:
+	if not _is_gameplay_active() or _agent.is_in_sandbox():
+		return
+	_finish_round(
+		round_rules.resolve_outcome(anger_meter.value, true, false, _get_completed_sabotage_count())
+	)
+
+
+func _begin_sabotage(device: Device) -> bool:
+	var next_action: SabotageAction = device.get_next_sabotage()
+	if next_action == null or next_action.duration <= 0.0:
+		return false
+	return _agent.begin_sabotage(device, next_action)
+
+
+func _advance_sabotage(delta: float) -> void:
+	var active_device: Device = _agent.current_sabotage_device
+	var active_action: SabotageAction = _agent.current_sabotage
+	if active_device == null or active_action == null:
+		_cancel_sabotage()
+		return
+	if not _agent.is_interaction_held() or not _is_sabotage_available():
+		_cancel_sabotage()
+		return
+	if not _agent.advance_current_action(delta):
+		return
+
+	if not active_device.complete_sabotage(active_action.action_id):
+		_cancel_sabotage()
+		return
+
+	_agent.finish_current_action()
+	var started_final_hunt: bool = anger_meter.add_anger(active_action.anger_gain)
+	if started_final_hunt:
+		phase = Phase.FINAL_HUNT
+		final_hunt_started.emit(RoundClock.FINAL_HUNT_DURATION_SECONDS)
+	anger_changed.emit(anger_meter.value, anger_meter.get_tier())
+	sabotage_completed.emit(active_device.target_id, active_action.action_id)
+
+
+func _is_sabotage_available() -> bool:
+	if not is_instance_valid(_agent.current_sabotage_device):
+		return false
+	if get_nearest_target(InteractionTarget.INTERACT_ACTION) != _agent.current_sabotage_device:
+		return false
+	return _agent.current_sabotage_device.get_next_sabotage() == _agent.current_sabotage
+
+
+func _cancel_sabotage() -> void:
+	_agent.cancel_current_action()
+
+
+func _enter_sandbox() -> bool:
+	var entry_position: Vector2 = _house.get_sandbox_entry_point().global_position
+	if not _agent.enter_sandbox(_house.get_sandbox_bounds(), entry_position):
+		return false
+	var outcome: RoundResult.Outcome = round_rules.resolve_outcome(
+		anger_meter.value,
+		false,
+		true,
+		_get_completed_sabotage_count()
+	)
+	if outcome != RoundResult.Outcome.NONE:
+		_finish_round(outcome)
+	return true
 
 
 func _leave_sandbox() -> bool:
@@ -63,12 +189,54 @@ func _leave_sandbox() -> bool:
 		return _agent.release_from_sandbox(exit_position)
 
 	var fallback_position: Vector2 = _house.get_sandbox_fallback_exit_point().global_position
+	if not _agent.can_occupy_position(fallback_position):
+		return false
 	return _agent.release_from_sandbox(fallback_position)
 
 
+func _finish_round(outcome: RoundResult.Outcome) -> void:
+	if round_result != null or outcome == RoundResult.Outcome.NONE:
+		return
+
+	phase = Phase.RESOLVING
+	_cancel_sabotage()
+	round_clock.stop()
+	_agent.velocity = Vector2.ZERO
+	round_result = RoundResult.new(
+		outcome,
+		anger_meter.value,
+		_get_completed_sabotage_count(),
+		round_clock.elapsed_seconds
+	)
+	phase = Phase.FINISHED
+	round_finished.emit(round_result)
+
+
+func _get_completed_sabotage_count() -> int:
+	var completed_count: int = 0
+	for target: InteractionTarget in _house.get_interaction_targets():
+		if target is Device:
+			completed_count += (target as Device).get_completed_sabotage_count()
+	return completed_count
+
+
+func _is_gameplay_active() -> bool:
+	return phase == Phase.ACTIVE or phase == Phase.FINAL_HUNT
+
+
 func _sync_hud() -> void:
+	if round_result != null:
+		return
+	var action_name: String = (
+		""
+		if _agent.current_sabotage == null
+		else _agent.current_sabotage.display_name
+	)
 	_hud.present_state(
 		_agent.is_in_sandbox(),
 		get_nearest_target(InteractionTarget.INTERACT_ACTION),
-		get_nearest_target(InteractionTarget.MIMIC_ACTION)
+		get_nearest_target(InteractionTarget.MIMIC_ACTION),
+		anger_meter.value,
+		action_name,
+		get_sabotage_progress()
 	)
