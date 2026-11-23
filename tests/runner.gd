@@ -53,6 +53,7 @@ func _run_tests() -> void:
 	await _run_test("sabotage cancels on release and completes once", Callable(self, "_test_sabotage_cancel_and_complete"))
 	await _run_test("Sandbox return before the threshold is temporary", Callable(self, "_test_early_sandbox_return"))
 	await _run_test("100 percent anger wins only on Sandbox return", Callable(self, "_test_ordinary_win"))
+	await _run_test("capture notification respects pause", Callable(self, "_test_capture_notification_pause"))
 	await _run_test("App replaces Round with a fresh instance", Callable(self, "_test_round_restart"))
 	await _run_test("round syncs action targets and HUD", Callable(self, "_test_round_action_hud"))
 	await _run_test("wall collision shapes have explicit names", Callable(self, "_test_wall_collision_shape_names"))
@@ -655,6 +656,32 @@ func _test_ordinary_win() -> void:
 	round.round_clock.advance(10.0)
 	_check_bool("late capture cannot replace a fixed result", round.round_result == result, true)
 	_check_float("round clock stays stopped after a result", round.round_clock.elapsed_seconds, elapsed_at_finish, 0.001)
+	await _round_cleanup(round)
+
+
+func _test_capture_notification_pause() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = exit_target.global_position
+	await physics_frame
+	_check_bool("AI leaves Sandbox before capture notification", round.request_interaction(), true)
+
+	paused = true
+	round.notify_agent_captured()
+	_check_bool("capture notification during pause does not finish Round", round.round_result == null, true)
+
+	paused = false
+	round.notify_agent_captured()
+	var result: RoundResult = round.round_result
+	round.notify_agent_captured()
+	_check_bool(
+		"capture notification after resume fixes AGENT_CAPTURED once",
+		result != null and result.outcome == RoundResult.Outcome.AGENT_CAPTURED and round.round_result == result,
+		true
+	)
 	await _round_cleanup(round)
 
 

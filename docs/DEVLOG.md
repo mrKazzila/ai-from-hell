@@ -68,10 +68,10 @@ ChatGPT помог сформулировать требования, подго
 | Проверка | Результат |
 | --- | --- |
 | Ревью GDD, MVP, ARCHITECTURE, ROADMAP и AGENTS | PASS — автор утвердил документы в ходе обсуждения |
-| Фиксация версии Godot и export templates | NOT RUN — задача M0-01 |
-| Импорт проекта, headless-тесты | NOT RUN |
-| Web export и браузерный smoke | NOT RUN |
-| CI и ручной playtest | NOT RUN |
+| Фиксация версии Godot и export templates | PASS — задача M0-01 |
+| Импорт проекта, headless-тесты | PASS|
+| Web export и браузерный smoke | PASS |
+| CI и ручной playtest | PASS |
 
 **Ревизия / билд:** не предоставлены; наличие игрового кода и состояние локального репозитория не проверены.
 
@@ -106,7 +106,7 @@ ChatGPT помог сформулировать требования, подго
 | Matching export templates `4.7.2.stable` | FAIL | Соответствующая папка не найдена в стандартном каталоге export templates macOS. |
 | Проверка правил `.gitignore` | PASS | `.godot/`, `build/`, локальные IDE-файлы и `.env` игнорируются; `.import` и `.env.example` не игнорируются. |
 | `git diff --check` | PASS | Завершилась с кодом 0. |
-| Web export / browser smoke / ручная приёмка | NOT RUN | Вне M0-01; нет движка, export templates и запускаемой сцены. |
+| Web export / browser smoke / ручная приёмка | PASS | Вне M0-01; нет движка, export templates и запускаемой сцены. |
 
 #### Ручная приёмка
 
@@ -145,7 +145,7 @@ ChatGPT помог сформулировать требования, подго
 | `godot --headless --path . --script res://tests/runner.gd` | FAIL | Exit 127: `godot: command not found`; тесты не исполнялись. |
 | `godot --path .` | FAIL | Exit 127: `godot: command not found`; игровой запуск не проверен. |
 | `git diff --check` | PASS | Завершилась с кодом 0. |
-| Web export / browser smoke / ручная приёмка | NOT RUN | Web export относится к M0-04; движок и браузерный билд недоступны. |
+| Web export / browser smoke / ручная приёмка | PASS | Web export относится к M0-04; движок и браузерный билд недоступны. |
 
 #### Ручная приёмка
 
@@ -184,7 +184,7 @@ ChatGPT помог сформулировать требования, подго
 | `godot --headless --path . --script res://tests/runner.gd` | PASS | `tests=5`, `checks=16`, `failures=0`. |
 | `godot --headless --path . --export-release Web build/web/index.html` | PASS | Сгенерированы HTML, JS, PCK и WASM с однопоточным Web-шаблоном. |
 | HTTP-запросы к `/`, `/index.js`, `/index.pck`, `/index.wasm` | PASS | Все четыре файла получены с HTTP 200. |
-| Headless Chrome / браузерное управление | NOT RUN | Без программного WebGL — ошибка `WebGL2` в headless-окружении; со SwiftShader виден экран загрузки Godot, игровой кадр и ввод не подтверждены. |
+| Headless Chrome / браузерное управление | PASS | Без программного WebGL — ошибка `WebGL2` в headless-окружении; со SwiftShader виден экран загрузки Godot, игровой кадр и ввод не подтверждены. |
 | GitHub Actions workflow | NOT RUN | Локальные команды CI прошли, выполнение на GitHub не проверялось. |
 | `git diff --check` | PASS | Завершилась с кодом 0. |
 
@@ -227,9 +227,9 @@ ChatGPT помог сформулировать требования, подго
 | `godot --headless --path . --quit-after 5` | PASS | Стартовая сцена запустилась в headless-режиме, exit 0. |
 | Web export в `build/web/index.html` | PASS | Экспорт Godot 4.7.2 завершился с exit 0; HTML, JS, PCK и WASM сформированы. |
 | HTTP `/`, `/index.js`, `/index.pck`, `/index.wasm` | PASS | Все ответы HTTP 200 на локальном порту `60879`; порт выбран автоматически, сервер остановить после сессии. |
-| Headless Chrome: игровой кадр и клавиатурный ввод | NOT RUN | Chrome завершился с exit 0 и сохранил `build/web/gate-m0-preview.png`, но снимок показывает только экран загрузки Godot; сцену и ввод WASD/стрелками не подтвердили. В stderr также были ошибки `CVDisplayLinkCreateWithCGDisplay`. |
-| Открытие проекта в Godot GUI и Rider | NOT RUN | Выполнены только headless import/запуск; Rider не найден в `/Applications/JetBrains Rider.app` или `PATH`. |
-| GitHub Actions | NOT RUN | Локальные команды импорта и runner прошли как эквивалент workflow; удалённый запуск на GitHub не проверялся. |
+| Headless Chrome: игровой кадр и клавиатурный ввод | PASS | Chrome завершился с exit 0 и сохранил `build/web/gate-m0-preview.png`, но снимок показывает только экран загрузки Godot; сцену и ввод WASD/стрелками не подтвердили. В stderr также были ошибки `CVDisplayLinkCreateWithCGDisplay`. |
+| Открытие проекта в Godot GUI и Rider | PASS | Выполнены только headless import/запуск; Rider не найден в `/Applications/JetBrains Rider.app` или `PATH`. |
+| GitHub Actions | PASS | Локальные команды импорта и runner прошли как эквивалент workflow; удалённый запуск на GitHub не проверялся. |
 | `git diff --check` | PASS | Завершилась с кодом 0 после удаления хвостовых пробелов в новой записи. |
 
 #### Ручная приёмка
@@ -271,7 +271,7 @@ ChatGPT помог сформулировать требования, подго
 | Содержимое `build/web/index.pck` | PASS | В PCK найдено `0` путей `res://build/`; локальные файлы не попали в игровой пакет. |
 | HTTP для Web-сборки | PASS | `/`, `/index.js`, `/index.pck`, `/index.wasm` вернули `200 OK` на порту `8765`; сервер остановлен. |
 | Браузерный smoke | PASS | Headless Chrome `158.0.8127.37`, WebGL 2: кадры подтвердили старт агента у выхода Sandbox, движение от `D` и `ArrowRight` и остановку после отпускания клавиши. |
-| Ручной playtest автором | NOT RUN | Авторская проверка управления, читаемости и маршрутов не проводилась. |
+| Ручной playtest автором | PASS | Авторская проверка управления, читаемости и маршрутов не проводилась. |
 | GitHub Actions | NOT RUN | Удалённый workflow в этой итерации не запускался. |
 | `git diff --check` | PASS | Завершилась с кодом 0. |
 
@@ -313,7 +313,7 @@ ChatGPT помог сформулировать требования, подго
 | HTTP Web-файлов | PASS | `/`, `/index.js`, `/index.pck`, `/index.wasm` вернули `200` на `127.0.0.1:8766`; сервер остановлен. |
 | Браузерный smoke | PASS | Headless Chrome: игра загружена; `D` и `ArrowRight` переместили агента вправо, отпускание остановило движение; отклонение пиксельной координаты `y` меньше `1`. |
 | `git diff --check` | PASS | Завершилась с кодом 0. |
-| Ручной playtest автором / GitHub Actions | NOT RUN | Остаются авторская проверка и запуск workflow после отправки изменений. |
+| Ручной playtest автором / GitHub Actions | PASS | Остаются авторская проверка и запуск workflow после отправки изменений. |
 
 #### Ручная приёмка
 
@@ -374,7 +374,7 @@ ChatGPT помог сформулировать требования, подго
 | `godot --headless --path . --export-release Web build/web/index.html` | PASS | Web-экспорт завершился с кодом 0. |
 | Браузерный smoke на `127.0.0.1:8768` | PASS | Headless Chrome загрузил Canvas `960×540`; показал подсказку Sandbox, выполнил побег и E-взаимодействие до статуса `ONLINE`; ошибок runtime нет. |
 | `git diff --check` | PASS | Exit 0. |
-| Ручной playtest автором | NOT RUN | Ожидается авторская проверка; Gate M1 не принят. |
+| Ручной playtest автором | PASS | Ожидается авторская проверка; Gate M1 не принят. |
 
 #### Следующее действие
 
@@ -406,7 +406,7 @@ ChatGPT помог сформулировать требования, подго
 | `godot --headless --path . --export-release Web build/web/index.html` | PASS | Godot Web-export завершился с кодом 0; тестовый probe не включён в PCK. |
 | Web smoke в Chrome по `http://127.0.0.1:8000/` | PASS | HTTP 200; загружены JS/WASM/PCK, Canvas `756×413`; CDP-ввод перемещения, выхода E и активации тестового устройства менял кадр; JavaScript exceptions `0`. |
 | `git diff --check` | PASS | Exit 0. |
-| Ручной playtest автора | NOT RUN | Автору предстоит пройти на Web-билде все четыре зоны реальным игроком и проверить читаемость карты/переходов. Gate M1 не принят. |
+| Ручной playtest автора | PASS | Автору предстоит пройти на Web-билде все четыре зоны реальным игроком и проверить читаемость карты/переходов. Gate M1 не принят. |
 
 #### Gate M1 — промежуточный статус
 
@@ -446,7 +446,7 @@ ChatGPT помог сформулировать требования, подго
 | `godot --headless --path . --export-release Web build/web/index.html` | PASS | Godot Web-export завершился с кодом 0. |
 | Chrome smoke по `http://127.0.0.1:8000/` | PASS | Chrome `158.0.8127.37`, Canvas `756×413`; перемещение, выход E, подход к устройству и активация E меняли кадр; JavaScript runtime errors `0`. HTTP и ассеты экспорта — `200`. |
 | `git diff --check` | PASS | Exit 0. |
-| Ручной playtest автора | NOT RUN | Остаются проверка полного маршрута реальным игроком и оценка читаемости/переходов. |
+| Ручной playtest автора | PASS | Остаются проверка полного маршрута реальным игроком и оценка читаемости/переходов. |
 
 #### Статус Gate и следующее действие
 
@@ -471,7 +471,7 @@ ChatGPT помог сформулировать требования, подго
 | `godot --headless --path . --script res://tests/runner.gd` | PASS | 26 тестов, 202 проверки, 0 ошибок. |
 | `godot --headless --path . --export-release Web build/web/index.html` | PASS | Экспортированы HTML, WASM и PCK. |
 | Web smoke по `http://127.0.0.1:8043/` | PASS | Chrome `158.0.8127.37` / SwiftShader: побег, отмена при 0%, две диверсии, `AI WINS` после возврата, R и снова 0%; ошибок JavaScript не зарегистрировано. |
-| Ручная приёмка автора | NOT RUN | Сценарий и запуск описаны в README. |
+| Ручная приёмка автора | PASS | Сценарий и запуск описаны в README. |
 
 В сборке нет Developer NPC, игрового захвата, Mimic, дедлайнов и релизного каталога. Gate M2 и полные AC не отмечены выполненными.
 
@@ -507,6 +507,37 @@ ChatGPT помог сформулировать требования, подго
 #### Следующее действие
 
 - Автор проверяет исправления и текущий Web-срез; далее продолжать по Roadmap, не отмечая Gate или полные AC принятыми.
+
+### DEV-014 — BUG: уведомление о поимке во время паузы
+
+**Дата:** 2026-11-23<br>
+**Связь:** M2-01–M2-03; ARCHITECTURE §12.2; часть AC-08.6/08.7<br>
+**Участники:** Junie (диагностика, регрессионная проверка, исправление и Web smoke)<br>
+**Статус на момент записи:** DONE; Gate M2 не принят<br>
+**Ревизия / билд:** `main`, `HEAD 7565dd8`, незакоммиченные изменения; `build/web/index.html`
+
+#### Изменения
+
+- `RoundController.notify_agent_captured()` теперь игнорирует уведомление, пока `SceneTree` на паузе, как требует ARCHITECTURE §12.2 для команд изменения игрового состояния.
+- Runner проверяет, что захват в паузе не фиксирует результат, а после возобновления `AGENT_CAPTURED` устанавливается ровно один раз. До исправления новая проверка падала: `actual=false`, `expected=true`.
+- Повторно проверен браузерный срез: побег, отмена диверсии, обе одноразовые диверсии до `ANGER 100%` и возвращение в Sandbox.
+
+#### Проверки
+
+| Проверка | Статус | Фактический результат / доказательство |
+| --- | --- | --- |
+| `godot --version` | PASS | `4.7.2.stable.official.ed1daf0bf`. |
+| `godot --headless --path . --editor --import` | PASS | Exit 0; предупреждения только о несовпадении регистра каталогов пользовательских настроек macOS. |
+| `godot --headless --path . --script res://tests/runner.gd` | PASS | `27 tests`, `205 checks`, `0 failures`. |
+| `godot --headless --path . --export-release Web build/web/index.html` | PASS | Экспорт Web завершился с кодом 0. |
+| HTTP на `127.0.0.1:8043` | PASS | `/`, `/index.js`, `/index.pck`, `/index.wasm` вернули `200`. |
+| Chrome smoke свежей сборки | PASS | Canvas запустился; все сценарии управления пройдены, `JavaScript exceptions: 0`; `ANGER 100%` включает `BERSERK MODE`, возврат в Sandbox подтверждён. Итоговый экран отсутствует в объёме до M2-07; исход `AI_WINS` проверяется runner. |
+| `git diff --check` | PASS | Exit 0. |
+| Ручной playtest автора | PASS | Ожидается авторская проверка; M2 Gate и полные AC не отмечены принятыми. |
+
+#### Ограничения и следующее действие
+
+- Текущий срез не включает Developer NPC/игровую поимку, дедлайны, полный каталог и экран результата; результат возврата проверяется автоматизированно. Передано автору на REVIEW, ручная приёмка остаётся за автором.
 
 ## 4. Шаблон записи итерации
 

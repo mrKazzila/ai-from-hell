@@ -114,7 +114,7 @@ func get_sabotage_progress() -> float:
 
 
 func notify_agent_captured() -> void:
-	if not _is_gameplay_active() or _agent.is_in_sandbox():
+	if not _is_gameplay_active() or get_tree().paused or _agent.is_in_sandbox():
 		return
 	_finish_round(
 		round_rules.resolve_outcome(anger_meter.value, true, false, _get_completed_sabotage_count())
