@@ -8,3 +8,4 @@ class_name DeveloperProfile
 @export var vision_half_angle_degrees: float
 @export var detection_duration_seconds: float
 @export var capture_distance: float
+@export var inspection_duration_seconds: float

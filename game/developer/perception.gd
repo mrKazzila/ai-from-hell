@@ -44,6 +44,10 @@ func can_capture(observer: CharacterBody2D, target: AIAgent) -> bool:
 	return _has_clear_line(observer, target.global_position)
 
 
+func has_witnessed_target() -> bool:
+	return target_visible and detection_confirmed
+
+
 func forget_target() -> void:
 	target_visible = false
 	detection_confirmed = false

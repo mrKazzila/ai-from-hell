@@ -11,3 +11,4 @@ vision_distance = 160.0
 vision_half_angle_degrees = 45.0
 detection_duration_seconds = 0.4
 capture_distance = 16.0
+inspection_duration_seconds = 1.0

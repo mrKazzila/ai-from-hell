@@ -8,7 +8,9 @@ signal anger_changed(value: int, tier: AngerMeter.Tier)
 signal final_hunt_started(duration: float)
 signal sabotage_completed(device_id: StringName, action_id: StringName)
 signal detection_changed(detected: bool)
+signal agent_location_changed(location_kind: AIAgent.LocationState, device_id: StringName)
 signal round_finished(result: RoundResult)
+signal restart_requested
 
 enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 
@@ -16,6 +18,7 @@ enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 @onready var _agent: AIAgent = $Actors/AIAgent
 @onready var _developer: Developer = $Actors/Developer
 @onready var _hud: RoundHUD = $Interface/HUD
+@onready var _result_screen: ResultScreen = $Interface/ResultScreen
 
 var phase: Phase = Phase.READY
 var round_clock: RoundClock = RoundClock.new()
@@ -28,6 +31,8 @@ func _ready() -> void:
 	final_hunt_started.connect(_house.start_final_hunt_presentation)
 	final_hunt_started.connect(_hud.present_final_hunt)
 	round_finished.connect(_house.stop_final_hunt_presentation)
+	round_finished.connect(_result_screen.present)
+	_result_screen.restart_requested.connect(_on_result_restart_requested)
 	_developer.detection_changed.connect(_on_developer_detection_changed)
 	start_round()
 
@@ -47,8 +52,20 @@ func start_round() -> void:
 	_sync_hud()
 
 
+func deactivate() -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED
+	set_process(false)
+	set_physics_process(false)
+	round_clock.stop()
+
+
 func _physics_process(delta: float) -> void:
 	advance_gameplay(delta)
+
+
+func _process(_delta: float) -> void:
+	if phase == Phase.FINISHED and Input.is_action_just_pressed(&"restart"):
+		restart_requested.emit()
 
 
 func advance_gameplay(delta: float) -> void:
@@ -73,7 +90,13 @@ func advance_gameplay(delta: float) -> void:
 		return
 
 	if _agent.current_action == AIAgent.CurrentAction.SABOTAGING:
-		_advance_sabotage(delta)
+		if (
+			interaction_intent == InteractionTarget.MIMIC_ACTION
+			and _agent.location_state == AIAgent.LocationState.POSSESSED
+		):
+			request_mimic()
+		else:
+			_advance_sabotage(delta)
 	elif interaction_intent == InteractionTarget.INTERACT_ACTION:
 		if request_interaction() and _agent.current_action == AIAgent.CurrentAction.SABOTAGING:
 			_advance_sabotage(delta)
@@ -89,7 +112,12 @@ func request_interaction() -> bool:
 
 
 func request_mimic() -> bool:
-	if not _is_gameplay_active() or get_tree().paused or _agent.current_action != AIAgent.CurrentAction.NONE:
+	if not _is_gameplay_active() or get_tree().paused:
+		return false
+	if _agent.location_state == AIAgent.LocationState.POSSESSED:
+		_cancel_sabotage()
+		return _leave_mimic()
+	if _agent.current_action != AIAgent.CurrentAction.NONE:
 		return false
 	return _request_action(InteractionTarget.MIMIC_ACTION)
 
@@ -106,11 +134,19 @@ func _request_action(action: StringName) -> bool:
 			return _begin_sabotage(target as Device)
 		else:
 			return false
+	elif action == InteractionTarget.MIMIC_ACTION and target is Device:
+		return _enter_mimic(target as Device)
 
 	return target.request_action(action)
 
 
 func get_nearest_target(action: StringName) -> InteractionTarget:
+	if (
+		action == InteractionTarget.MIMIC_ACTION
+		and _agent.location_state == AIAgent.LocationState.POSSESSED
+	):
+		return _agent.current_mimic_device
+
 	var available_targets: Array[InteractionTarget] = []
 	for target: InteractionTarget in _house.get_interaction_targets():
 		if _agent.is_in_sandbox() and target.target_id != SANDBOX_EXIT_TARGET_ID:
@@ -131,7 +167,11 @@ func get_sabotage_progress() -> float:
 func notify_agent_captured() -> void:
 	if not _is_gameplay_active() or get_tree().paused or _agent.is_in_sandbox():
 		return
+	var device_id: StringName = (
+		_agent.current_mimic_device.target_id if _agent.current_mimic_device != null else &""
+	)
 	_agent.mark_captured()
+	agent_location_changed.emit(_agent.location_state, device_id)
 	_finish_round(
 		round_rules.resolve_outcome(anger_meter.value, true, false, _get_completed_sabotage_count())
 	)
@@ -185,6 +225,7 @@ func _enter_sandbox() -> bool:
 	var entry_position: Vector2 = _house.get_sandbox_entry_point().global_position
 	if not _agent.enter_sandbox(_house.get_sandbox_bounds(), entry_position):
 		return false
+	agent_location_changed.emit(_agent.location_state, &"")
 	_developer.handle_known_sandbox_entry()
 	var outcome: RoundResult.Outcome = round_rules.resolve_outcome(
 		anger_meter.value,
@@ -203,12 +244,40 @@ func _leave_sandbox() -> bool:
 
 	var exit_position: Vector2 = _house.get_sandbox_exit_point().global_position
 	if _agent.can_occupy_position(exit_position):
-		return _agent.release_from_sandbox(exit_position)
+		return _release_agent_from_sandbox(exit_position)
 
 	var fallback_position: Vector2 = _house.get_sandbox_fallback_exit_point().global_position
 	if not _agent.can_occupy_position(fallback_position):
 		return false
-	return _agent.release_from_sandbox(fallback_position)
+	return _release_agent_from_sandbox(fallback_position)
+
+
+func _release_agent_from_sandbox(exit_position: Vector2) -> bool:
+	if not _agent.release_from_sandbox(exit_position):
+		return false
+	agent_location_changed.emit(_agent.location_state, &"")
+	return true
+
+
+func _enter_mimic(device: Device) -> bool:
+	if not device.is_action_available(InteractionTarget.MIMIC_ACTION):
+		return false
+	if not _agent.enter_mimic(device):
+		return false
+
+	agent_location_changed.emit(_agent.location_state, device.target_id)
+	_developer.handle_known_mimic_entry(device)
+	return true
+
+
+func _leave_mimic() -> bool:
+	var device: Device = _agent.current_mimic_device
+	if device == null:
+		return false
+	if not _agent.exit_mimic(device.get_mimic_exit_position()):
+		return false
+	agent_location_changed.emit(_agent.location_state, device.target_id)
+	return true
 
 
 func _finish_round(outcome: RoundResult.Outcome) -> void:
@@ -245,6 +314,7 @@ func _advance_result_presentation(delta: float) -> void:
 	_agent.return_captured_to_sandbox(
 		_house.get_sandbox_bounds(), _house.get_sandbox_entry_point().global_position
 	)
+	agent_location_changed.emit(_agent.location_state, &"")
 	_complete_result_presentation()
 
 
@@ -255,6 +325,10 @@ func _complete_result_presentation() -> void:
 
 func _on_developer_detection_changed(detected: bool) -> void:
 	detection_changed.emit(detected)
+
+
+func _on_result_restart_requested() -> void:
+	restart_requested.emit()
 
 
 func _get_completed_sabotage_count() -> int:

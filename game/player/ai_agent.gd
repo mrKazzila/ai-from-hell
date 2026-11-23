@@ -14,12 +14,17 @@ enum CurrentAction { NONE, SABOTAGING }
 var location_state: LocationState = LocationState.FREE
 var sandbox_bounds: Rect2
 var current_action: CurrentAction = CurrentAction.NONE
+var current_mimic_device: Device
 var current_sabotage_device: Device
 var current_sabotage: SabotageAction
 var _current_action_elapsed_seconds: float = 0.0
 
 
 func advance_movement(delta: float, movement_vector: Vector2) -> void:
+	if location_state == LocationState.POSSESSED or location_state == LocationState.CAPTURED:
+		velocity = Vector2.ZERO
+		return
+
 	velocity = movement_vector * MOVE_SPEED
 	if location_state == LocationState.IN_SANDBOX:
 		_constrain_sandbox_movement(delta)
@@ -100,8 +105,12 @@ func release_from_sandbox(spawn_position: Vector2) -> bool:
 
 
 func mark_captured() -> void:
-	if location_state != LocationState.FREE:
+	if location_state != LocationState.FREE and location_state != LocationState.POSSESSED:
 		return
+	if current_mimic_device != null:
+		current_mimic_device.leave_mimic()
+		current_mimic_device = null
+	visible = true
 	location_state = LocationState.CAPTURED
 	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
 	velocity = Vector2.ZERO
@@ -117,6 +126,40 @@ func return_captured_to_sandbox(bounds: Rect2, spawn_position: Vector2) -> void:
 
 func is_in_sandbox() -> bool:
 	return location_state == LocationState.IN_SANDBOX
+
+
+func enter_mimic(device: Device) -> bool:
+	if (
+		location_state != LocationState.FREE
+		or device == null
+		or not can_occupy_position(device.global_position)
+		or not device.enter_mimic()
+	):
+		return false
+
+	global_position = device.global_position
+	current_mimic_device = device
+	location_state = LocationState.POSSESSED
+	visible = false
+	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
+	velocity = Vector2.ZERO
+	return true
+
+
+func exit_mimic(exit_position: Vector2) -> bool:
+	if location_state != LocationState.POSSESSED or current_mimic_device == null:
+		return false
+	if not can_occupy_position(exit_position):
+		return false
+
+	current_mimic_device.leave_mimic()
+	current_mimic_device = null
+	global_position = exit_position
+	location_state = LocationState.FREE
+	visible = true
+	set_collision_layer_value(PLAYER_LAYER_INDEX, true)
+	velocity = Vector2.ZERO
+	return true
 
 
 func get_body_collision_shape() -> CollisionShape2D:

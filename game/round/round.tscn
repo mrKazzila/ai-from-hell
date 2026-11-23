@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://game/round/round.gd" id="1_round"]
 [ext_resource type="PackedScene" path="res://game/house/house.tscn" id="2_house"]
 [ext_resource type="PackedScene" path="res://game/player/ai_agent.tscn" id="3_ai_agent"]
 [ext_resource type="Script" path="res://game/round/round_hud.gd" id="4_round_hud"]
 [ext_resource type="PackedScene" path="res://game/developer/developer.tscn" id="5_developer"]
+[ext_resource type="PackedScene" path="res://game/round/result_screen.tscn" id="6_result_screen"]
 
 [node name="Round" type="Node2D"]
 script = ExtResource("1_round")
@@ -123,3 +124,5 @@ offset_right = 340.0
 offset_bottom = 528.0
 theme_override_font_sizes/font_size = 12
 text = "WASD / ARROWS — MOVE"
+
+[node name="ResultScreen" parent="Interface" instance=ExtResource("6_result_screen")]

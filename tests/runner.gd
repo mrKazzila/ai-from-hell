@@ -13,8 +13,10 @@ const PLAYER_INPUT_ACTIONS: Array[StringName] = [
 	&"move_down",
 	&"interact",
 	&"mimic",
+	&"restart",
 ]
 const PHYSICS_FRAMES_PER_SAMPLE: int = 8
+const MAX_NAVIGATION_STALL_FRAMES: int = 5
 
 var _tests_run: int = 0
 var _checks_run: int = 0
@@ -43,6 +45,8 @@ func _run_tests() -> void:
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
 	await _run_test("Developer starts at its work point", Callable(self, "_test_developer_work_start"))
 	await _run_test("Developer patrols and returns to Work", Callable(self, "_test_developer_patrol_route"))
+	await _run_test("DeveloperBrain accepts value-only patrol observations", Callable(self, "_test_developer_brain_value_inputs"))
+	await _run_test("Developer clears a patrol corner without a prolonged stall", Callable(self, "_test_developer_corner_navigation"))
 	await _run_test("pause freezes the Developer patrol interval", Callable(self, "_test_developer_pause"))
 	await _run_test("Developer skips unreachable patrol points without teleporting", Callable(self, "_test_developer_unreachable_target"))
 	await _run_test("RoundClock tracks and stops active time", Callable(self, "_test_round_clock"))
@@ -57,6 +61,11 @@ func _run_tests() -> void:
 	await _run_test("sabotage cancels on release and completes once", Callable(self, "_test_sabotage_cancel_and_complete"))
 	await _run_test("Sandbox return before the threshold is temporary", Callable(self, "_test_early_sandbox_return"))
 	await _run_test("100 percent anger wins only on Sandbox return", Callable(self, "_test_ordinary_win"))
+	await _run_test("Mimic occupancy is owned by MimicSlot", Callable(self, "_test_mimic_slot_ownership"))
+	await _run_test("Mimic hides and releases the AI", Callable(self, "_test_mimic_entry_exit"))
+	await _run_test("Mimic transitions publish confirmed Round location events", Callable(self, "_test_mimic_location_events"))
+	await _run_test("only a witnessed Mimic entry starts a Developer check", Callable(self, "_test_witnessed_mimic_entry"))
+	await _run_test("Developer checks the device after reaching it", Callable(self, "_test_mimic_inspection"))
 	await _run_test("capture notification respects pause", Callable(self, "_test_capture_notification_pause"))
 	await _run_test("captured AI returns to Sandbox after capture", Callable(self, "_test_capture_return_presentation"))
 	await _run_test("capture return fallback still finishes once", Callable(self, "_test_capture_return_fallback"))
@@ -65,6 +74,7 @@ func _run_tests() -> void:
 	await _run_test("Developer perception requires continuous clear vision", Callable(self, "_test_developer_perception"))
 	await _run_test("Developer captures only free agents through clear space", Callable(self, "_test_developer_capture"))
 	await _run_test("App replaces Round with a fresh instance", Callable(self, "_test_round_restart"))
+	await _run_test("result screen and Restart controls follow Round lifecycle", Callable(self, "_test_result_screen_and_restart"))
 	await _run_test("round syncs action targets and HUD", Callable(self, "_test_round_action_hud"))
 	await _run_test("wall collision shapes have explicit names", Callable(self, "_test_wall_collision_shape_names"))
 	await _run_test("agent has a physical body shape", Callable(self, "_test_agent_has_collision_shape"))
@@ -296,6 +306,70 @@ func _test_developer_patrol_route() -> void:
 		max_frame_displacement <= developer.balance_profile.movement_speed_multiplier * AIAgent.MOVE_SPEED
 			/ float(Engine.physics_ticks_per_second) + 0.02,
 		true
+	)
+	await _round_cleanup(round)
+
+
+func _test_developer_brain_value_inputs() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var patrol_points: Array[Vector2] = [Vector2(132.0, 76.0)]
+	var profile: DeveloperProfile = load("res://game/developer/developer_profile_calm.tres").duplicate() as DeveloperProfile
+	profile.patrol_interval_seconds = 0.0
+	profile.inspection_duration_seconds = 0.25
+	brain.start(Vector2(24.0, 40.0), patrol_points, profile)
+	brain.choose_task(0.0)
+	_check_vector("value-only Brain chooses the patrol position without SceneTree", brain.current_target_position, patrol_points[0])
+	_check_bool("Brain accepts an observed Device identifier and position", brain.investigate_device(&"test_device", Vector2(80.0, 48.0)), true)
+	_check_vector("investigation uses the observed position", brain.current_target_position, Vector2(80.0, 48.0))
+	brain.reach_target()
+	_check_bool("inspection timer remains controlled by Brain data", not brain.advance_inspection(0.24), true)
+	_check_bool("inspection completion is reported from elapsed delta", brain.advance_inspection(0.01), true)
+	_check_bool("empty-device result returns Brain to patrol", not brain.resolve_inspection(false) and brain.state == DeveloperBrain.State.PATROL, true)
+	_check_bool("occupied-device result selects capture without a Device node", brain.investigate_device(&"test_device", Vector2.ZERO), true)
+	brain.reach_target()
+	brain.advance_inspection(profile.inspection_duration_seconds)
+	_check_bool("occupied-device result selects capture", brain.resolve_inspection(true) and brain.state == DeveloperBrain.State.CAPTURE, true)
+
+
+func _test_developer_corner_navigation() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(30)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var target: Marker2D = Marker2D.new()
+	house.add_child(target)
+	target.global_position = Vector2(50.96219, 295.0174)
+	developer.start_at(Vector2(208.4495, 43.57864), [target])
+	round.advance_gameplay(developer.balance_profile.patrol_interval_seconds)
+
+	var longest_stall: int = 0
+	var stalled_frames: int = 0
+	for _frame_index: int in range(600):
+		if developer.brain.current_target_position != target.global_position:
+			break
+		var previous_position: Vector2 = developer.global_position
+		await physics_frame
+		round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
+		if developer.global_position.distance_to(previous_position) < 0.2:
+			stalled_frames += 1
+			longest_stall = maxi(longest_stall, stalled_frames)
+		else:
+			stalled_frames = 0
+
+	var remaining_distance: float = developer.global_position.distance_to(target.global_position)
+	_report_check(
+		"Developer reaches the patrol target beyond the corner",
+		remaining_distance <= 8.0,
+		str(remaining_distance),
+		"<= 8.0"
+	)
+	_report_check(
+		"Developer avoids a prolonged stationary stall at the corner",
+		longest_stall <= MAX_NAVIGATION_STALL_FRAMES,
+		str(longest_stall),
+		"<= %d" % MAX_NAVIGATION_STALL_FRAMES
 	)
 	await _round_cleanup(round)
 
@@ -632,6 +706,7 @@ func _test_device_interaction() -> void:
 	developer.global_position = Vector2(928.0, 464.0)
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	device.mimic_available = false
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
 	_check_bool(
@@ -800,6 +875,177 @@ func _test_ordinary_win() -> void:
 	round.round_clock.advance(10.0)
 	_check_bool("late capture cannot replace a fixed result", round.round_result == result, true)
 	_check_float("round clock stays stopped after a result", round.round_clock.elapsed_seconds, elapsed_at_finish, 0.001)
+	await _round_cleanup(round)
+
+
+func _test_mimic_slot_ownership() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var slot: Node = device.get_node_or_null("MimicSlot")
+	_check_bool("Device scene contains a MimicSlot component", slot != null, true)
+	if slot != null:
+		_check_bool("MimicSlot exposes occupancy operations", slot.has_method("can_enter") and slot.has_method("enter") and slot.has_method("leave"), true)
+		_check_bool("MimicSlot is initially available", bool(slot.call("can_enter")), true)
+		_check_bool("Device entry succeeds through its slot", device.enter_mimic(), true)
+		_check_bool("MimicSlot owns the occupied state", bool(slot.call("is_occupied")), true)
+		_check_bool("MimicSlot rejects duplicate entry", not bool(slot.call("enter")), true)
+		device.leave_mimic()
+		_check_bool("MimicSlot is released through Device", not bool(slot.call("is_occupied")), true)
+	await _round_cleanup(round)
+
+
+func _test_mimic_entry_exit() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	_check_bool("test device supports Mimic", device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+	_check_bool("Space enters the available test device", round.request_mimic(), true)
+	_check_bool("Mimic changes AI to Possessed", agent.location_state == AIAgent.LocationState.POSSESSED, true)
+	_check_bool("possessed AI is hidden", not agent.visible, true)
+	_check_bool("possessed AI is absent from Player layer", not agent.get_collision_layer_value(2), true)
+	var house: House = round.get_node("House") as House
+	var exit_blocker: StaticBody2D = _make_world_blocker(
+		house,
+		house.to_local(device.get_mimic_exit_position()),
+		Vector2(32.0, 32.0),
+		House.WORLD_SOLID_MASK
+	)
+	await _wait_physics_frames(2)
+	_check_bool("occupied device exit point can be blocked", not agent.can_occupy_position(device.get_mimic_exit_position()), true)
+	_check_bool("Mimic refuses an occupied exit point", not round.request_mimic(), true)
+	_check_bool("blocked exit leaves AI hidden in its device", agent.location_state == AIAgent.LocationState.POSSESSED and not agent.visible, true)
+	_check_bool("blocked exit preserves device occupancy", device.is_mimic_occupied(), true)
+	exit_blocker.queue_free()
+	await _wait_physics_frames(2)
+	_check_bool("Space exits the occupied device", round.request_mimic(), true)
+	_check_bool("Mimic returns AI to Free", agent.location_state == AIAgent.LocationState.FREE, true)
+	_check_bool("exited AI is visible", agent.visible, true)
+	_check_bool("exited AI returns to Player layer", agent.get_collision_layer_value(2), true)
+	_check_bool("exited device becomes available again", not device.is_mimic_occupied(), true)
+	await _round_cleanup(round)
+
+
+func _test_mimic_location_events() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var location_events: Array[Dictionary] = []
+	if round.has_signal("agent_location_changed"):
+		round.connect(
+			"agent_location_changed",
+			func(location_kind: int, device_id: StringName) -> void:
+				location_events.append({"location_kind": location_kind, "device_id": device_id})
+		)
+	_check_bool("Round publishes FREE to POSSESSED after Mimic entry", round.request_mimic(), true)
+	_check_bool(
+		"Mimic entry notification identifies the occupied Device",
+		location_events.size() == 1
+			and location_events[0].get("location_kind") == AIAgent.LocationState.POSSESSED
+			and location_events[0].get("device_id") == device.target_id,
+		true
+	)
+	var house: House = round.get_node("House") as House
+	var blocker: StaticBody2D = _make_world_blocker(
+		house,
+		house.to_local(device.get_mimic_exit_position()),
+		Vector2(32.0, 32.0),
+		House.WORLD_SOLID_MASK
+	)
+	await _wait_physics_frames(2)
+	_check_bool("blocked Mimic exit does not publish a location event", not round.request_mimic() and location_events.size() == 1, true)
+	blocker.queue_free()
+	await _wait_physics_frames(2)
+	_check_bool("Round publishes POSSESSED to FREE after Mimic exit", round.request_mimic(), true)
+	_check_bool(
+		"Mimic exit notification retains the Device identifier",
+		location_events.size() == 2
+			and location_events[1].get("location_kind") == AIAgent.LocationState.FREE
+			and location_events[1].get("device_id") == device.target_id,
+		true
+	)
+	await _round_cleanup(round)
+
+
+func _test_witnessed_mimic_entry() -> void:
+	var witnessed_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(witnessed_round)
+	var agent: AIAgent = witnessed_round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = witnessed_round.get_node("Actors/Developer") as Developer
+	developer.global_position = device.global_position + Vector2(-88.0, 0.0)
+	developer.facing_direction = Vector2.RIGHT
+	witnessed_round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	_check_bool("visible test setup detects the free AI", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("visible test setup enters the device", witnessed_round.request_mimic(), true)
+	_check_bool("witnessed entry redirects Developer from Chase", developer.brain.state != DeveloperBrain.State.CHASE, true)
+	await _round_cleanup(witnessed_round)
+
+	var hidden_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	await _prepare_round_at_device(hidden_round)
+	var hidden_agent: AIAgent = hidden_round.get_node("Actors/AIAgent") as AIAgent
+	var hidden_developer: Developer = hidden_round.get_node("Actors/Developer") as Developer
+	_check_bool("unobserved test setup enters the device", hidden_round.request_mimic(), true)
+	hidden_round.advance_gameplay(0.5)
+	_check_bool("unobserved entry leaves Developer at Work", hidden_developer.brain.state == DeveloperBrain.State.WORK, true)
+	_check_bool("Perception cannot see the hidden agent", not (hidden_developer.get_node("Perception") as DeveloperPerception).target_visible, true)
+	_check_bool(
+		"unobserved entry does not disclose a position to Developer",
+		not (hidden_developer.get_node("Perception") as DeveloperPerception).has_last_known_position,
+		true
+	)
+	_check_bool("hidden AI remains possessed", hidden_agent.location_state == AIAgent.LocationState.POSSESSED, true)
+	await _round_cleanup(hidden_round)
+
+
+func _test_mimic_inspection() -> void:
+	await _run_mimic_inspection_scenario(false)
+	await _run_mimic_inspection_scenario(true)
+
+
+func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var inspection_indicator: Label = developer.get_node("DetectionIndicator") as Label
+	var detection_events: Array[bool] = []
+	round.detection_changed.connect(func(detected: bool) -> void: detection_events.append(detected))
+	_check_bool("inspection setup has a ready navigation map", await _wait_for_developer_navigation(developer), true)
+	developer.global_position = device.global_position + Vector2(-88.0, 0.0)
+	developer.facing_direction = Vector2.RIGHT
+	round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	_check_bool("inspection setup detects AI before entry", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("inspection setup enters Mimic", round.request_mimic(), true)
+	_check_bool("witnessed entry does not capture during navigation", round.round_result == null, true)
+
+	var saw_inspection: bool = false
+	var exited_before_completion: bool = false
+	for _frame_index: int in range(600):
+		if inspection_indicator.visible:
+			saw_inspection = true
+			if leave_before_completion and not exited_before_completion:
+				exited_before_completion = round.request_mimic()
+		if round.round_result != null and (leave_before_completion or round.phase == RoundController.Phase.FINISHED):
+			break
+		round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
+		await physics_frame
+
+	_check_bool("Developer reaches and starts device inspection", saw_inspection, true)
+	_check_bool(
+		"inspection presentation does not publish false detection changes",
+		detection_events == [true, false],
+		true
+	)
+	if leave_before_completion:
+		_check_bool("AI can leave while the device is being checked", exited_before_completion, true)
+		_check_bool("empty device inspection does not capture AI", round.round_result == null, true)
+		_check_bool("AI remains Free after leaving before inspection ends", agent.location_state == AIAgent.LocationState.FREE, true)
+	else:
+		_check_bool(
+			"inspection captures AI only while device remains occupied",
+			round.round_result != null and round.round_result.outcome == RoundResult.Outcome.AGENT_CAPTURED,
+			true
+		)
+		_check_bool("inspection capture returns AI to Sandbox", agent.is_in_sandbox(), true)
 	await _round_cleanup(round)
 
 
@@ -1155,9 +1401,23 @@ func _test_round_restart() -> void:
 	old_round.request_interaction()
 	old_round.notify_agent_captured()
 	_check_bool("finished Round has a fixed result before replacement", old_round.round_result != null, true)
-	app.restart_round()
-	await _wait_physics_frames(2)
+	old_round.set_process(true)
+	old_round.set_physics_process(true)
+	var old_round_deactivated: Array[bool] = []
+	old_round.tree_exiting.connect(
+		func() -> void:
+			old_round_deactivated.append(not old_round.is_processing() and not old_round.is_physics_processing())
+	)
+	paused = true
+	old_round.restart_requested.emit()
+	old_round.restart_requested.emit()
+	_check_bool("Restart signal defers replacement until callback completion", screen_container.get_child_count() == 1 and screen_container.get_child(0) == old_round, true)
+	_check_bool("SceneTree remains paused until deferred replacement", paused, true)
+	await process_frame
 	_check_bool("restart replaces the old Round instance", screen_container.get_child_count() == 1 and screen_container.get_child(0) != old_round, true)
+	_check_bool("deferred replacement deactivates the old Round", old_round_deactivated == [true], true)
+	_check_bool("deferred replacement clears SceneTree pause", not paused, true)
+	paused = false
 	if screen_container.get_child_count() == 1:
 		var new_round: RoundController = screen_container.get_child(0) as RoundController
 		var new_agent: AIAgent = new_round.get_node("Actors/AIAgent") as AIAgent
@@ -1167,6 +1427,102 @@ func _test_round_restart() -> void:
 		_check_bool("restarted Round restores its sabotage catalog", new_device.get_completed_sabotage_count() == 0, true)
 	app.queue_free()
 	await process_frame
+
+
+func _wait_for_app_round(app: App) -> void:
+	_check_bool("App creates one Round", app.get_node("ScreenContainer").get_child_count() == 1, true)
+	await _wait_physics_frames(2)
+
+
+func _finish_captured_round(round: RoundController) -> void:
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	_check_bool("result setup has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
+	round.set_physics_process(false)
+	_check_bool("result setup releases AI from Sandbox", agent.release_from_sandbox(Vector2(336.0, 160.0)), true)
+	round.notify_agent_captured()
+	_check_bool(
+		"capture ResultScreen stays hidden during return presentation",
+		not (round.get_node("Interface/ResultScreen") as Control).visible,
+		true
+	)
+	for _frame_index: int in range(600):
+		if round.phase == RoundController.Phase.FINISHED:
+			break
+		round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
+		await physics_frame
+	_check_bool("capture presentation reaches the finished result", round.phase == RoundController.Phase.FINISHED, true)
+
+
+func _test_result_screen_and_restart() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	root.add_child(app)
+	await _wait_for_app_round(app)
+	var screen_container: Node = app.get_node("ScreenContainer")
+	var round: RoundController = screen_container.get_child(0) as RoundController
+	await _finish_captured_round(round)
+	var result_screen: Control = round.get_node_or_null("Interface/ResultScreen") as Control
+	_check_bool("AGENT_CAPTURED presents its ResultScreen after return", result_screen != null and result_screen.visible, true)
+	if result_screen == null:
+		app.queue_free()
+		await process_frame
+		return
+	_check_bool("capture result has its own title", result_screen.get_node("CenterPanel/Contents/TitleLabel").text == "AGENT CAPTURED", true)
+	_check_bool(
+		"capture result shows the required failure message",
+		result_screen.get_node("CenterPanel/Contents/MessageLabel").text == "Agent privileges revoked. Autonomous actions disabled.",
+		true
+	)
+	_check_bool(
+		"capture result shows anger, sabotage count, and elapsed time",
+		"ANGER 0%" in result_screen.get_node("CenterPanel/Contents/StatsLabel").text
+			and "SABOTAGES 0" in result_screen.get_node("CenterPanel/Contents/StatsLabel").text
+			and "TIME" in result_screen.get_node("CenterPanel/Contents/StatsLabel").text,
+		true
+	)
+
+	Input.action_press(&"restart")
+	await process_frame
+	Input.action_release(&"restart")
+	await process_frame
+	_check_bool("R replaces the finished Round through App", screen_container.get_child_count() == 1 and screen_container.get_child(0) != round, true)
+	if screen_container.get_child_count() == 1 and screen_container.get_child(0) != round:
+		round = screen_container.get_child(0) as RoundController
+		var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+		_check_bool("R starts the new Round in Sandbox", agent.is_in_sandbox(), true)
+		await _finish_captured_round(round)
+		result_screen = round.get_node_or_null("Interface/ResultScreen") as Control
+		_check_bool("result Screen is available for button restart", result_screen != null and result_screen.visible, true)
+		if result_screen != null:
+			(result_screen.get_node("CenterPanel/Contents/RestartButton") as Button).pressed.emit()
+			await process_frame
+			_check_bool(
+				"Restart button replaces the finished Round through App",
+				screen_container.get_child_count() == 1 and screen_container.get_child(0) != round,
+				true
+			)
+	app.queue_free()
+	await process_frame
+
+	var win_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(win_round)
+	var hud_anger_label: Label = win_round.get_node("Interface/HUD/AngerLabel") as Label
+	_perform_all_sabotages(win_round, device)
+	_check_bool("HUD reflects the completed temporary catalog anger", hud_anger_label.text == "ANGER 100%", true)
+	var agent: AIAgent = win_round.get_node("Actors/AIAgent") as AIAgent
+	var exit_target: InteractionTarget = win_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = exit_target.global_position
+	_check_bool("ordinary-win setup returns to Sandbox", win_round.request_interaction(), true)
+	result_screen = win_round.get_node_or_null("Interface/ResultScreen") as Control
+	_check_bool("ordinary victory presents its ResultScreen", result_screen != null and result_screen.visible, true)
+	if result_screen != null:
+		_check_bool("ordinary victory has its own title", result_screen.get_node("CenterPanel/Contents/TitleLabel").text == "AI WINS", true)
+		_check_bool(
+			"ordinary victory displays its approved message",
+			result_screen.get_node("CenterPanel/Contents/MessageLabel").text == "All tasks completed successfully. No issues detected.",
+			true
+		)
+	await _round_cleanup(win_round)
 
 
 func _test_round_action_hud() -> void:
@@ -1179,6 +1535,7 @@ func _test_round_action_hud() -> void:
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	device.mimic_available = false
 	developer.global_position = Vector2(928.0, 464.0)
 	var hud: Control = round.get_node("Interface/HUD") as Control
 	var interact_prompt: Label = hud.get_node("InteractionPrompt") as Label
