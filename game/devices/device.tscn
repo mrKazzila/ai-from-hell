@@ -50,5 +50,8 @@ position = Vector2(0, 32)
 [node name="MimicFallbackExit" type="Marker2D" parent="."]
 position = Vector2(32, 0)
 
+[node name="InspectPoint" type="Marker2D" parent="."]
+position = Vector2(0, -32)
+
 [node name="WarningPlayer" type="AudioStreamPlayer2D" parent="."]
 volume_db = -12.0

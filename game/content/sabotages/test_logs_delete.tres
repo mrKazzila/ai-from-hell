@@ -7,5 +7,6 @@ script = ExtResource("1_action")
 action_id = &"test_logs_delete"
 display_name = "Delete the Test Logs"
 anger_gain = 50
+noise_level = 1
 duration = 0.5
 effect_id = &"logs_deleted"

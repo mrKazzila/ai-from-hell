@@ -10,6 +10,7 @@ signal inspection_requested(device_id: StringName)
 @onready var _anomaly_label: Label = $MimicAnomalyLabel
 @onready var _mimic_exit_point: Marker2D = $MimicExit
 @onready var _mimic_fallback_exit_point: Marker2D = $MimicFallbackExit
+@onready var _inspect_point: Marker2D = $InspectPoint
 @onready var _mimic_slot: MimicSlot = $MimicSlot
 @onready var _warning_player: AudioStreamPlayer2D = $WarningPlayer
 
@@ -104,6 +105,10 @@ func is_mimic_occupied() -> bool:
 
 func get_mimic_exit_position() -> Vector2:
 	return _mimic_exit_point.global_position
+
+
+func get_inspection_position() -> Vector2:
+	return _inspect_point.global_position
 
 
 func get_mimic_exit_positions() -> Array[Vector2]:

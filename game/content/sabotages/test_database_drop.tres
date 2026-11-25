@@ -7,5 +7,6 @@ script = ExtResource("1_action")
 action_id = &"test_database_drop"
 display_name = "Drop the Test Database"
 anger_gain = 50
+noise_level = 2
 duration = 0.5
 effect_id = &"database_dropped"

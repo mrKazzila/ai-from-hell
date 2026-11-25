@@ -1,0 +1,22 @@
+extends RefCounted
+class_name InvestigationEvent
+
+enum Kind { LAST_KNOWN_POSITION, NOISE, ANOMALY, WITNESSED_MIMIC_ENTRY }
+
+var kind: Kind
+var source_id: StringName
+var source_position: Vector2
+var sequence: int
+var inspection_elapsed_seconds: float = 0.0
+
+
+func get_priority() -> int:
+	if kind == Kind.LAST_KNOWN_POSITION:
+		return 0
+	if kind == Kind.WITNESSED_MIMIC_ENTRY:
+		return 1
+	return 2
+
+
+func requires_inspection() -> bool:
+	return kind == Kind.ANOMALY or kind == Kind.WITNESSED_MIMIC_ENTRY

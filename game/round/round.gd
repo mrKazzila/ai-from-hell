@@ -35,6 +35,8 @@ func _ready() -> void:
 	round_finished.connect(_result_screen.present)
 	_result_screen.restart_requested.connect(_on_result_restart_requested)
 	_developer.detection_changed.connect(_on_developer_detection_changed)
+	for device: Device in _house.get_devices():
+		device.inspection_requested.connect(_on_device_inspection_requested.bind(device))
 	start_round()
 
 
@@ -46,7 +48,9 @@ func start_round() -> void:
 	_agent.confine_to_sandbox(_house.get_sandbox_bounds())
 	_developer.start_at(
 		_house.get_developer_start_point().global_position,
-		_house.get_patrol_points()
+		_house.get_patrol_points(),
+		_house.balance,
+		_house.get_devices()
 	)
 	phase = Phase.ACTIVE
 	round_clock.start_round()
@@ -224,11 +228,15 @@ func _advance_sabotage(delta: float) -> void:
 
 	_agent.finish_current_action()
 	var started_final_hunt: bool = anger_meter.add_anger(active_action.anger_gain)
+	_developer.set_difficulty_profile(_house.balance.get_difficulty_profile(anger_meter.value))
 	if started_final_hunt:
 		phase = Phase.FINAL_HUNT
 		final_hunt_started.emit(RoundClock.FINAL_HUNT_DURATION_SECONDS)
-	anger_changed.emit(anger_meter.value, anger_meter.get_tier())
+	anger_changed.emit(anger_meter.value, anger_meter.get_tier(_house.balance))
 	sabotage_completed.emit(active_device.target_id, active_action.action_id)
+	_developer.report_noise(
+		active_device.target_id, active_device.global_position, active_action.noise_level
+	)
 
 
 func _is_sabotage_available() -> bool:
@@ -313,11 +321,13 @@ func _relocate_from_sandbox() -> bool:
 func _enter_mimic(device: Device) -> bool:
 	if not device.is_action_available(InteractionTarget.MIMIC_ACTION):
 		return false
+	var witnessed: bool = _developer.can_witness_entry(_agent)
 	if not _agent.enter_mimic(device):
 		return false
 
+	if witnessed:
+		_developer.handle_known_mimic_entry(device)
 	agent_location_changed.emit(_agent.location_state, device.target_id)
-	_developer.handle_known_mimic_entry(device)
 	return true
 
 
@@ -390,6 +400,12 @@ func _complete_result_presentation() -> void:
 
 func _on_developer_detection_changed(detected: bool) -> void:
 	detection_changed.emit(detected)
+
+
+func _on_device_inspection_requested(device_id: StringName, device: Device) -> void:
+	if not _is_gameplay_active() or device_id != device.target_id:
+		return
+	_developer.handle_anomaly(device)
 
 
 func _on_result_restart_requested() -> void:

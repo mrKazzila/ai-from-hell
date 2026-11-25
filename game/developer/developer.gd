@@ -7,8 +7,6 @@ const TARGET_POSITION_REFRESH_DISTANCE: float = 12.0
 
 enum NavigationStatus { MOVING, REACHED, UNREACHABLE, UNAVAILABLE }
 
-@export var balance_profile: DeveloperProfile
-
 @onready var _navigation_agent: NavigationAgent2D = $NavigationAgent2D
 @onready var _perception: DeveloperPerception = $Perception
 @onready var _direction_marker: Polygon2D = $Direction
@@ -22,25 +20,71 @@ var _has_navigation_target: bool = false
 var _last_navigation_target: Vector2
 var _captured_agent_offset: Vector2
 var _inspection_device: Device
+var _game_balance: GameBalance
+var _devices_by_id: Dictionary[StringName, Device] = {}
+var _pending_noise_events: Array[InvestigationEvent] = []
+var difficulty_profile: DifficultyProfile
 
 
-func start_at(work_position: Vector2, patrol_points: Array[Marker2D]) -> void:
+func start_at(
+	work_position: Vector2,
+	patrol_points: Array[Marker2D],
+	game_balance: GameBalance,
+	devices: Array[Device]
+) -> void:
 	global_position = work_position
 	_inspection_device = null
+	_pending_noise_events.clear()
+	_game_balance = game_balance
+	_devices_by_id.clear()
+	for device: Device in devices:
+		_devices_by_id[device.target_id] = device
+	difficulty_profile = _game_balance.get_difficulty_profile(0.0)
 	var patrol_positions: Array[Vector2] = []
 	for patrol_point: Marker2D in patrol_points:
 		patrol_positions.append(patrol_point.global_position)
-	brain.start(work_position, patrol_positions, balance_profile)
-	_perception.balance_profile = balance_profile
+	brain.start(work_position, patrol_positions, difficulty_profile)
+	_perception.difficulty_profile = difficulty_profile
 	if not patrol_points.is_empty():
 		facing_direction = global_position.direction_to(patrol_points[0].global_position)
 	_update_direction_marker()
 
 
+func set_difficulty_profile(profile: DifficultyProfile) -> void:
+	if profile == null or profile == difficulty_profile:
+		return
+	difficulty_profile = profile
+	brain.set_profile(profile)
+	_perception.difficulty_profile = profile
+	_has_navigation_target = false
+
+
+func report_noise(
+	source_id: StringName, source_position: Vector2, noise_level: GameBalance.NoiseLevel
+) -> bool:
+	if _game_balance == null:
+		return false
+	var radius: float = _game_balance.get_noise_radius(noise_level)
+	if not _perception.can_hear_noise(self, source_position, radius):
+		return false
+	if source_id.is_empty():
+		return false
+	var event: InvestigationEvent = InvestigationEvent.new()
+	event.kind = InvestigationEvent.Kind.NOISE
+	event.source_id = source_id
+	event.source_position = source_position
+	_pending_noise_events.append(event)
+	return true
+
+
 func advance_step(delta: float, target: AIAgent) -> bool:
 	if brain.state == DeveloperBrain.State.CAPTURE:
 		return false
+	if _perception.can_capture(self, target):
+		return true
 
+	var state_at_step_start: DeveloperBrain.State = brain.state
+	_apply_pending_noise_events()
 	var was_detected: bool = _perception.detection_confirmed
 	_perception.observe_target(self, target, facing_direction, delta)
 	brain.observe(
@@ -48,35 +92,34 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 		_perception.detection_confirmed,
 		_perception.last_known_position
 	)
-	if brain.inspection_device_id.is_empty():
-		_inspection_device = null
+	_sync_inspection_device()
 	if was_detected != _perception.detection_confirmed:
 		_present_detection(_perception.detection_confirmed)
 
 	var target_position: Vector2 = brain.choose_task(delta)
-	var navigation_status: NavigationStatus = _advance_navigation(target_position, brain.get_move_speed())
 	var previous_state: DeveloperBrain.State = brain.state
+	var task_changed: bool = state_at_step_start != brain.state
+	var navigation_status: NavigationStatus = _advance_navigation(
+		target_position, brain.get_move_speed(), task_changed
+	)
+	var investigating_last_known: bool = brain.is_investigating_last_known_position()
 	if navigation_status == NavigationStatus.REACHED:
 		brain.reach_target()
-		if previous_state == DeveloperBrain.State.CHASE:
+		if previous_state == DeveloperBrain.State.CHASE or investigating_last_known:
 			_clear_detection()
 	elif navigation_status == NavigationStatus.UNREACHABLE:
 		brain.skip_unreachable_target()
-		if previous_state == DeveloperBrain.State.CHASE:
+		if previous_state == DeveloperBrain.State.CHASE or investigating_last_known:
 			_clear_detection()
-	if previous_state != brain.state and brain.state == DeveloperBrain.State.INSPECT:
-		_refresh_detection_indicator(_perception.detection_confirmed)
-
-	var was_inspecting: bool = brain.state == DeveloperBrain.State.INSPECT
-	if brain.advance_inspection(delta):
+	_sync_inspection_device()
+	if previous_state == DeveloperBrain.State.INSPECT and brain.advance_inspection(delta):
 		var device_occupied: bool = (
 			is_instance_valid(_inspection_device) and _inspection_device.is_mimic_occupied()
 		)
 		_inspection_device = null
 		if brain.resolve_inspection(device_occupied):
 			return true
-	if was_inspecting and brain.state != DeveloperBrain.State.INSPECT:
-		_refresh_detection_indicator(_perception.detection_confirmed)
+	_refresh_detection_indicator(_perception.detection_confirmed)
 
 	return _perception.can_capture(self, target)
 
@@ -110,15 +153,26 @@ func handle_known_sandbox_entry() -> void:
 	_has_navigation_target = false
 
 
+func can_witness_entry(target: AIAgent) -> bool:
+	return _perception.can_see_target(self, target, facing_direction)
+
+
 func handle_known_mimic_entry(device: Device) -> void:
-	if not _perception.has_witnessed_target():
-		return
-	if not brain.investigate_device(device.target_id, device.global_position):
+	if not brain.investigate_device(device.target_id, device.get_inspection_position()):
 		return
 
-	_inspection_device = device
+	_sync_inspection_device()
 	_clear_detection()
 	_has_navigation_target = false
+
+
+func handle_anomaly(device: Device) -> void:
+	if not brain.submit_event(
+		InvestigationEvent.Kind.ANOMALY, device.target_id, device.get_inspection_position()
+	):
+		return
+	_has_navigation_target = false
+	_sync_inspection_device()
 
 
 func get_currently_inspected_device_id() -> StringName:
@@ -127,7 +181,29 @@ func get_currently_inspected_device_id() -> StringName:
 	return brain.inspection_device_id
 
 
-func _advance_navigation(target_position: Vector2, move_speed: float) -> NavigationStatus:
+func _sync_inspection_device() -> void:
+	var device_id: StringName = brain.inspection_device_id
+	if device_id.is_empty():
+		_inspection_device = null
+		return
+	if is_instance_valid(_inspection_device) and _inspection_device.target_id == device_id:
+		return
+	_inspection_device = _devices_by_id.get(device_id) as Device
+
+
+func _apply_pending_noise_events() -> void:
+	if _pending_noise_events.is_empty():
+		return
+
+	for event: InvestigationEvent in _pending_noise_events:
+		brain.submit_event(event.kind, event.source_id, event.source_position)
+	_pending_noise_events.clear()
+	_has_navigation_target = false
+
+
+func _advance_navigation(
+	target_position: Vector2, move_speed: float, force_target_refresh: bool = false
+) -> NavigationStatus:
 	if global_position.distance_to(target_position) <= _navigation_agent.target_desired_distance:
 		velocity = Vector2.ZERO
 		_has_navigation_target = false
@@ -136,7 +212,7 @@ func _advance_navigation(target_position: Vector2, move_speed: float) -> Navigat
 		velocity = Vector2.ZERO
 		return NavigationStatus.UNAVAILABLE
 
-	_update_navigation_target(target_position)
+	_update_navigation_target(target_position, force_target_refresh)
 	var next_path_position: Vector2 = _navigation_agent.get_next_path_position()
 	if not _navigation_agent.is_target_reachable():
 		velocity = Vector2.ZERO
@@ -172,9 +248,10 @@ func _is_navigation_ready() -> bool:
 	_navigation_ready = true
 	return true
 
-func _update_navigation_target(target_position: Vector2) -> void:
+func _update_navigation_target(target_position: Vector2, force_refresh: bool = false) -> void:
 	if (
-		_has_navigation_target
+		not force_refresh
+		and _has_navigation_target
 		and _last_navigation_target.distance_to(target_position) < TARGET_POSITION_REFRESH_DISTANCE
 	):
 		return
@@ -190,7 +267,9 @@ func _present_detection(detected: bool) -> void:
 
 
 func _refresh_detection_indicator(detected: bool) -> void:
-	_detection_indicator.visible = detected or brain.state == DeveloperBrain.State.INSPECT
+	var inspecting: bool = brain.state == DeveloperBrain.State.INSPECT
+	_detection_indicator.text = "INSPECTING" if inspecting else "!"
+	_detection_indicator.visible = detected or inspecting
 
 
 func _update_direction_marker() -> void:

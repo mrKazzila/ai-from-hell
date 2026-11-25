@@ -47,6 +47,15 @@ func _run_tests() -> void:
 	await _run_test("Developer starts at its work point", Callable(self, "_test_developer_work_start"))
 	await _run_test("Developer patrols and returns to Work", Callable(self, "_test_developer_patrol_route"))
 	await _run_test("DeveloperBrain accepts value-only patrol observations", Callable(self, "_test_developer_brain_value_inputs"))
+	await _run_test("DeveloperBrain prioritizes fresh investigations and merges duplicates", Callable(self, "_test_developer_brain_priorities"))
+	await _run_test("DeveloperBrain visible AI outranks queued inspections", Callable(self, "_test_developer_brain_visible_priority"))
+	await _run_test("DeveloperBrain checks last contact before a witnessed hideout", Callable(self, "_test_developer_brain_last_contact_priority"))
+	await _run_test("witnessed Sandbox entry discards stale searches only", Callable(self, "_test_developer_brain_sandbox_search_cleanup"))
+	await _run_test("unreachable investigations fall back to Patrol", Callable(self, "_test_developer_brain_unreachable_investigation"))
+	await _run_test("noise uses configured radii at event time", Callable(self, "_test_noise_hearing_radius"))
+	await _run_test("noise investigation is selected on the next Developer step", Callable(self, "_test_noise_selection_is_deferred"))
+	await _run_test("Developer refreshes navigation after losing Chase", Callable(self, "_test_developer_refreshes_navigation_after_chase"))
+	await _run_test("anger selects all five DifficultyProfiles", Callable(self, "_test_difficulty_profiles"))
 	await _run_test("Developer clears a patrol corner without a prolonged stall", Callable(self, "_test_developer_corner_navigation"))
 	await _run_test("pause freezes the Developer patrol interval", Callable(self, "_test_developer_pause"))
 	await _run_test("Developer skips unreachable patrol points without teleporting", Callable(self, "_test_developer_unreachable_target"))
@@ -274,7 +283,7 @@ func _test_developer_patrol_route() -> void:
 	var start_position: Vector2 = house.get_developer_start_point().global_position
 	var max_frame_displacement: float = 0.0
 
-	round.advance_gameplay(developer.balance_profile.patrol_interval_seconds)
+	round.advance_gameplay(developer.difficulty_profile.patrol_interval)
 	_check_bool("Calm Developer leaves Work for Patrol", developer.brain.state == DeveloperBrain.State.PATROL, true)
 	for waypoint: Marker2D in patrol_points:
 		_check_vector("Developer selects the next ordered patrol point", developer.brain.current_target_position, waypoint.global_position)
@@ -314,7 +323,7 @@ func _test_developer_patrol_route() -> void:
 	_check_bool("Developer stops moving after reaching Work", developer.velocity.is_zero_approx(), true)
 	_check_bool(
 		"Developer movement has no frame-sized jumps",
-		max_frame_displacement <= developer.balance_profile.movement_speed_multiplier * AIAgent.MOVE_SPEED
+		max_frame_displacement <= developer.difficulty_profile.move_speed_multiplier * AIAgent.MOVE_SPEED
 			/ float(Engine.physics_ticks_per_second) + 0.02,
 		true
 	)
@@ -324,9 +333,9 @@ func _test_developer_patrol_route() -> void:
 func _test_developer_brain_value_inputs() -> void:
 	var brain: DeveloperBrain = DeveloperBrain.new()
 	var patrol_points: Array[Vector2] = [Vector2(132.0, 76.0)]
-	var profile: DeveloperProfile = load("res://game/developer/developer_profile_calm.tres").duplicate() as DeveloperProfile
-	profile.patrol_interval_seconds = 0.0
-	profile.inspection_duration_seconds = 0.25
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	profile.patrol_interval = 0.0
+	profile.inspection_duration = 0.25
 	brain.start(Vector2(24.0, 40.0), patrol_points, profile)
 	brain.choose_task(0.0)
 	_check_vector("value-only Brain chooses the patrol position without SceneTree", brain.current_target_position, patrol_points[0])
@@ -338,8 +347,250 @@ func _test_developer_brain_value_inputs() -> void:
 	_check_bool("empty-device result returns Brain to patrol", not brain.resolve_inspection(false) and brain.state == DeveloperBrain.State.PATROL, true)
 	_check_bool("occupied-device result selects capture without a Device node", brain.investigate_device(&"test_device", Vector2.ZERO), true)
 	brain.reach_target()
-	brain.advance_inspection(profile.inspection_duration_seconds)
+	brain.advance_inspection(profile.inspection_duration)
 	_check_bool("occupied-device result selects capture", brain.resolve_inspection(true) and brain.state == DeveloperBrain.State.CAPTURE, true)
+	brain.start(Vector2(24.0, 40.0), patrol_points, profile)
+	brain.observe(true, true, Vector2(96.0, 64.0))
+	brain.observe(false, true, Vector2(96.0, 64.0))
+	_check_bool("losing sight leaves Chase for Investigate", brain.state == DeveloperBrain.State.INVESTIGATE, true)
+	_check_vector("lost sight investigates only the last observed position", brain.current_target_position, Vector2(96.0, 64.0))
+
+
+func _test_developer_brain_priorities() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	profile.inspection_duration = 0.25
+	brain.start(Vector2(24.0, 40.0), [], profile)
+	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_first", Vector2(80.0, 40.0))
+	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_second", Vector2(112.0, 40.0))
+	_check_vector("newer equal-priority noise replaces the active destination", brain.current_target_position, Vector2(112.0, 40.0))
+	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"device_anomaly", Vector2(144.0, 40.0))
+	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_first", Vector2(96.0, 40.0))
+	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"device_anomaly", Vector2(152.0, 40.0))
+	_check_vector("higher-priority anomaly stays active and refreshes its target", brain.current_target_position, Vector2(152.0, 40.0))
+	brain.reach_target()
+	_check_bool("device investigations enter Inspect", brain.state == DeveloperBrain.State.INSPECT, true)
+	brain.advance_inspection(profile.inspection_duration)
+	brain.resolve_inspection(false)
+	_check_vector("merged pending noise uses its freshest position", brain.current_target_position, Vector2(96.0, 40.0))
+	brain.reach_target()
+	_check_vector("older pending noise resumes after the fresh investigation", brain.current_target_position, Vector2(112.0, 40.0))
+	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"anomaly_device", Vector2(176.0, 40.0))
+	_check_bool("higher priority event preempts an anomaly", brain.investigate_device(&"witnessed_device", Vector2(192.0, 40.0)), true)
+	_check_vector("witnessed entry outranks anomaly and noise", brain.current_target_position, Vector2(192.0, 40.0))
+
+
+func _test_developer_brain_visible_priority() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	brain.start(Vector2(24.0, 40.0), [], profile)
+	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"visible_priority_device", Vector2(80.0, 48.0))
+	brain.observe(true, true, Vector2(112.0, 56.0))
+	_check_bool("visible AI switches Investigate to Chase", brain.state == DeveloperBrain.State.CHASE, true)
+	_check_vector("Chase uses the observed AI position", brain.current_target_position, Vector2(112.0, 56.0))
+	brain.observe(false, true, Vector2(112.0, 56.0))
+	_check_bool("lost sight starts last-known Investigate", brain.is_investigating_last_known_position(), true)
+	_check_vector("lost sight does not expose a newer hidden position", brain.current_target_position, Vector2(112.0, 56.0))
+	brain.reach_target()
+	_check_bool("queued anomaly resumes after checking last known position", brain.state == DeveloperBrain.State.INVESTIGATE, true)
+	_check_vector("resumed anomaly retains its own observed position", brain.current_target_position, Vector2(80.0, 48.0))
+
+
+func _test_developer_brain_last_contact_priority() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	brain.start(Vector2(24.0, 40.0), [], profile)
+	brain.investigate_device(&"witnessed_device", Vector2(80.0, 48.0))
+	brain.observe(true, true, Vector2(112.0, 56.0))
+	brain.observe(false, true, Vector2(112.0, 56.0))
+	_check_bool("last contact outranks a suspended witnessed hideout", brain.is_investigating_last_known_position(), true)
+	_check_vector("last contact is checked before resuming the old hideout", brain.current_target_position, Vector2(112.0, 56.0))
+	brain.reach_target()
+	_check_bool("witnessed hideout is retained after last contact", brain.state == DeveloperBrain.State.INVESTIGATE, true)
+	_check_vector("retained hideout keeps its own location", brain.current_target_position, Vector2(80.0, 48.0))
+
+
+func _test_developer_brain_sandbox_search_cleanup() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	brain.start(Vector2(24.0, 40.0), [], profile)
+	brain.submit_event(InvestigationEvent.Kind.NOISE, &"independent_noise", Vector2(64.0, 40.0))
+	brain.observe(true, true, Vector2(96.0, 48.0))
+	brain.observe(false, true, Vector2(96.0, 48.0))
+	_check_bool("first lost contact starts a last-known search", brain.is_investigating_last_known_position(), true)
+	brain.observe(true, true, Vector2(128.0, 56.0))
+	_check_bool("rediscovery starts Chase", brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("witnessed Sandbox entry is accepted during Chase", brain.known_sandbox_entry(), true)
+	_check_bool("stale last-known search is removed but independent noise remains", brain.state == DeveloperBrain.State.INVESTIGATE, true)
+	_check_bool(
+		"remaining task is the independent noise",
+		brain.current_target_position == Vector2(64.0, 40.0),
+		true
+	)
+
+
+func _test_developer_brain_unreachable_investigation() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	var patrol_position: Vector2 = Vector2(112.0, 64.0)
+	brain.start(Vector2(900.0, 900.0), [patrol_position], profile)
+	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"blocked_device", Vector2(200.0, 200.0))
+	brain.skip_unreachable_target()
+	_check_bool("unreachable investigation selects Patrol", brain.state == DeveloperBrain.State.PATROL, true)
+	_check_vector("unreachable investigation targets a patrol point, not Work", brain.current_target_position, patrol_position)
+	var returning_brain: DeveloperBrain = DeveloperBrain.new()
+	returning_brain.start(Vector2(900.0, 900.0), [patrol_position], profile)
+	returning_brain.choose_task(profile.patrol_interval)
+	returning_brain.reach_target()
+	_check_vector("finishing the patrol targets Work", returning_brain.current_target_position, Vector2(900.0, 900.0))
+	returning_brain.skip_unreachable_target()
+	_check_bool("unreachable Work target resumes Patrol", returning_brain.state == DeveloperBrain.State.PATROL, true)
+	_check_vector("return fallback selects the next patrol route", returning_brain.current_target_position, patrol_position)
+
+
+func _test_noise_hearing_radius() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	developer.global_position = Vector2(100.0, 100.0)
+	_check_bool(
+		"low noise is audible at its inclusive 96 px radius",
+		developer.report_noise(&"low_edge", Vector2(196.0, 100.0), GameBalance.NoiseLevel.LOW),
+		true
+	)
+	_check_bool(
+		"low noise beyond 96 px is inaudible",
+		developer.report_noise(&"low_outside", Vector2(196.01, 100.0), GameBalance.NoiseLevel.LOW),
+		false
+	)
+	_check_bool(
+		"medium noise uses its 192 px radius",
+		developer.report_noise(&"medium_edge", Vector2(292.0, 100.0), GameBalance.NoiseLevel.MEDIUM),
+		true
+	)
+	_check_bool(
+		"high noise uses its 320 px radius",
+		developer.report_noise(&"high_edge", Vector2(420.0, 100.0), GameBalance.NoiseLevel.HIGH),
+		true
+	)
+	_check_bool(
+		"silent actions do not create investigation tasks",
+		developer.report_noise(&"silent", Vector2(100.0, 100.0), GameBalance.NoiseLevel.NONE),
+		false
+	)
+	await _round_cleanup(round)
+
+
+func _test_noise_selection_is_deferred() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	agent.location_state = AIAgent.LocationState.POSSESSED
+	developer.global_position = Vector2(100.0, 100.0)
+	_check_bool(
+		"Perception accepts noise at the inclusive hearing radius",
+		perception.can_hear_noise(developer, Vector2(196.0, 100.0), 96.0),
+		true
+	)
+	_check_bool(
+		"Perception rejects noise beyond the hearing radius",
+		perception.can_hear_noise(developer, Vector2(196.01, 100.0), 96.0),
+		false
+	)
+	_check_bool(
+		"accepted noise is reported without choosing a task in the event step",
+		developer.report_noise(&"deferred_noise", Vector2(140.0, 100.0), GameBalance.NoiseLevel.LOW)
+			and developer.brain.state == DeveloperBrain.State.WORK,
+		true
+	)
+	round.advance_gameplay(0.0)
+	_check_bool("next NPC step selects the heard noise", developer.brain.state == DeveloperBrain.State.INVESTIGATE, true)
+	_check_vector("deferred noise preserves its source position", developer.brain.current_target_position, Vector2(140.0, 100.0))
+	await _round_cleanup(round)
+
+
+func _test_developer_refreshes_navigation_after_chase() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(30)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var work_position: Vector2 = house.get_developer_start_point().global_position
+	var patrol_points: Array[Marker2D] = house.get_patrol_points()
+	developer.start_at(work_position, patrol_points, house.balance, house.get_devices())
+	developer.global_position = work_position
+	agent.location_state = AIAgent.LocationState.POSSESSED
+	var chase_target: Vector2 = patrol_points[0].global_position
+	var last_known_position: Vector2 = chase_target + Vector2(9.0, 0.0)
+	developer.brain.observe(true, true, chase_target)
+	developer._perception.detection_confirmed = true
+	developer._perception.last_known_position = last_known_position
+	developer._update_navigation_target(chase_target)
+	developer.advance_step(0.0, agent)
+	var navigation_agent: NavigationAgent2D = developer.get_node("NavigationAgent2D") as NavigationAgent2D
+	_check_bool("lost Chase enters last-known investigation", developer.brain.is_investigating_last_known_position(), true)
+	_check_float("lost-contact target is only 9 px from old route", chase_target.distance_to(last_known_position), 9.0, 0.001)
+	_check_vector("task change refreshes the route inside the old 12 px threshold", navigation_agent.target_position, last_known_position)
+	await _round_cleanup(round)
+
+
+func _test_difficulty_profiles() -> void:
+	var balance: GameBalance = load("res://game/config/default_balance.tres") as GameBalance
+	var expected_anger_thresholds: Array[float] = [0.0, 25.0, 50.0, 75.0, 100.0]
+	var expected_anger_tiers: Array[int] = [
+		AngerMeter.Tier.CALM,
+		AngerMeter.Tier.ANNOYED,
+		AngerMeter.Tier.SUSPICIOUS,
+		AngerMeter.Tier.FURIOUS,
+		AngerMeter.Tier.BERSERK,
+	]
+	var expected_speed_multipliers: Array[float] = [0.55, 0.65, 0.75, 0.85, 0.95]
+	var expected_chase_multipliers: Array[float] = [0.8, 0.85, 0.9, 0.95, 1.0]
+	var expected_patrol_intervals: Array[float] = [20.0, 12.0, 7.0, 3.0, 0.0]
+	var expected_vision_distances: Array[float] = [160.0, 180.0, 200.0, 220.0, 240.0]
+	_check_bool("GameBalance defines exactly five difficulty profiles", balance.difficulty_profiles.size() == 5, true)
+	for index: int in range(balance.difficulty_profiles.size()):
+		var profile: DifficultyProfile = balance.difficulty_profiles[index]
+		_check_float("profile anger threshold %d" % index, profile.anger_min, expected_anger_thresholds[index], 0.0)
+		_check_float("profile movement speed %d" % index, profile.move_speed_multiplier, expected_speed_multipliers[index], 0.0)
+		_check_float("profile chase speed %d" % index, profile.chase_speed_multiplier, expected_chase_multipliers[index], 0.0)
+		_check_float("profile patrol interval %d" % index, profile.patrol_interval, expected_patrol_intervals[index], 0.0)
+		_check_float("profile vision distance %d" % index, profile.vision_distance, expected_vision_distances[index], 0.0)
+		_check_float("profile uses the GDD's 90 degree view cone", profile.vision_angle, 90.0, 0.0)
+		_check_bool("profile keeps the GDD's 0.4 second detection", is_equal_approx(profile.detection_duration, 0.4), true)
+		_check_float("profile uses the GDD's 16 px capture distance", profile.capture_distance, 16.0, 0.0)
+		_check_float("profile uses the GDD's 1 second inspection", profile.inspection_duration, 1.0, 0.0)
+		_check_bool(
+			"anger selects profile %d" % index,
+			balance.get_difficulty_profile(expected_anger_thresholds[index]) == profile,
+			true
+		)
+		var anger_meter: AngerMeter = AngerMeter.new()
+		anger_meter.value = int(expected_anger_thresholds[index])
+		_check_bool(
+			"HUD tier matches profile %d" % index,
+			anger_meter.get_tier(balance) == expected_anger_tiers[index],
+			true
+		)
+	_check_bool("anger below Annoyed remains Calm", balance.get_difficulty_profile(24.0) == balance.difficulty_profiles[0], true)
+	_check_bool("anger below Berserk remains Furious", balance.get_difficulty_profile(99.0) == balance.difficulty_profiles[3], true)
+	_check_bool("115 anger remains Berserk", balance.get_difficulty_profile(115.0) == balance.difficulty_profiles[4], true)
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var patrol_points: Array[Vector2] = [Vector2(96.0, 64.0), Vector2(128.0, 64.0)]
+	brain.start(Vector2(24.0, 40.0), patrol_points, balance.difficulty_profiles[0])
+	brain.set_profile(balance.difficulty_profiles[4])
+	_check_bool("Berserk immediately leaves Work for Patrol", brain.state == DeveloperBrain.State.PATROL, true)
+	brain.reach_target()
+	brain.reach_target()
+	_check_bool("Berserk continues patrolling instead of returning to Work", brain.state == DeveloperBrain.State.PATROL, true)
 
 
 func _test_developer_corner_navigation() -> void:
@@ -352,8 +603,8 @@ func _test_developer_corner_navigation() -> void:
 	var target: Marker2D = Marker2D.new()
 	house.add_child(target)
 	target.global_position = Vector2(50.96219, 295.0174)
-	developer.start_at(Vector2(208.4495, 43.57864), [target])
-	round.advance_gameplay(developer.balance_profile.patrol_interval_seconds)
+	developer.start_at(Vector2(208.4495, 43.57864), [target], house.balance, house.get_devices())
+	round.advance_gameplay(developer.difficulty_profile.patrol_interval)
 
 	var longest_stall: int = 0
 	var stalled_frames: int = 0
@@ -414,10 +665,12 @@ func _test_developer_unreachable_target() -> void:
 	var patrol_points: Array[Marker2D] = house.get_patrol_points()
 	var impossible_target: Vector2 = Vector2(464.0, 272.0)
 	patrol_points[0].global_position = impossible_target
-	developer.start_at(house.get_developer_start_point().global_position, patrol_points)
+	developer.start_at(
+		house.get_developer_start_point().global_position, patrol_points, house.balance, house.get_devices()
+	)
 	var position_before_patrol: Vector2 = developer.global_position
 	var max_frame_displacement: float = 0.0
-	round.advance_gameplay(developer.balance_profile.patrol_interval_seconds)
+	round.advance_gameplay(developer.difficulty_profile.patrol_interval)
 	max_frame_displacement = developer.global_position.distance_to(position_before_patrol)
 	var target_skipped: bool = developer.brain.current_target_position != impossible_target
 	for _frame_index: int in range(120):
@@ -480,11 +733,22 @@ func _test_round_rules() -> void:
 
 func _test_anger_meter() -> void:
 	var anger_meter: AngerMeter = AngerMeter.new()
+	var balance: GameBalance = load("res://game/config/default_balance.tres") as GameBalance
 	_check_bool("anger below threshold does not start Final Hunt", not anger_meter.add_anger(99), true)
 	_check_bool("first threshold crossing starts Final Hunt", anger_meter.add_anger(1), true)
 	_check_bool("later anger does not restart Final Hunt", not anger_meter.add_anger(15), true)
 	_check_bool("anger is capped at 115", anger_meter.value == 115, true)
-	_check_bool("anger tier changes to Berserk", anger_meter.get_tier() == AngerMeter.Tier.BERSERK, true)
+	_check_bool("anger tier changes to Berserk", anger_meter.get_tier(balance) == AngerMeter.Tier.BERSERK, true)
+	var annoyed_profile: DifficultyProfile = balance.difficulty_profiles[1]
+	var original_annoyed_threshold: float = annoyed_profile.anger_min
+	annoyed_profile.anger_min = 20.0
+	anger_meter.value = 22
+	_check_bool(
+		"HUD tier follows the Resource threshold used by NPC behavior",
+		anger_meter.get_tier(balance) == AngerMeter.Tier.ANNOYED,
+		true
+	)
+	annoyed_profile.anger_min = original_annoyed_threshold
 
 
 func _test_navigation_geometry() -> void:
@@ -957,6 +1221,7 @@ func _test_sabotage_cancel_and_complete() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(round)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
 	var sandbox_outline: Line2D = house.get_node("Sandbox/CageOutline") as Line2D
 	var initial_sandbox_outline_width: float = sandbox_outline.width
@@ -986,6 +1251,9 @@ func _test_sabotage_cancel_and_complete() -> void:
 	)
 	agent.location_state = AIAgent.LocationState.FREE
 	round.set_physics_process(false)
+	_check_bool("cancelled sabotage does not dispatch a noise investigation", developer.brain.state == DeveloperBrain.State.WORK, true)
+	developer.global_position = device.global_position + Vector2(0.0, 128.0)
+	developer.facing_direction = Vector2.DOWN
 
 	Input.action_press(&"interact")
 	_check_bool("Device is selected before sabotage progress", round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == device, true)
@@ -1007,6 +1275,12 @@ func _test_sabotage_cancel_and_complete() -> void:
 	round.advance_gameplay(0.5)
 	_check_bool("completed sabotage adds its configured anger once", round.get_anger() == 50, true)
 	_check_bool("completed sabotage is recorded once", device.get_completed_sabotage_count() == 1, true)
+	_check_bool("first completed sabotage applies Suspicious DifficultyProfile", developer.difficulty_profile.anger_min == 50.0, true)
+	_check_bool(
+		"completed audible sabotage does not change task in the event step",
+		developer.brain.state == DeveloperBrain.State.WORK,
+		true
+	)
 	_check_bool(
 		"completing sabotage leaves the agent spatial state unchanged",
 		agent.current_action == AIAgent.CurrentAction.NONE
@@ -1015,6 +1289,12 @@ func _test_sabotage_cancel_and_complete() -> void:
 	)
 	agent.location_state = AIAgent.LocationState.FREE
 	round.advance_gameplay(0.25)
+	_check_bool(
+		"next Developer step investigates the completed sabotage source",
+		developer.brain.state == DeveloperBrain.State.INVESTIGATE
+			and developer.brain.current_target_position == device.global_position,
+		true
+	)
 	_check_bool("holding through completion does not start the next action", device.get_completed_sabotage_count() == 1, true)
 	Input.action_release(&"interact")
 	round.advance_gameplay(0.01)
@@ -1022,6 +1302,7 @@ func _test_sabotage_cancel_and_complete() -> void:
 	_check_bool("RoundController accepts second sabotage", round.request_interaction(), true)
 	round.advance_gameplay(0.5)
 	_check_bool("second action brings temporary catalog to 100 percent", round.get_anger() == 100, true)
+	_check_bool("crossing 100 immediately applies Berserk DifficultyProfile", developer.difficulty_profile.anger_min == 100.0, true)
 	_check_bool("threshold does not finish the Round automatically", round.round_result == null, true)
 	_check_bool("threshold enters Final Hunt phase once", round.phase == RoundController.Phase.FINAL_HUNT, true)
 	_check_bool("Final Hunt is announced exactly once", _final_hunt_durations.size() == 1, true)
@@ -1245,6 +1526,7 @@ func _test_mimic_berserk_limits() -> void:
 func _test_mimic_suspicion() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(round)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var anomaly_label: Label = device.get_node_or_null("MimicAnomalyLabel") as Label
 	var suspicion_label: Label = round.get_node_or_null("Interface/HUD/MimicSuspicionLabel") as Label
 	var inspection_requests: Array[StringName] = []
@@ -1271,7 +1553,18 @@ func _test_mimic_suspicion() -> void:
 	_check_bool("full suspicion requests one Developer check", inspection_requests == [device.target_id], true)
 	round.advance_gameplay(1.0)
 	_check_bool("full suspicion does not repeat the inspection request", inspection_requests.size() == 1, true)
+	_check_bool(
+		"Round routes suspicion anomaly to the source Device",
+		developer.brain.inspection_device_id == device.target_id
+			and developer.brain.state in [DeveloperBrain.State.INVESTIGATE, DeveloperBrain.State.INSPECT],
+		true
+	)
 	_check_bool("AI can leave a suspicious Device voluntarily", round.request_mimic(), true)
+	_check_bool(
+		"leaving does not cancel the started Device inspection",
+		developer.brain.inspection_device_id == device.target_id,
+		true
+	)
 	round.advance_gameplay(3.0)
 	_check_bool(
 		"empty Device suspicion decays at ten points per second",
@@ -1349,7 +1642,7 @@ func _test_witnessed_mimic_entry() -> void:
 	var developer: Developer = witnessed_round.get_node("Actors/Developer") as Developer
 	developer.global_position = device.global_position + Vector2(-88.0, 0.0)
 	developer.facing_direction = Vector2.RIGHT
-	witnessed_round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	witnessed_round.advance_gameplay(developer.difficulty_profile.detection_duration)
 	_check_bool("visible test setup detects the free AI", developer.brain.state == DeveloperBrain.State.CHASE, true)
 	_check_bool("visible test setup enters the device", witnessed_round.request_mimic(), true)
 	_check_bool("witnessed entry redirects Developer from Chase", developer.brain.state != DeveloperBrain.State.CHASE, true)
@@ -1388,18 +1681,29 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 	_check_bool("inspection setup has a ready navigation map", await _wait_for_developer_navigation(developer), true)
 	developer.global_position = device.global_position + Vector2(-88.0, 0.0)
 	developer.facing_direction = Vector2.RIGHT
-	round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	round.advance_gameplay(developer.difficulty_profile.detection_duration)
 	_check_bool("inspection setup detects AI before entry", developer.brain.state == DeveloperBrain.State.CHASE, true)
 	_check_bool("inspection setup enters Mimic", round.request_mimic(), true)
 	_check_bool("witnessed entry does not capture during navigation", round.round_result == null, true)
 
 	var saw_inspection: bool = false
 	var exited_before_completion: bool = false
+	var finished_empty_inspection: bool = false
 	for _frame_index: int in range(600):
-		if inspection_indicator.visible:
+		if developer.brain.state == DeveloperBrain.State.INSPECT:
+			if not saw_inspection:
+				_check_bool("inspection has a visible indicator", inspection_indicator.visible, true)
+				_check_bool(
+					"Developer reaches the author-defined inspection point",
+					developer.global_position.distance_to(device.get_inspection_position()) <= 8.0,
+					true
+				)
 			saw_inspection = true
 			if leave_before_completion and not exited_before_completion:
 				exited_before_completion = round.request_mimic()
+		elif exited_before_completion:
+			finished_empty_inspection = developer.brain.state == DeveloperBrain.State.PATROL
+			break
 		if round.round_result != null and (leave_before_completion or round.phase == RoundController.Phase.FINISHED):
 			break
 		round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
@@ -1413,6 +1717,7 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 	)
 	if leave_before_completion:
 		_check_bool("AI can leave while the device is being checked", exited_before_completion, true)
+		_check_bool("Developer returns to patrol after finishing the empty inspection", finished_empty_inspection, true)
 		_check_bool("empty device inspection does not capture AI", round.round_result == null, true)
 		_check_bool("AI remains Free after leaving before inspection ends", agent.location_state == AIAgent.LocationState.FREE, true)
 	else:
@@ -1546,14 +1851,15 @@ func _test_developer_return_to_work() -> void:
 	round.set_physics_process(false)
 	var last_known_position: Vector2 = Vector2(224.0, 112.0)
 	_check_bool("return-to-work setup releases AI from Sandbox", agent.release_from_sandbox(last_known_position), true)
-	round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	round.advance_gameplay(developer.difficulty_profile.detection_duration)
 	_check_bool("Developer detects the free AI", developer.brain.state == DeveloperBrain.State.CHASE, true)
 	agent.global_position = Vector2(560.0, 160.0)
 	round.advance_gameplay(0.0)
 	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
 	_check_bool("test hidden target is no longer visible", not perception.target_visible, true)
 	_check_bool("test confirmed target remains confirmed", perception.detection_confirmed, true)
-	_check_bool("test hidden target keeps Developer in Chase", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("test hidden target switches Developer to Investigate", developer.brain.state == DeveloperBrain.State.INVESTIGATE, true)
+	_check_vector("hidden movement does not change navigation target", developer.brain.current_target_position, last_known_position)
 	developer.global_position = last_known_position
 	await physics_frame
 	_check_vector("test Developer reaches last known position", developer.global_position, last_known_position)
@@ -1596,7 +1902,7 @@ func _test_witnessed_sandbox_entry() -> void:
 	_check_bool("witnessed-entry setup releases AI from Sandbox", agent.release_from_sandbox(exit_target.global_position), true)
 	developer.global_position = Vector2(248.0, 112.0)
 	developer.facing_direction = Vector2.LEFT
-	round.advance_gameplay(developer.balance_profile.detection_duration_seconds)
+	round.advance_gameplay(developer.difficulty_profile.detection_duration)
 	_check_bool("Developer detects AI at Sandbox entrance", developer.brain.state == DeveloperBrain.State.CHASE, true)
 	_check_bool("Round accepts voluntary Sandbox entry", round.request_interaction(), true)
 	_check_bool(
@@ -1623,14 +1929,14 @@ func _test_witnessed_sandbox_entry() -> void:
 	_check_bool("unwitnessed-entry setup releases AI from Sandbox", hidden_agent.release_from_sandbox(hidden_exit.global_position), true)
 	hidden_developer.global_position = Vector2(248.0, 112.0)
 	hidden_developer.facing_direction = Vector2.LEFT
-	hidden_entry_round.advance_gameplay(hidden_developer.balance_profile.detection_duration_seconds)
+	hidden_entry_round.advance_gameplay(hidden_developer.difficulty_profile.detection_duration)
 	_check_bool("unwitnessed-entry setup detects AI first", hidden_developer.brain.state == DeveloperBrain.State.CHASE, true)
 	_make_world_blocker(hidden_house, Vector2(180.0, 112.0), Vector2(8.0, 64.0), House.VISION_BLOCKER_MASK)
 	await physics_frame
 	hidden_entry_round.advance_gameplay(0.0)
-	_check_bool("line-of-sight loss does not clear confirmed detection", hidden_developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("line-of-sight loss starts Investigate", hidden_developer.brain.state == DeveloperBrain.State.INVESTIGATE, true)
 	_check_bool("unwitnessed Sandbox entry is accepted", hidden_entry_round.request_interaction(), true)
-	_check_bool("unwitnessed entry does not disclose Sandbox use", hidden_developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("unwitnessed entry does not disclose Sandbox use", hidden_developer.brain.state == DeveloperBrain.State.INVESTIGATE, true)
 	_check_bool("unwitnessed entry does not clear detection indicator", (hidden_developer.get_node("DetectionIndicator") as Label).visible, true)
 	_check_bool("unwitnessed entry emits no false detection event", hidden_detection_events == [true], true)
 	await _round_cleanup(hidden_entry_round)
@@ -1682,7 +1988,7 @@ func _test_developer_perception() -> void:
 	agent.global_position = Vector2(208.0, 112.0)
 	await physics_frame
 	round.advance_gameplay(0.1)
-	_check_bool("lost sight keeps the Developer in Chase", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("lost sight makes the Developer investigate the last known position", developer.brain.is_investigating_last_known_position(), true)
 	_check_vector("lost sight preserves the last observed position", developer.brain.current_target_position, last_known_position)
 	_check_vector("hidden movement does not update Perception position", perception.last_known_position, last_known_position)
 	_check_bool("hidden movement does not cause capture", round.round_result == null, true)

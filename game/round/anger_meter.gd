@@ -22,13 +22,8 @@ func add_anger(amount: int) -> bool:
 	return true
 
 
-func get_tier() -> Tier:
-	if value >= WIN_THRESHOLD:
-		return Tier.BERSERK
-	if value >= 75:
-		return Tier.FURIOUS
-	if value >= 50:
-		return Tier.SUSPICIOUS
-	if value >= 25:
-		return Tier.ANNOYED
-	return Tier.CALM
+func get_tier(balance: GameBalance) -> Tier:
+	var profile: DifficultyProfile = balance.get_difficulty_profile(value)
+	if profile == null:
+		return Tier.CALM
+	return profile.tier as Tier

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DifficultyProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/config/difficulty_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+anger_min = 50.0
+tier = 2
+move_speed_multiplier = 0.75
+chase_speed_multiplier = 0.9
+patrol_interval = 7.0
+vision_distance = 200.0
+vision_angle = 90.0
+detection_duration = 0.4
+capture_distance = 16.0
+inspection_duration = 1.0

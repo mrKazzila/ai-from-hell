@@ -1,9 +1,17 @@
-[gd_resource type="Resource" script_class="GameBalance" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="GameBalance" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/config/game_balance.gd" id="1_balance"]
+[ext_resource type="Resource" path="res://game/config/difficulty_calm.tres" id="2_calm"]
+[ext_resource type="Resource" path="res://game/config/difficulty_annoyed.tres" id="3_annoyed"]
+[ext_resource type="Resource" path="res://game/config/difficulty_suspicious.tres" id="4_suspicious"]
+[ext_resource type="Resource" path="res://game/config/difficulty_furious.tres" id="5_furious"]
+[ext_resource type="Resource" path="res://game/config/difficulty_berserk.tres" id="6_berserk"]
+[ext_resource type="Script" path="res://game/config/difficulty_profile.gd" id="7_profile_type"]
 
 [resource]
 script = ExtResource("1_balance")
+noise_radii = Vector3(96, 192, 320)
+difficulty_profiles = Array[ExtResource("7_profile_type")]([ExtResource("2_calm"), ExtResource("3_annoyed"), ExtResource("4_suspicious"), ExtResource("5_furious"), ExtResource("6_berserk")])
 sandbox_duration_seconds = 30.0
 sandbox_warning_seconds = 5.0
 sandbox_cooldown_seconds = 10.0

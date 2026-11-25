@@ -3,7 +3,7 @@ class_name DeveloperPerception
 
 const WORLD_AND_VISION_BLOCKER_MASK: int = House.WORLD_SOLID_MASK | House.VISION_BLOCKER_MASK
 
-var balance_profile: DeveloperProfile
+var difficulty_profile: DifficultyProfile
 
 var target_visible: bool = false
 var detection_confirmed: bool = false
@@ -16,11 +16,11 @@ var _detection_elapsed_seconds: float = 0.0
 func observe_target(
 	observer: CharacterBody2D, target: AIAgent, facing_direction: Vector2, delta: float
 ) -> bool:
-	if balance_profile == null:
+	if difficulty_profile == null:
 		forget_target()
 		return false
 
-	target_visible = _can_see_target(observer, target, facing_direction)
+	target_visible = can_see_target(observer, target, facing_direction)
 	if not target_visible:
 		_detection_elapsed_seconds = 0.0
 		return detection_confirmed
@@ -31,21 +31,23 @@ func observe_target(
 		return true
 
 	_detection_elapsed_seconds += maxf(delta, 0.0)
-	if _detection_elapsed_seconds >= balance_profile.detection_duration_seconds:
+	if _detection_elapsed_seconds >= difficulty_profile.detection_duration:
 		detection_confirmed = true
 	return detection_confirmed
 
 
 func can_capture(observer: CharacterBody2D, target: AIAgent) -> bool:
-	if balance_profile == null or target.location_state != AIAgent.LocationState.FREE:
+	if difficulty_profile == null or target.location_state != AIAgent.LocationState.FREE:
 		return false
-	if observer.global_position.distance_to(target.global_position) > balance_profile.capture_distance:
+	if observer.global_position.distance_to(target.global_position) > difficulty_profile.capture_distance:
 		return false
 	return _has_clear_line(observer, target.global_position)
 
 
-func has_witnessed_target() -> bool:
-	return target_visible and detection_confirmed
+func can_hear_noise(observer: Node2D, source_position: Vector2, hearing_radius: float) -> bool:
+	if hearing_radius <= 0.0:
+		return false
+	return observer.global_position.distance_squared_to(source_position) <= hearing_radius * hearing_radius
 
 
 func forget_target() -> void:
@@ -55,17 +57,17 @@ func forget_target() -> void:
 	_detection_elapsed_seconds = 0.0
 
 
-func _can_see_target(observer: CharacterBody2D, target: AIAgent, facing_direction: Vector2) -> bool:
-	if balance_profile == null or target.location_state != AIAgent.LocationState.FREE:
+func can_see_target(observer: CharacterBody2D, target: AIAgent, facing_direction: Vector2) -> bool:
+	if difficulty_profile == null or target.location_state != AIAgent.LocationState.FREE:
 		return false
 
 	var offset: Vector2 = target.global_position - observer.global_position
-	if offset.length() > balance_profile.vision_distance or offset.is_zero_approx():
+	if offset.length() > difficulty_profile.vision_distance or offset.is_zero_approx():
 		return false
 	var facing: Vector2 = facing_direction.normalized()
 	if facing.is_zero_approx():
 		return false
-	if facing.dot(offset.normalized()) < cos(deg_to_rad(balance_profile.vision_half_angle_degrees)):
+	if facing.dot(offset.normalized()) < cos(deg_to_rad(difficulty_profile.vision_angle * 0.5)):
 		return false
 	return _has_clear_line(observer, target.global_position)
 

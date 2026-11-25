@@ -1,8 +1,7 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/developer/developer.gd" id="1_developer"]
 [ext_resource type="Script" path="res://game/developer/perception.gd" id="2_perception"]
-[ext_resource type="Resource" path="res://game/developer/developer_profile_calm.tres" id="3_calm_profile"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_developer"]
 radius = 10.0
@@ -11,7 +10,6 @@ radius = 10.0
 collision_layer = 4
 collision_mask = 1
 script = ExtResource("1_developer")
-balance_profile = ExtResource("3_calm_profile")
 
 [node name="Body" type="Polygon2D" parent="."]
 polygon = PackedVector2Array(-10, -10, 10, -10, 10, 10, -10, 10)
