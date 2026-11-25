@@ -126,6 +126,10 @@ func advance_mimic(delta: float, berserk: bool) -> bool:
 	return _mimic_slot.advance(delta, berserk)
 
 
+func apply_mimic_stay_limit(berserk: bool) -> bool:
+	return _mimic_slot.apply_stay_limit(berserk)
+
+
 func get_mimic_remaining_seconds(berserk: bool) -> float:
 	return _mimic_slot.get_remaining_seconds(berserk)
 

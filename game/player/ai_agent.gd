@@ -92,6 +92,13 @@ func enter_sandbox(bounds: Rect2, spawn_position: Vector2) -> bool:
 	return true
 
 
+func contain_in_sandbox(bounds: Rect2, spawn_position: Vector2) -> void:
+	_release_mimic_occupancy()
+	global_position = spawn_position
+	visible = true
+	confine_to_sandbox(bounds)
+
+
 func release_from_sandbox(spawn_position: Vector2) -> bool:
 	if location_state != LocationState.IN_SANDBOX or not can_occupy_position(spawn_position):
 		return false
@@ -107,9 +114,7 @@ func release_from_sandbox(spawn_position: Vector2) -> bool:
 func mark_captured() -> void:
 	if location_state != LocationState.FREE and location_state != LocationState.POSSESSED:
 		return
-	if current_mimic_device != null:
-		current_mimic_device.leave_mimic()
-		current_mimic_device = null
+	_release_mimic_occupancy()
 	visible = true
 	location_state = LocationState.CAPTURED
 	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
@@ -171,14 +176,19 @@ func exit_mimic(exit_position: Vector2) -> bool:
 	if not can_occupy_position(exit_position):
 		return false
 
-	current_mimic_device.leave_mimic()
-	current_mimic_device = null
+	_release_mimic_occupancy()
 	global_position = exit_position
 	location_state = LocationState.FREE
 	visible = true
 	set_collision_layer_value(PLAYER_LAYER_INDEX, true)
 	velocity = Vector2.ZERO
 	return true
+
+
+func _release_mimic_occupancy() -> void:
+	if current_mimic_device != null:
+		current_mimic_device.leave_mimic()
+		current_mimic_device = null
 
 
 func get_body_collision_shape() -> CollisionShape2D:

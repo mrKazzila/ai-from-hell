@@ -6,6 +6,8 @@ enum NoiseLevel { NONE, LOW, MEDIUM, HIGH }
 @export var noise_radii: Vector3 = Vector3(96.0, 192.0, 320.0)
 @export var difficulty_profiles: Array[DifficultyProfile] = []
 
+@export_range(0.0, 3600.0, 0.1) var session_duration_seconds: float = 360.0
+@export_range(0.0, 3600.0, 0.1) var final_hunt_duration_seconds: float = 25.0
 @export_range(0.0, 3600.0, 0.1) var sandbox_duration_seconds: float = 30.0
 @export_range(0.0, 60.0, 0.1) var sandbox_warning_seconds: float = 5.0
 @export_range(0.0, 60.0, 0.1) var sandbox_cooldown_seconds: float = 10.0

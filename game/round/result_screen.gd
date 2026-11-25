@@ -28,8 +28,14 @@ func _get_title(outcome: RoundResult.Outcome) -> String:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return "AI WINS"
+		RoundResult.Outcome.PERFECT_WIN:
+			return "PERFECT WIN"
 		RoundResult.Outcome.AGENT_CAPTURED:
 			return "AGENT CAPTURED"
+		RoundResult.Outcome.EMERGENCY_CONTAINMENT:
+			return "EMERGENCY CONTAINMENT"
+		RoundResult.Outcome.SESSION_EXPIRED:
+			return "SESSION EXPIRED"
 	return "ROUND COMPLETE"
 
 
@@ -37,6 +43,8 @@ func _get_message(outcome: RoundResult.Outcome) -> String:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return "All tasks completed successfully. No issues detected."
+		RoundResult.Outcome.PERFECT_WIN:
+			return "All systems disrupted. Zero issues detected."
 	return "Agent privileges revoked. Autonomous actions disabled."
 
 

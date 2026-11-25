@@ -61,6 +61,10 @@ func _run_tests() -> void:
 	await _run_test("Developer skips unreachable patrol points without teleporting", Callable(self, "_test_developer_unreachable_target"))
 	await _run_test("RoundClock tracks and stops active time", Callable(self, "_test_round_clock"))
 	await _run_test("RoundRules prioritize capture and gate victories", Callable(self, "_test_round_rules"))
+	await _run_test("round deadlines resolve in priority order and only once", Callable(self, "_test_round_timeouts"))
+	await _run_test("Berserk immediately updates an occupied Mimic", Callable(self, "_test_berserk_active_mimic"))
+	await _run_test("capture outranks Sandbox entry in the same physics step", Callable(self, "_test_capture_and_sandbox_entry_same_physics_step"))
+	await _run_test("controlled eight-action catalog can achieve PERFECT WIN", Callable(self, "_test_perfect_win_controlled_catalog"))
 	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
 	await _run_test("house has baked navigation geometry", Callable(self, "_test_navigation_geometry"))
 	await _run_test("navigation probe traverses Graybox route", Callable(self, "_test_navigation_route"))
@@ -95,6 +99,7 @@ func _run_tests() -> void:
 	await _run_test("Developer captures only free agents through clear space", Callable(self, "_test_developer_capture"))
 	await _run_test("App replaces Round with a fresh instance", Callable(self, "_test_round_restart"))
 	await _run_test("result screen and Restart controls follow Round lifecycle", Callable(self, "_test_result_screen_and_restart"))
+	await _run_test("all five outcomes have distinct result screens", Callable(self, "_test_all_result_presentations"))
 	await _run_test("round syncs action targets and HUD", Callable(self, "_test_round_action_hud"))
 	await _run_test("wall collision shapes have explicit names", Callable(self, "_test_wall_collision_shape_names"))
 	await _run_test("agent has a physical body shape", Callable(self, "_test_agent_has_collision_shape"))
@@ -694,12 +699,30 @@ func _test_developer_unreachable_target() -> void:
 
 func _test_round_clock() -> void:
 	var clock: RoundClock = RoundClock.new()
+	var balance: GameBalance = (load("res://game/config/default_balance.tres") as GameBalance).duplicate() as GameBalance
+	balance.session_duration_seconds = 3.0
+	balance.final_hunt_duration_seconds = 1.5
+	clock.configure(balance)
 	clock.start_round()
-	clock.advance(2.5)
-	_check_float("active clock elapsed time", clock.elapsed_seconds, 2.5, 0.001)
+	_check_float("Session Timer starts at its configured duration", clock.session_seconds_remaining, 3.0, 0.001)
+	clock.advance(1.0)
+	_check_float("active clock elapsed time", clock.elapsed_seconds, 1.0, 0.001)
+	_check_float("Session Timer advances with the gameplay clock", clock.session_seconds_remaining, 2.0, 0.001)
+	_check_bool("Final Hunt starts once", clock.start_final_hunt(), true)
+	_check_bool("Final Hunt cannot be restarted", not clock.start_final_hunt(), true)
+	_check_float("restarting Final Hunt preserves its original deadline", clock.final_hunt_seconds_remaining, 1.5, 0.001)
+	clock.advance(1.0)
+	_check_float("Final Hunt counts down alongside Session Timer", clock.final_hunt_seconds_remaining, 0.5, 0.001)
+	_check_bool("Final Hunt remains active before its exact deadline", not clock.is_final_hunt_expired(), true)
+	clock.advance(0.5)
+	_check_bool("Final Hunt expires at zero", clock.is_final_hunt_expired(), true)
+	_check_float("session elapsed time is measured in active gameplay", clock.elapsed_seconds, 2.5, 0.001)
+	clock.advance(1.0)
+	_check_bool("Session Timer expires at its exact deadline", clock.is_session_expired(), true)
+	_check_float("session elapsed time is capped at its deadline", clock.elapsed_seconds, 3.0, 0.001)
 	clock.stop()
 	clock.advance(3.0)
-	_check_float("stopped clock remains frozen", clock.elapsed_seconds, 2.5, 0.001)
+	_check_float("stopped clock remains frozen", clock.elapsed_seconds, 3.0, 0.001)
 
 
 func _test_round_rules() -> void:
@@ -729,6 +752,274 @@ func _test_round_rules() -> void:
 		rules.resolve_outcome(115, true, true, 8) == RoundResult.Outcome.AGENT_CAPTURED,
 		true
 	)
+	_check_bool(
+		"Session Timeout outranks Final Hunt Timeout, capture, and Sandbox entry",
+		rules.resolve_outcome(115, true, true, 8, true, true) == RoundResult.Outcome.SESSION_EXPIRED,
+		true
+	)
+	_check_bool(
+		"Final Hunt Timeout outranks capture and Sandbox entry",
+		rules.resolve_outcome(115, true, true, 8, false, true) == RoundResult.Outcome.EMERGENCY_CONTAINMENT,
+		true
+	)
+	_check_bool(
+		"capture outranks simultaneous winning Sandbox entry",
+		rules.resolve_outcome(115, true, true, 8) == RoundResult.Outcome.AGENT_CAPTURED,
+		true
+	)
+
+
+func _test_round_timeouts() -> void:
+	var session_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	_configure_round_timers(session_round, 0.25, 25.0)
+	session_round.set_physics_process(false)
+	root.add_child(session_round)
+	await _wait_physics_frames(2)
+	var finished_results: Array[RoundResult] = []
+	session_round.round_finished.connect(
+		func(result: RoundResult) -> void:
+			finished_results.append(result)
+	)
+	session_round.agent_location_changed.connect(
+		func(_location: AIAgent.LocationState, _device_id: StringName) -> void:
+			session_round.advance_gameplay(0.25)
+	)
+	session_round.advance_gameplay(0.25)
+	var session_result: RoundResult = session_round.round_result
+	_check_bool(
+		"Session Timer expires in the initial Sandbox without real-time waiting",
+		session_result != null and session_result.outcome == RoundResult.Outcome.SESSION_EXPIRED,
+		true
+	)
+	_check_bool(
+		"Session Timeout hides the stale gameplay HUD",
+		not (session_round.get_node("Interface/HUD") as Control).visible,
+		true
+	)
+	_check_bool("Session Timeout automatically contains the AI", (session_round.get_node("Actors/AIAgent") as AIAgent).is_in_sandbox(), true)
+	session_round.notify_agent_captured()
+	session_round.advance_gameplay(1.0)
+	_check_bool("late events do not replace the first result", session_round.round_result == session_result, true)
+	_check_bool("result notification is emitted exactly once", finished_results.size() == 1, true)
+	await _round_cleanup(session_round)
+
+	var final_hunt_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	_configure_round_timers(final_hunt_round, 20.0, 0.25)
+	var final_hunt_device: Device = await _prepare_round_at_device(final_hunt_round)
+	var final_hunt_agent: AIAgent = final_hunt_round.get_node("Actors/AIAgent") as AIAgent
+	_check_bool("AI can occupy a Mimic before Final Hunt timeout", final_hunt_round.request_mimic(), true)
+	final_hunt_round.advance_gameplay(1.0)
+	final_hunt_round.anger_meter.value = AngerMeter.WIN_THRESHOLD
+	final_hunt_round.phase = RoundController.Phase.FINAL_HUNT
+	final_hunt_round.round_clock.start_final_hunt()
+	final_hunt_round.advance_gameplay(0.25)
+	_check_bool(
+		"Final Hunt Timeout selects Emergency Containment",
+		final_hunt_round.round_result != null
+			and final_hunt_round.round_result.outcome == RoundResult.Outcome.EMERGENCY_CONTAINMENT,
+		true
+	)
+	_check_bool(
+		"Emergency Containment hides the stale gameplay HUD",
+		not (final_hunt_round.get_node("Interface/HUD") as Control).visible,
+		true
+	)
+	_check_bool("Emergency Containment returns AI to Sandbox", final_hunt_agent.is_in_sandbox(), true)
+	_check_bool("Emergency Containment releases the active Mimic", not final_hunt_device.is_mimic_occupied(), true)
+	_check_bool("Emergency Containment makes the returned AI visible", final_hunt_agent.visible, true)
+	await _round_cleanup(final_hunt_round)
+
+	var simultaneous_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	_configure_round_timers(simultaneous_round, 0.25, 0.25)
+	simultaneous_round.set_physics_process(false)
+	root.add_child(simultaneous_round)
+	await _wait_physics_frames(2)
+	simultaneous_round.anger_meter.value = AngerMeter.WIN_THRESHOLD
+	simultaneous_round.phase = RoundController.Phase.FINAL_HUNT
+	simultaneous_round.round_clock.start_final_hunt()
+	simultaneous_round.advance_gameplay(0.25)
+	_check_bool(
+		"simultaneous Session and Final Hunt deadlines select Session Expired",
+		simultaneous_round.round_result != null
+			and simultaneous_round.round_result.outcome == RoundResult.Outcome.SESSION_EXPIRED,
+		true
+	)
+	await _round_cleanup(simultaneous_round)
+
+	var entry_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	_configure_round_timers(entry_round, 0.0, 25.0)
+	root.add_child(entry_round)
+	entry_round.set_physics_process(false)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = entry_round.get_node("Actors/AIAgent") as AIAgent
+	var sandbox_exit: InteractionTarget = entry_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	_check_bool(
+		"deadline-entry setup releases AI before testing expiry",
+		agent.release_from_sandbox(sandbox_exit.global_position),
+		true
+	)
+	agent.global_position = sandbox_exit.global_position
+	_check_bool("entry at a zero Session Timer is rejected", not entry_round.request_interaction(), true)
+	_check_bool(
+		"expired-session entry cannot resolve as a voluntary win",
+		entry_round.round_result != null
+			and entry_round.round_result.outcome == RoundResult.Outcome.SESSION_EXPIRED,
+		true
+	)
+	await _round_cleanup(entry_round)
+
+	var final_entry_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	_configure_round_timers(final_entry_round, 360.0, 0.0)
+	root.add_child(final_entry_round)
+	final_entry_round.set_physics_process(false)
+	await _wait_physics_frames(2)
+	var final_entry_agent: AIAgent = final_entry_round.get_node("Actors/AIAgent") as AIAgent
+	var final_sandbox_exit: InteractionTarget = final_entry_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	_check_bool(
+		"Final Hunt entry setup releases AI before testing expiry",
+		final_entry_agent.release_from_sandbox(final_sandbox_exit.global_position),
+		true
+	)
+	final_entry_round.anger_meter.value = AngerMeter.WIN_THRESHOLD
+	final_entry_round.phase = RoundController.Phase.FINAL_HUNT
+	final_entry_round.round_clock.start_final_hunt()
+	final_entry_agent.global_position = final_sandbox_exit.global_position
+	_check_bool("entry at a zero Final Hunt timer is rejected", not final_entry_round.request_interaction(), true)
+	_check_bool(
+		"zero-time Final Hunt entry resolves as Emergency Containment",
+		final_entry_round.round_result != null
+			and final_entry_round.round_result.outcome == RoundResult.Outcome.EMERGENCY_CONTAINMENT,
+		true
+	)
+	await _round_cleanup(final_entry_round)
+
+
+func _test_berserk_active_mimic() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	_configure_round_timers(round, 360.0, 25.0, 4.0)
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	_check_bool("AI can occupy the test Mimic before Berserk", round.request_mimic(), true)
+	round.advance_gameplay(1.0)
+	var suspicion_before_berserk_step: float = device.get_mimic_suspicion()
+	round.anger_meter.value = 50
+	Input.action_press(&"interact")
+	_check_bool("Sabotage begins while AI remains in Mimic", round.request_interaction(), true)
+	round.advance_gameplay(0.5)
+	Input.action_release(&"interact")
+	var suspicion_at_transition: float = device.get_mimic_suspicion()
+	var berserk_remaining: float = device.get_mimic_remaining_seconds(true)
+	_check_bool("threshold crossing preserves the occupied Mimic", agent.location_state == AIAgent.LocationState.POSSESSED, true)
+	_check_float("threshold-crossing step does not accrue suspicion twice", suspicion_at_transition - suspicion_before_berserk_step, 6.25, 0.01)
+	_check_float(
+		"Final Hunt starts without spending the triggering step",
+		round.round_clock.final_hunt_seconds_remaining,
+		(round.get_node("House") as House).balance.final_hunt_duration_seconds,
+		0.001
+	)
+	_check_float("Berserk immediately applies the shorter stay limit", berserk_remaining, 3.5, 0.01)
+	_check_bool("Final Hunt countdown is visible without a session countdown", (round.get_node("Interface/HUD/FinalHuntTimerLabel") as Label).visible, true)
+	var final_hunt_icon: Control = round.get_node_or_null("Interface/HUD/FinalHuntSandboxIcon") as Control
+	_check_bool("Final Hunt countdown displays the Sandbox pictogram", final_hunt_icon != null and final_hunt_icon.visible, true)
+	_check_bool("Session Timer is never displayed in HUD", round.get_node_or_null("Interface/HUD/SessionTimerLabel") == null, true)
+	_check_bool("shortened Mimic limit immediately shows its stay warning", device.is_mimic_warning_active(), true)
+	round.advance_gameplay(0.4)
+	_check_float("active Mimic suspicion doubles on post-transition steps", device.get_mimic_suspicion() - suspicion_at_transition, 10.0, 0.01)
+	_check_float("active Mimic countdown preserves accumulated stay time", device.get_mimic_remaining_seconds(true), 3.1, 0.01)
+	_check_bool("pre-transition suspicion accrued at the normal rate", suspicion_before_berserk_step > 0.0 and suspicion_at_transition > suspicion_before_berserk_step, true)
+	await _round_cleanup(round)
+
+	var expired_mimic_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var expired_device: Device = await _prepare_round_at_device(expired_mimic_round)
+	var expired_agent: AIAgent = expired_mimic_round.get_node("Actors/AIAgent") as AIAgent
+	_check_bool("second AI occupies Mimic before threshold transition", expired_mimic_round.request_mimic(), true)
+	expired_mimic_round.advance_gameplay(5.5)
+	expired_mimic_round.anger_meter.value = 50
+	Input.action_press(&"interact")
+	_check_bool("sabotage starts with accumulated Mimic time", expired_mimic_round.request_interaction(), true)
+	expired_mimic_round.advance_gameplay(0.5)
+	Input.action_release(&"interact")
+	_check_bool("new five-second limit immediately ejects an over-limit Mimic", expired_agent.location_state == AIAgent.LocationState.FREE, true)
+	_check_bool("the sabotage that crossed the threshold remains completed", expired_device.get_completed_sabotage_count() == 1, true)
+	_check_bool("Mimic ejection does not undo the Berserk transition", expired_mimic_round.phase == RoundController.Phase.FINAL_HUNT, true)
+	_check_float(
+		"Final Hunt does not consume time before its start step ends",
+		expired_mimic_round.round_clock.final_hunt_seconds_remaining,
+		(expired_mimic_round.get_node("House") as House).balance.final_hunt_duration_seconds,
+		0.001
+	)
+	await _round_cleanup(expired_mimic_round)
+
+
+func _test_capture_and_sandbox_entry_same_physics_step() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	_check_bool(
+		"simultaneous-entry setup releases AI beside the Sandbox",
+		agent.release_from_sandbox(exit_target.global_position),
+		true
+	)
+	developer.global_position = exit_target.global_position + Vector2(8.0, 0.0)
+	round.anger_meter.value = AngerMeter.WIN_THRESHOLD
+	round.phase = RoundController.Phase.FINAL_HUNT
+	_check_bool("simultaneous-entry setup starts Final Hunt", round.round_clock.start_final_hunt(), true)
+	Input.action_press(&"interact")
+	await physics_frame
+	Input.action_release(&"interact")
+	_check_bool(
+		"same-step Developer contact resolves capture before E entry",
+		round.round_result != null and round.round_result.outcome == RoundResult.Outcome.AGENT_CAPTURED,
+		true
+	)
+	_check_bool("same-step E input does not enter the captured AI into Sandbox", agent.location_state == AIAgent.LocationState.CAPTURED, true)
+	await _round_cleanup(round)
+
+
+func _test_perfect_win_controlled_catalog() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var definition: DeviceDefinition = device.definition.duplicate(true) as DeviceDefinition
+	var extra_anger_values: Array[int] = [5, 2, 2, 2, 2, 2]
+	for index: int in range(extra_anger_values.size()):
+		var action: SabotageAction = SabotageAction.new()
+		action.action_id = StringName("test_bonus_%d" % index)
+		action.display_name = "Test bonus %d" % index
+		action.anger_gain = extra_anger_values[index]
+		action.duration = 0.1
+		action.effect_id = action.action_id
+		definition.sabotages.append(action)
+	device.definition = definition
+	_final_hunt_durations.clear()
+	round.final_hunt_started.connect(_record_final_hunt_started)
+	_perform_all_sabotages(round, device)
+	_check_bool("controlled catalog reaches exactly eight completed actions", device.get_completed_sabotage_count() == 8, true)
+	_check_bool("controlled catalog reaches 115 percent", round.get_anger() == AngerMeter.MAX_VALUE, true)
+	_check_bool("115 percent alone does not finish the Round", round.round_result == null, true)
+	_check_bool("115 percent does not restart Final Hunt", _final_hunt_durations.size() == 1, true)
+	_check_bool("115 percent preserves the running countdown", round.round_clock.final_hunt_seconds_remaining < 25.0, true)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var sandbox_exit: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = sandbox_exit.global_position
+	await _wait_physics_frames(2)
+	_check_bool("voluntary return at 115 percent is accepted", round.request_interaction(), true)
+	_check_bool(
+		"eight completed actions plus 115 percent resolves PERFECT_WIN",
+		round.round_result != null and round.round_result.outcome == RoundResult.Outcome.PERFECT_WIN,
+		true
+	)
+	var result_screen: ResultScreen = round.get_node("Interface/ResultScreen") as ResultScreen
+	_check_bool(
+		"perfect victory presents its distinct result",
+		result_screen.visible
+			and (result_screen.get_node("CenterPanel/Contents/TitleLabel") as Label).text == "PERFECT WIN",
+		true
+	)
+	await _round_cleanup(round)
 
 
 func _test_anger_meter() -> void:
@@ -1309,7 +1600,13 @@ func _test_sabotage_cancel_and_complete() -> void:
 	_check_float(
 		"Final Hunt presentation receives its specified duration",
 		_final_hunt_durations[0] if not _final_hunt_durations.is_empty() else 0.0,
-		RoundClock.FINAL_HUNT_DURATION_SECONDS,
+		house.balance.final_hunt_duration_seconds,
+		0.001
+	)
+	_check_float(
+		"Final Hunt starts without spending the triggering step",
+		round.round_clock.final_hunt_seconds_remaining,
+		house.balance.final_hunt_duration_seconds,
 		0.001
 	)
 	await process_frame
@@ -1419,9 +1716,11 @@ func _test_mimic_temporal_limits() -> void:
 	_check_bool("Mimic entry starts a fifteen-second stay", round.request_mimic(), true)
 	var suspicion_before_pause: float = device.get_mimic_suspicion()
 	var remaining_before_pause: float = device.get_mimic_remaining_seconds(false)
+	var session_before_pause: float = round.round_clock.session_seconds_remaining
 	paused = true
 	round.advance_gameplay(1.0)
 	paused = false
+	_check_float("pause preserves Session Timer", round.round_clock.session_seconds_remaining, session_before_pause, 0.0001)
 	_check_float("pause preserves Mimic suspicion", device.get_mimic_suspicion(), suspicion_before_pause, 0.0001)
 	_check_float(
 		"pause preserves Mimic stay countdown",
@@ -1766,7 +2065,14 @@ func _test_capture_return_presentation() -> void:
 	_check_bool("capture presentation has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
 	round.set_physics_process(false)
 	var finished_events: Array[RoundResult] = []
+	var capture_event_reentered_presentation: Array[bool] = []
 	round.round_finished.connect(func(result: RoundResult) -> void: finished_events.append(result))
+	round.agent_location_changed.connect(
+		func(location_state: AIAgent.LocationState, _device_id: StringName) -> void:
+			if location_state == AIAgent.LocationState.CAPTURED:
+				capture_event_reentered_presentation.append(true)
+				round.advance_gameplay(0.0)
+	)
 	_check_bool("capture setup releases AI from Sandbox", agent.release_from_sandbox(Vector2(336.0, 160.0)), true)
 	round.advance_gameplay(0.0)
 	var fixed_result: RoundResult = round.round_result
@@ -1780,6 +2086,15 @@ func _test_capture_return_presentation() -> void:
 	_check_bool("captured AI remains locked during return", agent.location_state == AIAgent.LocationState.CAPTURED, true)
 	_check_bool("capture presentation does not publish finished early", finished_events.is_empty(), true)
 	_check_bool("capture puts Developer in Capture state", developer.brain.state == DeveloperBrain.State.CAPTURE, true)
+	_check_bool(
+		"synchronous capture subscribers cannot finish presentation before return setup",
+		capture_event_reentered_presentation.size() == 1
+			and round.phase == RoundController.Phase.RESOLVING
+			and agent.location_state == AIAgent.LocationState.CAPTURED
+			and developer.brain.state == DeveloperBrain.State.CAPTURE,
+		true
+	)
+	_check_bool("capture hides gameplay HUD before return presentation", not (round.get_node("Interface/HUD") as Control).visible, true)
 	_check_bool("gameplay input is blocked during return", not round.request_interaction(), true)
 	var developer_position_before_pause: Vector2 = developer.global_position
 	paused = true
@@ -1807,6 +2122,7 @@ func _test_capture_return_presentation() -> void:
 	_check_bool("Developer physically returns captured AI", developer_carried_agent, true)
 	_check_bool("captured AI returns to Sandbox", agent.is_in_sandbox(), true)
 	_check_vector("captured AI arrives at the Sandbox entry", agent.global_position, house.get_sandbox_entry_point().global_position)
+	_check_bool("capture HUD stays hidden until the result screen", not (round.get_node("Interface/HUD") as Control).visible, true)
 	_check_bool("result is unchanged after return", round.round_result == fixed_result, true)
 	_check_bool("return presentation finishes Round", round.phase == RoundController.Phase.FINISHED, true)
 	_check_bool("round_finished emits once after return", finished_events.size() == 1 and finished_events[0] == fixed_result, true)
@@ -2172,6 +2488,12 @@ func _test_result_screen_and_restart() -> void:
 		round = screen_container.get_child(0) as RoundController
 		var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 		_check_bool("R starts the new Round in Sandbox", agent.is_in_sandbox(), true)
+		_check_float(
+			"R starts a fresh Session Timer from the configured duration",
+			round.round_clock.session_seconds_remaining + round.round_clock.elapsed_seconds,
+			(round.get_node("House") as House).balance.session_duration_seconds,
+			0.001
+		)
 		await _finish_captured_round(round)
 		result_screen = round.get_node_or_null("Interface/ResultScreen") as Control
 		_check_bool("result Screen is available for button restart", result_screen != null and result_screen.visible, true)
@@ -2205,6 +2527,46 @@ func _test_result_screen_and_restart() -> void:
 			true
 		)
 	await _round_cleanup(win_round)
+
+
+func _test_all_result_presentations() -> void:
+	var result_scene: PackedScene = load("res://game/round/result_screen.tscn") as PackedScene
+	var result_screen: ResultScreen = result_scene.instantiate() as ResultScreen
+	root.add_child(result_screen)
+	var outcomes: Array[RoundResult.Outcome] = [
+		RoundResult.Outcome.AI_WINS,
+		RoundResult.Outcome.PERFECT_WIN,
+		RoundResult.Outcome.AGENT_CAPTURED,
+		RoundResult.Outcome.EMERGENCY_CONTAINMENT,
+		RoundResult.Outcome.SESSION_EXPIRED,
+	]
+	var expected_titles: Array[String] = [
+		"AI WINS",
+		"PERFECT WIN",
+		"AGENT CAPTURED",
+		"EMERGENCY CONTAINMENT",
+		"SESSION EXPIRED",
+	]
+	var expected_win_messages: Array[String] = [
+		"All tasks completed successfully. No issues detected.",
+		"All systems disrupted. Zero issues detected.",
+	]
+	for index: int in range(outcomes.size()):
+		result_screen.present(RoundResult.new(outcomes[index], 100, 8, 12.5))
+		var title_label: Label = result_screen.get_node("CenterPanel/Contents/TitleLabel") as Label
+		var message_label: Label = result_screen.get_node("CenterPanel/Contents/MessageLabel") as Label
+		_check_bool("result screen maps each outcome to its own title", title_label.text == expected_titles[index], true)
+		if index < expected_win_messages.size():
+			_check_bool("win message matches GDD", message_label.text == expected_win_messages[index], true)
+		else:
+			_check_bool(
+				"all defeat outcomes show the approved revocation message",
+				message_label.text == "Agent privileges revoked. Autonomous actions disabled.",
+				true
+			)
+		_check_bool("each outcome displays a visible result screen", result_screen.visible, true)
+	result_screen.queue_free()
+	await process_frame
 
 
 func _test_round_action_hud() -> void:
@@ -2552,6 +2914,21 @@ func _prepare_round_at_device(round: RoundController) -> Device:
 	return device
 
 
+func _configure_round_timers(
+	round: RoundController,
+	session_duration_seconds: float,
+	final_hunt_duration_seconds: float,
+	mimic_warning_seconds: float = -1.0
+) -> void:
+	var house: House = round.get_node("House") as House
+	var balance: GameBalance = house.balance.duplicate(true) as GameBalance
+	house.balance = balance
+	balance.session_duration_seconds = session_duration_seconds
+	balance.final_hunt_duration_seconds = final_hunt_duration_seconds
+	if mimic_warning_seconds >= 0.0:
+		balance.mimic_warning_seconds = mimic_warning_seconds
+
+
 func _perform_all_sabotages(round: RoundController, device: Device) -> void:
 	_release_input_actions()
 	var actions_completed: int = 0
@@ -2564,7 +2941,11 @@ func _perform_all_sabotages(round: RoundController, device: Device) -> void:
 		round.advance_gameplay(0.01)
 		actions_completed += 1
 		action = device.get_next_sabotage()
-	_check_bool("temporary catalog completes both actions", actions_completed == 2, true)
+	_check_bool(
+		"configured catalog completes every action",
+		actions_completed == mini(device.definition.sabotages.size(), 8),
+		true
+	)
 
 
 func _record_final_hunt_started(duration: float) -> void:

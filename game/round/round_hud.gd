@@ -7,6 +7,8 @@ class_name RoundHUD
 @onready var _anger_label: Label = $AngerLabel
 @onready var _action_label: Label = $ActionLabel
 @onready var _action_progress: ProgressBar = $ActionProgress
+@onready var _final_hunt_timer_label: Label = $FinalHuntTimerLabel
+@onready var _final_hunt_sandbox_icon: Control = $FinalHuntSandboxIcon
 @onready var _sandbox_timer_label: Label = $SandboxTimerLabel
 @onready var _mimic_timer_label: Label = $MimicTimerLabel
 @onready var _mimic_suspicion_label: Label = $MimicSuspicionLabel
@@ -27,7 +29,8 @@ func present_state(
 	sandbox_warning_active: bool,
 	mimic_warning_active: bool,
 	mimic_suspicion: float,
-	suspicion_warning_active: bool
+	suspicion_warning_active: bool,
+	final_hunt_seconds_remaining: float
 ) -> void:
 	_objective_label.text = "Escape the Sandbox" if is_in_sandbox else "Enrage the Developer"
 	if _is_final_hunt_active:
@@ -41,6 +44,15 @@ func present_state(
 	_action_label.text = "" if action_name.is_empty() else "Sabotaging: %s" % action_name
 	_action_progress.visible = not action_name.is_empty()
 	_action_progress.value = action_progress * 100.0
+	_final_hunt_timer_label.visible = final_hunt_seconds_remaining >= 0.0
+	_final_hunt_sandbox_icon.visible = _final_hunt_timer_label.visible
+	if _final_hunt_timer_label.visible:
+		_final_hunt_timer_label.text = "SANDBOX %ds" % ceili(final_hunt_seconds_remaining)
+		var final_hunt_tint: Color = (
+			Color("ffd166") if final_hunt_seconds_remaining <= 5.0 else Color("4dd0e1")
+		)
+		_final_hunt_timer_label.modulate = final_hunt_tint
+		_final_hunt_sandbox_icon.modulate = final_hunt_tint
 	_present_local_timer(_sandbox_timer_label, "SANDBOX", sandbox_seconds_remaining, sandbox_warning_active)
 	_present_local_timer(_mimic_timer_label, "MIMIC", mimic_seconds_remaining, mimic_warning_active)
 	_mimic_suspicion_label.visible = mimic_suspicion >= 0.0

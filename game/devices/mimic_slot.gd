@@ -63,16 +63,24 @@ func advance(delta: float, berserk: bool) -> bool:
 		else _balance.mimic_duration_seconds
 	)
 	_elapsed_seconds = minf(_elapsed_seconds + safe_delta, stay_limit)
-	var remaining_seconds: float = maxf(stay_limit - _elapsed_seconds, 0.0)
-	if not _stay_warning_announced and remaining_seconds <= _balance.mimic_warning_seconds:
-		_stay_warning_announced = true
-		stay_warning_started.emit()
+	_update_stay_warning(get_remaining_seconds(berserk))
 
 	var suspicion_rate: float = _balance.suspicion_full_threshold / _seconds_to_full_suspicion
 	if berserk:
 		suspicion_rate *= _balance.berserk_suspicion_multiplier
 	_set_suspicion(_suspicion + suspicion_rate * safe_delta)
-	return remaining_seconds <= COOLDOWN_EPSILON_SECONDS
+	return is_stay_limit_expired(berserk)
+
+
+func apply_stay_limit(berserk: bool) -> bool:
+	if not _occupied or _balance == null:
+		return false
+	_update_stay_warning(get_remaining_seconds(berserk))
+	return is_stay_limit_expired(berserk)
+
+
+func is_stay_limit_expired(berserk: bool) -> bool:
+	return get_remaining_seconds(berserk) <= COOLDOWN_EPSILON_SECONDS
 
 
 func is_occupied() -> bool:
@@ -88,6 +96,12 @@ func get_remaining_seconds(berserk: bool) -> float:
 		else _balance.mimic_duration_seconds
 	)
 	return maxf(stay_limit - _elapsed_seconds, 0.0)
+
+
+func _update_stay_warning(remaining_seconds: float) -> void:
+	if not _stay_warning_announced and remaining_seconds <= _balance.mimic_warning_seconds:
+		_stay_warning_announced = true
+		stay_warning_started.emit()
 
 
 func get_cooldown_remaining_seconds() -> float:

@@ -53,6 +53,7 @@ func start_round() -> void:
 		_house.get_devices()
 	)
 	phase = Phase.ACTIVE
+	round_clock.configure(_house.balance)
 	round_clock.start_round()
 	_sync_hud()
 
@@ -83,10 +84,16 @@ func advance_gameplay(delta: float) -> void:
 		return
 
 	round_clock.advance(delta)
+	var expired_deadline_outcome: RoundResult.Outcome = _get_expired_deadline_outcome()
+	if expired_deadline_outcome != RoundResult.Outcome.NONE:
+		_finish_round(expired_deadline_outcome)
+		return
+
 	var sandbox_expired: bool = _sandbox.advance(delta)
 	var mimic_expired: bool = false
+	var berserk_active: bool = anger_meter.get_tier(_house.balance) == AngerMeter.Tier.BERSERK
 	for device: Device in _house.get_devices():
-		var device_expired: bool = device.advance_mimic(delta, false)
+		var device_expired: bool = device.advance_mimic(delta, berserk_active)
 		if device == _agent.current_mimic_device:
 			mimic_expired = device_expired
 	var sandbox_transition_completed: bool = false
@@ -193,13 +200,15 @@ func get_sabotage_progress() -> float:
 func notify_agent_captured() -> void:
 	if not _is_gameplay_active() or get_tree().paused or _agent.is_in_sandbox():
 		return
-	var device_id: StringName = (
-		_agent.current_mimic_device.target_id if _agent.current_mimic_device != null else &""
-	)
-	_agent.mark_captured()
-	agent_location_changed.emit(_agent.location_state, device_id)
 	_finish_round(
-		round_rules.resolve_outcome(anger_meter.value, true, false, _get_completed_sabotage_count())
+		round_rules.resolve_outcome(
+			anger_meter.value,
+			true,
+			false,
+			_get_completed_sabotage_count(),
+			round_clock.is_session_expired(),
+			round_clock.is_final_hunt_expired()
+		)
 	)
 
 
@@ -229,9 +238,10 @@ func _advance_sabotage(delta: float) -> void:
 	_agent.finish_current_action()
 	var started_final_hunt: bool = anger_meter.add_anger(active_action.anger_gain)
 	_developer.set_difficulty_profile(_house.balance.get_difficulty_profile(anger_meter.value))
-	if started_final_hunt:
+	if started_final_hunt and round_clock.start_final_hunt():
 		phase = Phase.FINAL_HUNT
-		final_hunt_started.emit(RoundClock.FINAL_HUNT_DURATION_SECONDS)
+		_apply_berserk_to_active_mimic()
+		final_hunt_started.emit(round_clock.final_hunt_seconds_remaining)
 	anger_changed.emit(anger_meter.value, anger_meter.get_tier(_house.balance))
 	sabotage_completed.emit(active_device.target_id, active_action.action_id)
 	_developer.report_noise(
@@ -252,6 +262,10 @@ func _cancel_sabotage() -> void:
 
 
 func _enter_sandbox() -> bool:
+	var expired_deadline_outcome: RoundResult.Outcome = _get_expired_deadline_outcome()
+	if expired_deadline_outcome != RoundResult.Outcome.NONE:
+		_finish_round(expired_deadline_outcome)
+		return false
 	if not _sandbox.can_enter(phase == Phase.FINAL_HUNT):
 		return false
 	var entry_position: Vector2 = _house.get_sandbox_entry_point().global_position
@@ -261,14 +275,16 @@ func _enter_sandbox() -> bool:
 		anger_meter.value,
 		false,
 		true,
-		_get_completed_sabotage_count()
+		_get_completed_sabotage_count(),
+		round_clock.is_session_expired(),
+		round_clock.is_final_hunt_expired()
 	)
 	if outcome == RoundResult.Outcome.NONE:
 		_sandbox.begin_visit()
-	agent_location_changed.emit(_agent.location_state, &"")
-	_developer.handle_known_sandbox_entry()
-	if outcome != RoundResult.Outcome.NONE:
-		_finish_round(outcome)
+		_developer.handle_known_sandbox_entry()
+		agent_location_changed.emit(_agent.location_state, &"")
+	else:
+		_finish_round(outcome, true)
 	return true
 
 
@@ -355,7 +371,7 @@ func _exit_mimic_to_safe_position(include_emergency_exit: bool) -> bool:
 	return false
 
 
-func _finish_round(outcome: RoundResult.Outcome) -> void:
+func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = false) -> void:
 	if round_result != null or outcome == RoundResult.Outcome.NONE:
 		return
 
@@ -369,10 +385,23 @@ func _finish_round(outcome: RoundResult.Outcome) -> void:
 		_get_completed_sabotage_count(),
 		round_clock.elapsed_seconds
 	)
+	_hud.hide()
 	if outcome == RoundResult.Outcome.AGENT_CAPTURED:
+		var device_id: StringName = (
+			_agent.current_mimic_device.target_id if _agent.current_mimic_device != null else &""
+		)
+		_agent.mark_captured()
 		_capture_return_elapsed_seconds = 0.0
 		_developer.confirm_capture(_house.get_sandbox_exit_point().global_position, _agent)
+		agent_location_changed.emit(_agent.location_state, device_id)
 		return
+	if outcome == RoundResult.Outcome.EMERGENCY_CONTAINMENT or outcome == RoundResult.Outcome.SESSION_EXPIRED:
+		_agent.contain_in_sandbox(_house.get_sandbox_bounds(), _house.get_sandbox_entry_point().global_position)
+		_sandbox.end_visit()
+		agent_location_changed.emit(_agent.location_state, &"")
+	elif notify_sandbox_entry:
+		_developer.handle_known_sandbox_entry()
+		agent_location_changed.emit(_agent.location_state, &"")
 	_complete_result_presentation()
 
 
@@ -394,6 +423,8 @@ func _advance_result_presentation(delta: float) -> void:
 
 
 func _complete_result_presentation() -> void:
+	if phase != Phase.RESOLVING:
+		return
 	phase = Phase.FINISHED
 	round_finished.emit(round_result)
 
@@ -420,6 +451,24 @@ func _get_completed_sabotage_count() -> int:
 	return completed_count
 
 
+func _get_expired_deadline_outcome() -> RoundResult.Outcome:
+	var session_expired: bool = round_clock.is_session_expired()
+	var final_hunt_expired: bool = round_clock.is_final_hunt_expired()
+	if not session_expired and not final_hunt_expired:
+		return RoundResult.Outcome.NONE
+	return round_rules.resolve_outcome(
+		anger_meter.value, false, false, 0, session_expired, final_hunt_expired
+	)
+
+
+func _apply_berserk_to_active_mimic() -> void:
+	var active_mimic: Device = _agent.current_mimic_device
+	if active_mimic == null:
+		return
+	if active_mimic.apply_mimic_stay_limit(true):
+		_force_mimic_exit()
+
+
 func _is_gameplay_active() -> bool:
 	return phase == Phase.ACTIVE or phase == Phase.FINAL_HUNT
 
@@ -444,11 +493,14 @@ func _sync_hud() -> void:
 		action_name,
 		get_sabotage_progress(),
 		_sandbox.get_remaining_seconds(),
-		mimic_device.get_mimic_remaining_seconds(false)
+		mimic_device.get_mimic_remaining_seconds(
+			anger_meter.get_tier(_house.balance) == AngerMeter.Tier.BERSERK
+		)
 		if mimic_device != null
 		else -1.0,
 		_sandbox.is_warning_active(),
 		mimic_device.is_mimic_warning_active() if mimic_device != null else false,
 		mimic_device.get_mimic_suspicion() if mimic_device != null else -1.0,
-		mimic_device.is_suspicion_warning_active() if mimic_device != null else false
+		mimic_device.is_suspicion_warning_active() if mimic_device != null else false,
+		round_clock.final_hunt_seconds_remaining if phase == Phase.FINAL_HUNT else -1.0
 	)
