@@ -3,6 +3,7 @@ extends SceneTree
 const AI_AGENT_SCENE: PackedScene = preload("res://game/player/ai_agent.tscn")
 const APP_SCENE: PackedScene = preload("res://game/app/app.tscn")
 const ROUND_SCENE: PackedScene = preload("res://game/round/round.tscn")
+const DEVICE_SCENE: PackedScene = preload("res://game/devices/device.tscn")
 const NAVIGATION_PROBE_SCENE: PackedScene = preload("res://tests/fixtures/navigation_probe.tscn")
 const NavigationProbeScript = preload("res://tests/fixtures/navigation_probe.gd")
 const NavigationGeometryValidator = preload("res://tests/navigation_geometry_validator.gd")
@@ -57,12 +58,22 @@ func _run_tests() -> void:
 	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
 	await _run_test("sandbox escape uses a safe fallback", Callable(self, "_test_sandbox_escape_fallback"))
 	await _run_test("sandbox remains hidden when exits are blocked", Callable(self, "_test_sandbox_escape_blocked"))
+	await _run_test("temporary Sandbox warns and relocates at its limit", Callable(self, "_test_sandbox_temporary_limit"))
+	await _run_test("Sandbox cooldown applies only after temporary visits", Callable(self, "_test_sandbox_cooldown"))
+	await _run_test("Sandbox relocation uses safe fallback without candidates", Callable(self, "_test_sandbox_relocation_fallback"))
+	await _run_test("House relocation respects distance, map order, and inspection", Callable(self, "_test_relocation_target_selection"))
 	await _run_test("device interaction is intentional and visual", Callable(self, "_test_device_interaction"))
+	await _run_test("sabotage visuals persist through Mimic suspicion updates", Callable(self, "_test_mimic_sabotage_indicator"))
 	await _run_test("sabotage cancels on release and completes once", Callable(self, "_test_sabotage_cancel_and_complete"))
 	await _run_test("Sandbox return before the threshold is temporary", Callable(self, "_test_early_sandbox_return"))
 	await _run_test("100 percent anger wins only on Sandbox return", Callable(self, "_test_ordinary_win"))
 	await _run_test("Mimic occupancy is owned by MimicSlot", Callable(self, "_test_mimic_slot_ownership"))
 	await _run_test("Mimic hides and releases the AI", Callable(self, "_test_mimic_entry_exit"))
+	await _run_test("Mimic enforces stay and re-entry limits", Callable(self, "_test_mimic_temporal_limits"))
+	await _run_test("Mimic forced exit uses a safe fallback", Callable(self, "_test_mimic_forced_exit_fallback"))
+	await _run_test("Mimic forced exit uses the House emergency point when both exits are blocked", Callable(self, "_test_mimic_forced_exit_emergency"))
+	await _run_test("MimicSlot supports a shorter profile without resetting elapsed time", Callable(self, "_test_mimic_berserk_limits"))
+	await _run_test("Mimic suspicion warns, requests inspection once, and decays", Callable(self, "_test_mimic_suspicion"))
 	await _run_test("Mimic transitions publish confirmed Round location events", Callable(self, "_test_mimic_location_events"))
 	await _run_test("only a witnessed Mimic entry starts a Developer check", Callable(self, "_test_witnessed_mimic_entry"))
 	await _run_test("Developer checks the device after reaching it", Callable(self, "_test_mimic_inspection"))
@@ -693,6 +704,176 @@ func _test_sandbox_escape_blocked() -> void:
 	await process_frame
 
 
+func _test_sandbox_temporary_limit() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var timer_label: Label = round.get_node_or_null("Interface/HUD/SandboxTimerLabel") as Label
+	var warning_player: AudioStreamPlayer2D = house.get_node("Sandbox/WarningPlayer") as AudioStreamPlayer2D
+	var location_events: Array[AIAgent.LocationState] = []
+	var entry_timer_values: Array[float] = []
+	round.agent_location_changed.connect(
+		func(location_state: AIAgent.LocationState, _device_id: StringName) -> void:
+			location_events.append(location_state)
+			if location_state == AIAgent.LocationState.IN_SANDBOX:
+				entry_timer_values.append(house.get_sandbox().get_remaining_seconds())
+	)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("temporary Sandbox visit is accepted", round.request_interaction(), true)
+	_check_bool("Sandbox timer is active before location notification", entry_timer_values == [30.0], true)
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"HUD displays the full temporary Sandbox limit",
+		timer_label != null and timer_label.visible and "30" in timer_label.text,
+		true
+	)
+	round.advance_gameplay(24.99)
+	_check_bool("Sandbox stays safe before its deadline", agent.is_in_sandbox(), true)
+	round.advance_gameplay(0.01)
+	_check_bool(
+		"last-five-second warning is visible",
+		timer_label != null and timer_label.visible and "5" in timer_label.text,
+		true
+	)
+	_check_bool("Sandbox warning plays its generated tone", warning_player.stream != null and warning_player.playing, true)
+	round.advance_gameplay(4.99)
+	_check_bool("Sandbox remains occupied immediately before expiry", agent.is_in_sandbox(), true)
+	round.advance_gameplay(0.01)
+	_check_bool("expired visit relocates directly into Mimic", agent.current_mimic_device == device, true)
+	_check_bool("relocated AI remains hidden and possessed", agent.location_state == AIAgent.LocationState.POSSESSED and not agent.visible, true)
+	_check_bool(
+		"relocation does not publish an intermediate Free state",
+		location_events == [AIAgent.LocationState.IN_SANDBOX, AIAgent.LocationState.POSSESSED],
+		true
+	)
+	_check_bool("relocation does not finish the Round or add anger", round.round_result == null and round.get_anger() == 0, true)
+	await _round_cleanup(round)
+
+
+func _test_sandbox_cooldown() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var sandbox: Sandbox = house.get_sandbox()
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	_check_bool("initial escape does not start Sandbox cooldown", sandbox.can_enter(false), true)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("temporary visit starts after early Sandbox entry", round.request_interaction(), true)
+	round.advance_gameplay(0.0)
+	round.advance_gameplay(5.0)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("voluntary visit exit succeeds before expiry", round.request_interaction(), true)
+	_check_bool("temporary exit starts ten-second cooldown", not sandbox.can_enter(false), true)
+	_check_bool("final-hunt entry bypasses Sandbox cooldown", sandbox.can_enter(true), true)
+	_check_bool("immediate repeat entry is rejected", not round.request_interaction(), true)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool(
+		"Sandbox entry target is omitted while its cooldown is active",
+		round.get_nearest_target(InteractionTarget.INTERACT_ACTION) != exit_target,
+		true
+	)
+	round.advance_gameplay(9.99)
+	_check_bool("cooldown remains active before ten seconds", not sandbox.can_enter(false), true)
+	round.advance_gameplay(0.01)
+	_check_bool("cooldown expires at ten seconds", sandbox.can_enter(false), true)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("re-entry succeeds after cooldown", round.request_interaction(), true)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("temporary visit can be left again", round.request_interaction(), true)
+	_check_bool("Final Hunt ignores the active Sandbox cooldown in Round", not sandbox.can_enter(false), true)
+	round.phase = RoundController.Phase.FINAL_HUNT
+	round.anger_meter.value = 100
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool(
+		"Sandbox entry target remains offered during Final Hunt cooldown exception",
+		round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == exit_target,
+		true
+	)
+	_check_bool("final return succeeds during cooldown", round.request_interaction(), true)
+	_check_bool(
+		"final return resolves the ordinary victory",
+		round.round_result != null and round.round_result.outcome == RoundResult.Outcome.AI_WINS,
+		true
+	)
+	await _round_cleanup(round)
+
+
+func _test_sandbox_relocation_fallback() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	device.mimic_available = false
+	for exit_point: Marker2D in [house.get_sandbox_exit_point(), house.get_sandbox_fallback_exit_point()]:
+		_make_world_blocker(house, exit_point.position, Vector2(32.0, 32.0), House.WORLD_SOLID_MASK)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Sandbox entry is accepted before forced fallback", round.request_interaction(), true)
+	round.advance_gameplay(30.0)
+	var emergency_exit: Marker2D = house.get_node_or_null("SpawnPoints/EmergencyExit") as Marker2D
+	_check_bool("no available Mimic falls back to Free", agent.location_state == AIAgent.LocationState.FREE, true)
+	_check_bool(
+		"blocked Sandbox exits use the checked House emergency point",
+		emergency_exit != null and agent.global_position == emergency_exit.global_position,
+		true
+	)
+	_check_bool("fallback point is physically safe", agent.can_occupy_position(agent.global_position), true)
+	var position_before_movement: Vector2 = agent.global_position
+	Input.action_press(&"move_right")
+	round.advance_gameplay(0.1)
+	Input.action_release(&"move_right")
+	_check_bool("AI regains movement after forced Sandbox exit", agent.global_position != position_before_movement, true)
+	_check_bool("fallback does not end the round or award anger", round.round_result == null and round.get_anger() == 0, true)
+	await _round_cleanup(round)
+
+
+func _test_relocation_target_selection() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	var house: House = round.get_node("House") as House
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var first_device: Device = _add_test_device(house, "FirstTieDevice", Vector2(112.0, 64.0))
+	var second_device: Device = _add_test_device(house, "SecondTieDevice", Vector2(112.0, 160.0))
+	_make_world_blocker(house, first_device.position, Vector2(24.0, 24.0), House.WORLD_SOLID_MASK)
+	await _wait_physics_frames(2)
+	var origin: Vector2 = house.get_sandbox_entry_point().global_position
+	_check_bool("first device center is occupied by furniture", not agent.can_occupy_position(first_device.global_position), true)
+	_check_bool(
+		"first device retains a safe Mimic exit",
+		agent.can_occupy_position(first_device.get_mimic_exit_positions()[0]),
+		true
+	)
+	_check_bool(
+		"relocation selects a device with a safe exit even when its center is occupied",
+		house.find_relocation_target(origin, &"", agent) == first_device,
+		true
+	)
+	_check_bool(
+		"currently inspected device is excluded",
+		house.find_relocation_target(origin, first_device.target_id, agent) == second_device,
+		true
+	)
+	first_device.mimic_available = false
+	_check_bool(
+		"nearest unavailable device is skipped",
+		house.find_relocation_target(origin, &"", agent) == second_device,
+		true
+	)
+	await _round_cleanup(round)
+
+
 func _test_device_interaction() -> void:
 	_release_input_actions()
 	await process_frame
@@ -748,6 +929,26 @@ func _test_device_interaction() -> void:
 	)
 	round.queue_free()
 	await process_frame
+	_release_input_actions()
+
+
+func _test_mimic_sabotage_indicator() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var status_label: Label = device.get_node("StatusLabel") as Label
+	var visual: Polygon2D = device.get_node("Visual") as Polygon2D
+	_check_bool("AI enters Mimic before sabotage", round.request_mimic(), true)
+	Input.action_press(&"interact")
+	_check_bool("sabotage starts while AI is in Mimic", round.request_interaction(), true)
+	round.advance_gameplay(0.5)
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.1)
+	_check_bool("Mimic sabotage completes", device.get_completed_sabotage_count() == 1, true)
+	_check_bool("suspicion updates do not erase sabotage color", visual.color == Color("79e9ff"), true)
+	_check_bool("AI leaves after completed sabotage", round.request_mimic(), true)
+	_check_bool("Mimic exit restores completed sabotage status", status_label.text == "DATABASE_DROPPED", true)
+	_check_bool("completed sabotage color remains visible after exit", visual.color == Color("79e9ff"), true)
+	await _round_cleanup(round)
 	_release_input_actions()
 
 
@@ -912,16 +1113,179 @@ func _test_mimic_entry_exit() -> void:
 	)
 	await _wait_physics_frames(2)
 	_check_bool("occupied device exit point can be blocked", not agent.can_occupy_position(device.get_mimic_exit_position()), true)
-	_check_bool("Mimic refuses an occupied exit point", not round.request_mimic(), true)
-	_check_bool("blocked exit leaves AI hidden in its device", agent.location_state == AIAgent.LocationState.POSSESSED and not agent.visible, true)
-	_check_bool("blocked exit preserves device occupancy", device.is_mimic_occupied(), true)
-	exit_blocker.queue_free()
-	await _wait_physics_frames(2)
-	_check_bool("Space exits the occupied device", round.request_mimic(), true)
+	_check_bool("Space uses the safe fallback when the primary exit is blocked", round.request_mimic(), true)
+	_check_vector("fallback exit is used instead of the blocked marker", agent.global_position, device.get_mimic_exit_positions()[1])
 	_check_bool("Mimic returns AI to Free", agent.location_state == AIAgent.LocationState.FREE, true)
 	_check_bool("exited AI is visible", agent.visible, true)
 	_check_bool("exited AI returns to Player layer", agent.get_collision_layer_value(2), true)
 	_check_bool("exited device becomes available again", not device.is_mimic_occupied(), true)
+	_check_bool("blocked primary marker remains in place", is_instance_valid(exit_blocker), true)
+	await _round_cleanup(round)
+
+
+func _test_mimic_temporal_limits() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var timer_label: Label = round.get_node("Interface/HUD/MimicTimerLabel") as Label
+	var anomaly_label: Label = device.get_node_or_null("MimicAnomalyLabel") as Label
+	var warning_player: AudioStreamPlayer2D = device.get_node("WarningPlayer") as AudioStreamPlayer2D
+	var location_events: Array[AIAgent.LocationState] = []
+	round.agent_location_changed.connect(
+		func(location_state: AIAgent.LocationState, _device_id: StringName) -> void:
+			location_events.append(location_state)
+	)
+	_check_bool("Mimic entry starts a fifteen-second stay", round.request_mimic(), true)
+	var suspicion_before_pause: float = device.get_mimic_suspicion()
+	var remaining_before_pause: float = device.get_mimic_remaining_seconds(false)
+	paused = true
+	round.advance_gameplay(1.0)
+	paused = false
+	_check_float("pause preserves Mimic suspicion", device.get_mimic_suspicion(), suspicion_before_pause, 0.0001)
+	_check_float(
+		"pause preserves Mimic stay countdown",
+		device.get_mimic_remaining_seconds(false),
+		remaining_before_pause,
+		0.0001
+	)
+	round.advance_gameplay(13.0)
+	_check_bool(
+		"two-second Mimic warning is shown on HUD and Device",
+			timer_label.visible
+			and "EXIT SOON" in timer_label.text
+			and anomaly_label != null
+			and anomaly_label.visible
+			and "EXIT SOON" in anomaly_label.text
+			and warning_player.stream != null
+			and warning_player.playing,
+		true
+	)
+	round.advance_gameplay(1.99)
+	_check_bool("AI stays hidden before the fifteen-second limit", agent.location_state == AIAgent.LocationState.POSSESSED, true)
+	round.advance_gameplay(0.01)
+	_check_bool("Mimic limit forces a safe Free exit", agent.location_state == AIAgent.LocationState.FREE, true)
+	_check_bool("forced exit releases Device occupancy", not device.is_mimic_occupied(), true)
+	_check_vector("forced exit uses the checked device exit", agent.global_position, device.get_mimic_exit_position())
+	_check_bool("forced exit does not publish an intermediate location", location_events == [AIAgent.LocationState.POSSESSED, AIAgent.LocationState.FREE], true)
+	_check_bool("same Device rejects entry during cooldown", not round.request_mimic(), true)
+	round.advance_gameplay(2.99)
+	_check_bool("same Device remains unavailable before three seconds", not device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+	round.advance_gameplay(0.01)
+	_check_bool("same Device becomes available at three seconds", device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+	_check_bool("Mimic can be re-entered after cooldown", round.request_mimic(), true)
+	round.advance_gameplay(14.5)
+	Input.action_press(&"interact")
+	_check_bool("sabotage starts during the active Mimic stay", round.request_interaction(), true)
+	round.advance_gameplay(0.5)
+	Input.action_release(&"interact")
+	_check_bool("expired stay takes priority over sabotage completion", device.get_completed_sabotage_count() == 0 and round.get_anger() == 0, true)
+	_check_bool("forced exit cancels sabotage and returns AI to Free", agent.location_state == AIAgent.LocationState.FREE, true)
+	await _round_cleanup(round)
+
+
+func _test_mimic_forced_exit_fallback() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var blocker: StaticBody2D = _make_world_blocker(
+		house,
+		house.to_local(device.get_mimic_exit_position()),
+		Vector2(32.0, 32.0),
+		House.WORLD_SOLID_MASK
+	)
+	_check_bool("fallback scenario enters Mimic", round.request_mimic(), true)
+	await _wait_physics_frames(2)
+	round.advance_gameplay(15.0)
+	_check_bool("forced exit uses secondary safe point", agent.location_state == AIAgent.LocationState.FREE and agent.global_position == device.get_mimic_exit_positions()[1], true)
+	_check_bool("fallback point passes the physical occupancy check", agent.can_occupy_position(agent.global_position), true)
+	_check_bool("blocked primary exit is preserved", is_instance_valid(blocker), true)
+	await _round_cleanup(round)
+
+
+func _test_mimic_forced_exit_emergency() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	for exit_position: Vector2 in device.get_mimic_exit_positions():
+		_make_world_blocker(
+			house,
+			house.to_local(exit_position),
+			Vector2(32.0, 32.0),
+			House.WORLD_SOLID_MASK
+		)
+	var emergency_exit: Marker2D = house.get_node_or_null("SpawnPoints/EmergencyExit") as Marker2D
+	_check_bool("Mimic entry succeeds with blocked exits", round.request_mimic(), true)
+	await _wait_physics_frames(2)
+	round.advance_gameplay(15.0)
+	_check_bool("blocked Mimic exits still force AI to Free", agent.location_state == AIAgent.LocationState.FREE, true)
+	_check_bool(
+		"Mimic deadline uses the checked House emergency point",
+		emergency_exit != null and agent.global_position == emergency_exit.global_position,
+		true
+	)
+	_check_bool("emergency Mimic exit is physically safe", agent.can_occupy_position(agent.global_position), true)
+	await _round_cleanup(round)
+
+
+func _test_mimic_berserk_limits() -> void:
+	var slot: MimicSlot = MimicSlot.new()
+	slot.configure(preload("res://game/config/default_balance.tres"), 8.0)
+	_check_bool("Mimic slot accepts occupancy", slot.enter(), true)
+	slot.advance(3.0, false)
+	_check_float("ordinary suspicion rate reaches 37.5% in three seconds", slot.get_suspicion(), 37.5, 0.0001)
+	_check_bool("shortened profile does not expire before five seconds", slot.advance(1.0, true), false)
+	_check_float("shortened profile doubles suspicion growth", slot.get_suspicion(), 62.5, 0.0001)
+	_check_float("shortened profile preserves elapsed time", slot.get_remaining_seconds(true), 1.0, 0.0001)
+	_check_bool("shortened profile reports expiry at five seconds", slot.advance(1.0, true), true)
+	slot.free()
+
+
+func _test_mimic_suspicion() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var anomaly_label: Label = device.get_node_or_null("MimicAnomalyLabel") as Label
+	var suspicion_label: Label = round.get_node_or_null("Interface/HUD/MimicSuspicionLabel") as Label
+	var inspection_requests: Array[StringName] = []
+	_check_bool("Device publishes full-suspicion inspection requests", device.has_signal("inspection_requested"), true)
+	if device.has_signal("inspection_requested"):
+		device.connect(
+			"inspection_requested",
+			func(device_id: StringName) -> void: inspection_requests.append(device_id)
+		)
+	_check_bool("Mimic entry succeeds for suspicion test", round.request_mimic(), true)
+	round.advance_gameplay(3.99)
+	_check_bool(
+		"suspicion approaches but does not cross fifty percent early",
+		anomaly_label != null and "49%" in anomaly_label.text,
+		true
+	)
+	round.advance_gameplay(0.01)
+	_check_bool(
+		"fifty percent displays a warning on Device and HUD",
+		anomaly_label != null and "50%" in anomaly_label.text and suspicion_label != null and suspicion_label.visible,
+		true
+	)
+	round.advance_gameplay(4.0)
+	_check_bool("full suspicion requests one Developer check", inspection_requests == [device.target_id], true)
+	round.advance_gameplay(1.0)
+	_check_bool("full suspicion does not repeat the inspection request", inspection_requests.size() == 1, true)
+	_check_bool("AI can leave a suspicious Device voluntarily", round.request_mimic(), true)
+	round.advance_gameplay(3.0)
+	_check_bool(
+		"empty Device suspicion decays at ten points per second",
+		anomaly_label != null and "70%" in anomaly_label.text,
+		true
+	)
+	_check_bool("Device becomes available after its three-second cooldown", device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+	_check_bool(
+		"re-entry preserves suspicion instead of resetting",
+		round.request_mimic() and anomaly_label != null and "70%" in anomaly_label.text,
+		true
+	)
+	round.advance_gameplay(2.4)
+	_check_bool("a later crossing after decay requests one new check", inspection_requests == [device.target_id, device.target_id], true)
 	await _round_cleanup(round)
 
 
@@ -951,11 +1315,22 @@ func _test_mimic_location_events() -> void:
 		Vector2(32.0, 32.0),
 		House.WORLD_SOLID_MASK
 	)
+	var fallback_blocker: StaticBody2D = _make_world_blocker(
+		house,
+		house.to_local(device.get_mimic_exit_positions()[1]),
+		Vector2(32.0, 32.0),
+		House.WORLD_SOLID_MASK
+	)
 	await _wait_physics_frames(2)
-	_check_bool("blocked Mimic exit does not publish a location event", not round.request_mimic() and location_events.size() == 1, true)
-	blocker.queue_free()
+	_check_bool(
+		"Space is rejected while both Mimic exits are blocked",
+		not round.request_mimic() and location_events.size() == 1,
+		true
+	)
+	fallback_blocker.queue_free()
 	await _wait_physics_frames(2)
-	_check_bool("Round publishes POSSESSED to FREE after Mimic exit", round.request_mimic(), true)
+	_check_bool("Space uses the free fallback when the primary Mimic exit is blocked", round.request_mimic(), true)
+	_check_vector("voluntary Mimic exit uses the checked fallback", agent.global_position, device.get_mimic_exit_positions()[1])
 	_check_bool(
 		"Mimic exit notification retains the Device identifier",
 		location_events.size() == 2
@@ -963,6 +1338,7 @@ func _test_mimic_location_events() -> void:
 			and location_events[1].get("device_id") == device.target_id,
 		true
 	)
+	_check_bool("blocked primary Mimic exit is preserved", is_instance_valid(blocker), true)
 	await _round_cleanup(round)
 
 
@@ -1834,6 +2210,19 @@ func _make_world_blocker(
 	blocker.add_child(collision_shape)
 	parent.add_child(blocker)
 	return blocker
+
+
+func _add_test_device(house: House, device_name: String, position: Vector2) -> Device:
+	var device: Device = DEVICE_SCENE.instantiate() as Device
+	var definition: DeviceDefinition = device.definition.duplicate() as DeviceDefinition
+	definition.device_id = StringName(device_name.to_snake_case())
+	definition.display_name = device_name
+	device.definition = definition
+	device.name = device_name
+	device.position = position
+	house.get_node("InteractionTargets").add_child(device)
+	device.configure(house.balance)
+	return device
 
 
 func _record_action_target(_action: StringName, target_id: StringName) -> void:

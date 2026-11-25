@@ -146,6 +146,25 @@ func enter_mimic(device: Device) -> bool:
 	return true
 
 
+func relocate_from_sandbox_to_mimic(device: Device) -> bool:
+	if (
+		location_state != LocationState.IN_SANDBOX
+		or device == null
+		or not device.has_safe_mimic_exit(self)
+		or not device.enter_mimic()
+	):
+		return false
+
+	sandbox_bounds = Rect2()
+	current_mimic_device = device
+	location_state = LocationState.POSSESSED
+	global_position = device.global_position
+	visible = false
+	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
+	velocity = Vector2.ZERO
+	return true
+
+
 func exit_mimic(exit_position: Vector2) -> bool:
 	if location_state != LocationState.POSSESSED or current_mimic_device == null:
 		return false

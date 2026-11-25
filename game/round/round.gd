@@ -15,6 +15,7 @@ signal restart_requested
 enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 
 @onready var _house: House = $House
+@onready var _sandbox: Sandbox = $House/Sandbox
 @onready var _agent: AIAgent = $Actors/AIAgent
 @onready var _developer: Developer = $Actors/Developer
 @onready var _hud: RoundHUD = $Interface/HUD
@@ -78,15 +79,30 @@ func advance_gameplay(delta: float) -> void:
 		return
 
 	round_clock.advance(delta)
-	var interaction_intent: StringName = _agent.get_interaction_intent()
+	var sandbox_expired: bool = _sandbox.advance(delta)
+	var mimic_expired: bool = false
+	for device: Device in _house.get_devices():
+		var device_expired: bool = device.advance_mimic(delta, false)
+		if device == _agent.current_mimic_device:
+			mimic_expired = device_expired
+	var sandbox_transition_completed: bool = false
+	if sandbox_expired:
+		sandbox_transition_completed = _relocate_from_sandbox()
+	if mimic_expired:
+		_force_mimic_exit()
+	var transition_deadline_reached: bool = (sandbox_expired and sandbox_transition_completed) or mimic_expired
+	var interaction_intent: StringName = &"" if transition_deadline_reached else _agent.get_interaction_intent()
 	var movement_vector: Vector2 = (
 		_agent.get_movement_vector()
-		if _agent.current_action == AIAgent.CurrentAction.NONE
+		if _agent.current_action == AIAgent.CurrentAction.NONE and not transition_deadline_reached
 		else Vector2.ZERO
 	)
 	_agent.advance_movement(delta, movement_vector)
 	if _developer.advance_step(delta, _agent):
 		notify_agent_captured()
+		return
+	if transition_deadline_reached:
+		_sync_hud()
 		return
 
 	if _agent.current_action == AIAgent.CurrentAction.SABOTAGING:
@@ -150,6 +166,12 @@ func get_nearest_target(action: StringName) -> InteractionTarget:
 	var available_targets: Array[InteractionTarget] = []
 	for target: InteractionTarget in _house.get_interaction_targets():
 		if _agent.is_in_sandbox() and target.target_id != SANDBOX_EXIT_TARGET_ID:
+			continue
+		if (
+			target.target_id == SANDBOX_EXIT_TARGET_ID
+			and not _agent.is_in_sandbox()
+			and not _sandbox.can_enter(phase == Phase.FINAL_HUNT)
+		):
 			continue
 		available_targets.append(target)
 
@@ -222,17 +244,21 @@ func _cancel_sabotage() -> void:
 
 
 func _enter_sandbox() -> bool:
+	if not _sandbox.can_enter(phase == Phase.FINAL_HUNT):
+		return false
 	var entry_position: Vector2 = _house.get_sandbox_entry_point().global_position
 	if not _agent.enter_sandbox(_house.get_sandbox_bounds(), entry_position):
 		return false
-	agent_location_changed.emit(_agent.location_state, &"")
-	_developer.handle_known_sandbox_entry()
 	var outcome: RoundResult.Outcome = round_rules.resolve_outcome(
 		anger_meter.value,
 		false,
 		true,
 		_get_completed_sabotage_count()
 	)
+	if outcome == RoundResult.Outcome.NONE:
+		_sandbox.begin_visit()
+	agent_location_changed.emit(_agent.location_state, &"")
+	_developer.handle_known_sandbox_entry()
 	if outcome != RoundResult.Outcome.NONE:
 		_finish_round(outcome)
 	return true
@@ -255,8 +281,33 @@ func _leave_sandbox() -> bool:
 func _release_agent_from_sandbox(exit_position: Vector2) -> bool:
 	if not _agent.release_from_sandbox(exit_position):
 		return false
+	_sandbox.end_visit()
 	agent_location_changed.emit(_agent.location_state, &"")
 	return true
+
+
+func _relocate_from_sandbox() -> bool:
+	if not _agent.is_in_sandbox() or not _sandbox.is_visit_active():
+		return false
+	var target_device: Device = _house.find_relocation_target(
+		_house.get_sandbox_entry_point().global_position,
+		_developer.get_currently_inspected_device_id(),
+		_agent
+	)
+	if target_device != null and _agent.relocate_from_sandbox_to_mimic(target_device):
+		_sandbox.end_visit()
+		agent_location_changed.emit(_agent.location_state, target_device.target_id)
+		return true
+
+	var exit_positions: Array[Vector2] = [
+		_house.get_sandbox_exit_point().global_position,
+		_house.get_sandbox_fallback_exit_point().global_position,
+		_house.get_emergency_exit_point().global_position
+	]
+	for exit_position: Vector2 in exit_positions:
+		if _release_agent_from_sandbox(exit_position):
+			return true
+	return false
 
 
 func _enter_mimic(device: Device) -> bool:
@@ -271,13 +322,27 @@ func _enter_mimic(device: Device) -> bool:
 
 
 func _leave_mimic() -> bool:
+	return _exit_mimic_to_safe_position(false)
+
+
+func _force_mimic_exit() -> bool:
+	_cancel_sabotage()
+	return _exit_mimic_to_safe_position(true)
+
+
+func _exit_mimic_to_safe_position(include_emergency_exit: bool) -> bool:
 	var device: Device = _agent.current_mimic_device
 	if device == null:
 		return false
-	if not _agent.exit_mimic(device.get_mimic_exit_position()):
-		return false
-	agent_location_changed.emit(_agent.location_state, device.target_id)
-	return true
+	var exit_positions: Array[Vector2] = device.get_mimic_exit_positions()
+	if include_emergency_exit:
+		exit_positions.append(_house.get_emergency_exit_point().global_position)
+	for exit_position: Vector2 in exit_positions:
+		if not _agent.exit_mimic(exit_position):
+			continue
+		agent_location_changed.emit(_agent.location_state, device.target_id)
+		return true
+	return false
 
 
 func _finish_round(outcome: RoundResult.Outcome) -> void:
@@ -351,11 +416,23 @@ func _sync_hud() -> void:
 		if _agent.current_sabotage == null
 		else _agent.current_sabotage.display_name
 	)
+	var mimic_target: InteractionTarget = get_nearest_target(InteractionTarget.MIMIC_ACTION)
+	var mimic_device: Device = _agent.current_mimic_device
+	if mimic_device == null and mimic_target is Device:
+		mimic_device = mimic_target as Device
 	_hud.present_state(
 		_agent.is_in_sandbox(),
 		get_nearest_target(InteractionTarget.INTERACT_ACTION),
-		get_nearest_target(InteractionTarget.MIMIC_ACTION),
+		mimic_target,
 		anger_meter.value,
 		action_name,
-		get_sabotage_progress()
+		get_sabotage_progress(),
+		_sandbox.get_remaining_seconds(),
+		mimic_device.get_mimic_remaining_seconds(false)
+		if mimic_device != null
+		else -1.0,
+		_sandbox.is_warning_active(),
+		mimic_device.is_mimic_warning_active() if mimic_device != null else false,
+		mimic_device.get_mimic_suspicion() if mimic_device != null else -1.0,
+		mimic_device.is_suspicion_warning_active() if mimic_device != null else false
 	)

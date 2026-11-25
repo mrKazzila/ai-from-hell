@@ -10,4 +10,5 @@ script = ExtResource("1_definition")
 device_id = &"test_device"
 display_name = "Test Device"
 interaction_prompt = "[E] Interact with Test Device"
+seconds_to_full_suspicion = 8.0
 sabotages = Array[ExtResource("4_sabotage_action")]([ExtResource("2_database_drop"), ExtResource("3_logs_delete")])

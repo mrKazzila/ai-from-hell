@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="GameBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/config/game_balance.gd" id="1_balance"]
+
+[resource]
+script = ExtResource("1_balance")
+sandbox_duration_seconds = 30.0
+sandbox_warning_seconds = 5.0
+sandbox_cooldown_seconds = 10.0
+mimic_duration_seconds = 15.0
+mimic_berserk_duration_seconds = 5.0
+mimic_cooldown_seconds = 3.0
+mimic_warning_seconds = 2.0
+suspicion_warning_threshold = 50.0
+suspicion_full_threshold = 100.0
+suspicion_decay_per_second = 10.0
+berserk_suspicion_multiplier = 2.0

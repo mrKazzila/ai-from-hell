@@ -7,6 +7,9 @@ class_name RoundHUD
 @onready var _anger_label: Label = $AngerLabel
 @onready var _action_label: Label = $ActionLabel
 @onready var _action_progress: ProgressBar = $ActionProgress
+@onready var _sandbox_timer_label: Label = $SandboxTimerLabel
+@onready var _mimic_timer_label: Label = $MimicTimerLabel
+@onready var _mimic_suspicion_label: Label = $MimicSuspicionLabel
 
 var _highlighted_targets: Array[InteractionTarget] = []
 var _is_final_hunt_active: bool = false
@@ -18,7 +21,13 @@ func present_state(
 	mimic_target: InteractionTarget,
 	anger: int,
 	action_name: String,
-	action_progress: float
+	action_progress: float,
+	sandbox_seconds_remaining: float,
+	mimic_seconds_remaining: float,
+	sandbox_warning_active: bool,
+	mimic_warning_active: bool,
+	mimic_suspicion: float,
+	suspicion_warning_active: bool
 ) -> void:
 	_objective_label.text = "Escape the Sandbox" if is_in_sandbox else "Enrage the Developer"
 	if _is_final_hunt_active:
@@ -32,6 +41,12 @@ func present_state(
 	_action_label.text = "" if action_name.is_empty() else "Sabotaging: %s" % action_name
 	_action_progress.visible = not action_name.is_empty()
 	_action_progress.value = action_progress * 100.0
+	_present_local_timer(_sandbox_timer_label, "SANDBOX", sandbox_seconds_remaining, sandbox_warning_active)
+	_present_local_timer(_mimic_timer_label, "MIMIC", mimic_seconds_remaining, mimic_warning_active)
+	_mimic_suspicion_label.visible = mimic_suspicion >= 0.0
+	if _mimic_suspicion_label.visible:
+		_mimic_suspicion_label.text = "SUSPICION %d%%" % floori(mimic_suspicion)
+		_mimic_suspicion_label.modulate = Color("ffd166") if suspicion_warning_active else Color.WHITE
 	_update_highlights(interaction_target, mimic_target)
 
 
@@ -42,6 +57,18 @@ func present_final_hunt(_duration: float) -> void:
 func _set_prompt(label: Label, target: InteractionTarget, action: StringName) -> void:
 	label.visible = target != null
 	label.text = "" if target == null else target.get_action_prompt(action)
+
+
+func _present_local_timer(
+	label: Label, timer_name: String, seconds_remaining: float, warning_active: bool
+) -> void:
+	label.visible = seconds_remaining >= 0.0
+	if not label.visible:
+		label.text = ""
+		return
+	var rounded_seconds: int = ceili(seconds_remaining)
+	label.text = "%s %ds%s" % [timer_name, rounded_seconds, " — MOVE SOON" if warning_active and timer_name == "SANDBOX" else " — EXIT SOON" if warning_active else ""]
+	label.modulate = Color("ffd166") if warning_active else Color.WHITE
 
 
 func _update_highlights(

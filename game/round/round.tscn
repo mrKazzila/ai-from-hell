@@ -41,6 +41,30 @@ offset_bottom = 44.0
 theme_override_font_sizes/font_size = 22
 text = "Escape the Sandbox"
 
+[node name="SandboxTimerLabel" type="Label" parent="Interface/HUD"]
+visible = false
+offset_left = 16.0
+offset_top = 44.0
+offset_right = 360.0
+offset_bottom = 68.0
+theme_override_font_sizes/font_size = 16
+
+[node name="MimicTimerLabel" type="Label" parent="Interface/HUD"]
+visible = false
+offset_left = 16.0
+offset_top = 44.0
+offset_right = 360.0
+offset_bottom = 68.0
+theme_override_font_sizes/font_size = 16
+
+[node name="MimicSuspicionLabel" type="Label" parent="Interface/HUD"]
+visible = false
+offset_left = 16.0
+offset_top = 68.0
+offset_right = 360.0
+offset_bottom = 90.0
+theme_override_font_sizes/font_size = 14
+
 [node name="AngerLabel" type="Label" parent="Interface/HUD"]
 anchors_preset = 1
 anchor_left = 1.0

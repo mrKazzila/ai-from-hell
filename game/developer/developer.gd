@@ -121,6 +121,12 @@ func handle_known_mimic_entry(device: Device) -> void:
 	_has_navigation_target = false
 
 
+func get_currently_inspected_device_id() -> StringName:
+	if brain.state != DeveloperBrain.State.INSPECT:
+		return &""
+	return brain.inspection_device_id
+
+
 func _advance_navigation(target_position: Vector2, move_speed: float) -> NavigationStatus:
 	if global_position.distance_to(target_position) <= _navigation_agent.target_desired_distance:
 		velocity = Vector2.ZERO
