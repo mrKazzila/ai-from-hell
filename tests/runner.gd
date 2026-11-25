@@ -101,6 +101,10 @@ func _run_tests() -> void:
 	await _run_test("result screen and Restart controls follow Round lifecycle", Callable(self, "_test_result_screen_and_restart"))
 	await _run_test("all five outcomes have distinct result screens", Callable(self, "_test_all_result_presentations"))
 	await _run_test("round syncs action targets and HUD", Callable(self, "_test_round_action_hud"))
+	await _run_test("HUD presents all required round indicators", Callable(self, "_test_round_hud_indicators"))
+	await _run_test("Round pause commands require ownership and an active phase", Callable(self, "_test_round_pause_guards"))
+	await _run_test("Round pause resumes all local timers", Callable(self, "_test_round_pause_local_timers"))
+	await _run_test("Escape and Resume pause the live Round", Callable(self, "_test_round_pause_controls"))
 	await _run_test("wall collision shapes have explicit names", Callable(self, "_test_wall_collision_shape_names"))
 	await _run_test("agent has a physical body shape", Callable(self, "_test_agent_has_collision_shape"))
 	await _run_test("graybox ring routes and blockers", Callable(self, "_test_house_routes_and_blockers"))
@@ -796,6 +800,11 @@ func _test_round_timeouts() -> void:
 		not (session_round.get_node("Interface/HUD") as Control).visible,
 		true
 	)
+	_check_bool(
+		"active HUD never creates a global Session Timer display",
+		session_round.get_node_or_null("Interface/HUD/SessionTimerLabel") == null,
+		true
+	)
 	_check_bool("Session Timeout automatically contains the AI", (session_round.get_node("Actors/AIAgent") as AIAgent).is_in_sandbox(), true)
 	session_round.notify_agent_captured()
 	session_round.advance_gameplay(1.0)
@@ -811,7 +820,16 @@ func _test_round_timeouts() -> void:
 	final_hunt_round.advance_gameplay(1.0)
 	final_hunt_round.anger_meter.value = AngerMeter.WIN_THRESHOLD
 	final_hunt_round.phase = RoundController.Phase.FINAL_HUNT
-	final_hunt_round.round_clock.start_final_hunt()
+	var final_hunt_started: bool = final_hunt_round.round_clock.start_final_hunt()
+	if final_hunt_started:
+		final_hunt_round.final_hunt_started.emit(0.25)
+	final_hunt_round.advance_gameplay(0.0)
+	var final_hunt_display: Label = final_hunt_round.get_node("Interface/HUD/FinalHuntTimerLabel") as Label
+	_check_bool(
+		"Final Hunt deadline is presented with a Sandbox cue",
+		final_hunt_display.visible and "SANDBOX" in final_hunt_display.text,
+		true
+	)
 	final_hunt_round.advance_gameplay(0.25)
 	_check_bool(
 		"Final Hunt Timeout selects Emergency Containment",
@@ -918,7 +936,22 @@ func _test_berserk_active_mimic() -> void:
 		0.001
 	)
 	_check_float("Berserk immediately applies the shorter stay limit", berserk_remaining, 3.5, 0.01)
-	_check_bool("Final Hunt countdown is visible without a session countdown", (round.get_node("Interface/HUD/FinalHuntTimerLabel") as Label).visible, true)
+	var hud: Control = round.get_node("Interface/HUD") as Control
+	_check_bool("Final Hunt countdown is visible without a session countdown", (hud.get_node("FinalHuntTimerLabel") as Label).visible, true)
+	_check_bool(
+		"Mimic HUD names the occupied device and shows its stay timer and suspicion",
+		"MIMIC — %s" % device.definition.display_name in (hud.get_node("MimicDeviceLabel") as Label).text
+			and (hud.get_node("MimicTimerLabel") as Label).visible
+			and (hud.get_node("MimicSuspicionLabel") as Label).visible,
+		true
+	)
+	_check_bool(
+		"Berserk HUD fills the normal meter and activates its empty overdrive segment at 100 percent",
+		(hud.get_node("AngerTierLabel") as Label).text == "BERSERK"
+			and is_equal_approx((hud.get_node("AngerMeter/AngerProgress") as ProgressBar).value, 100.0)
+			and is_zero_approx((hud.get_node("AngerMeter/OverdriveProgress") as ProgressBar).value),
+		true
+	)
 	var final_hunt_icon: Control = round.get_node_or_null("Interface/HUD/FinalHuntSandboxIcon") as Control
 	_check_bool("Final Hunt countdown displays the Sandbox pictogram", final_hunt_icon != null and final_hunt_icon.visible, true)
 	_check_bool("Session Timer is never displayed in HUD", round.get_node_or_null("Interface/HUD/SessionTimerLabel") == null, true)
@@ -1293,6 +1326,12 @@ func _test_sandbox_temporary_limit() -> void:
 		timer_label != null and timer_label.visible and "5" in timer_label.text,
 		true
 	)
+	_check_bool(
+		"Sandbox countdown remains the only local safe-zone timer",
+		round.get_node_or_null("Interface/HUD/SessionTimerLabel") == null
+			and round.get_node_or_null("Interface/HUD/SandboxCooldownLabel") != null,
+		true
+	)
 	_check_bool("Sandbox warning plays its generated tone", warning_player.stream != null and warning_player.playing, true)
 	round.advance_gameplay(4.99)
 	_check_bool("Sandbox remains occupied immediately before expiry", agent.is_in_sandbox(), true)
@@ -1302,6 +1341,14 @@ func _test_sandbox_temporary_limit() -> void:
 	_check_bool(
 		"relocation does not publish an intermediate Free state",
 		location_events == [AIAgent.LocationState.IN_SANDBOX, AIAgent.LocationState.POSSESSED],
+		true
+	)
+	round.advance_gameplay(1.0 / float(Engine.physics_ticks_per_second))
+	var hud: Control = round.get_node("Interface/HUD") as Control
+	_check_bool(
+		"Sandbox deadline relocation immediately switches the HUD to the destination Mimic",
+		(hud.get_node("MimicDeviceLabel") as Label).text == "MIMIC — %s" % device.definition.display_name
+			and (hud.get_node("MimicTimerLabel") as Label).visible,
 		true
 	)
 	_check_bool("relocation does not finish the Round or add anger", round.round_result == null and round.get_anger() == 0, true)
@@ -1320,11 +1367,18 @@ func _test_sandbox_cooldown() -> void:
 	await _wait_physics_frames(2)
 	_check_bool("temporary visit starts after early Sandbox entry", round.request_interaction(), true)
 	round.advance_gameplay(0.0)
+	var cooldown_label: Label = round.get_node("Interface/HUD/SandboxCooldownLabel") as Label
 	round.advance_gameplay(5.0)
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
 	_check_bool("voluntary visit exit succeeds before expiry", round.request_interaction(), true)
 	_check_bool("temporary exit starts ten-second cooldown", not sandbox.can_enter(false), true)
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"temporary exit displays the re-entry lock until cooldown expires",
+		cooldown_label.visible and "LOCKED" in cooldown_label.text,
+		true
+	)
 	_check_bool("final-hunt entry bypasses Sandbox cooldown", sandbox.can_enter(true), true)
 	_check_bool("immediate repeat entry is rejected", not round.request_interaction(), true)
 	agent.global_position = exit_target.global_position
@@ -1338,6 +1392,7 @@ func _test_sandbox_cooldown() -> void:
 	_check_bool("cooldown remains active before ten seconds", not sandbox.can_enter(false), true)
 	round.advance_gameplay(0.01)
 	_check_bool("cooldown expires at ten seconds", sandbox.can_enter(false), true)
+	_check_bool("expired cooldown hides the Sandbox lock indicator", not cooldown_label.visible, true)
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
 	_check_bool("re-entry succeeds after cooldown", round.request_interaction(), true)
@@ -1975,6 +2030,7 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var inspection_indicator: Label = developer.get_node("DetectionIndicator") as Label
+	var hud_detection_indicator: Label = round.get_node("Interface/HUD/DetectionIndicator") as Label
 	var detection_events: Array[bool] = []
 	round.detection_changed.connect(func(detected: bool) -> void: detection_events.append(detected))
 	_check_bool("inspection setup has a ready navigation map", await _wait_for_developer_navigation(developer), true)
@@ -1982,6 +2038,11 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 	developer.facing_direction = Vector2.RIGHT
 	round.advance_gameplay(developer.difficulty_profile.detection_duration)
 	_check_bool("inspection setup detects AI before entry", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool(
+		"Round HUD displays confirmed detection",
+		hud_detection_indicator.visible and "DETECTED" in hud_detection_indicator.text,
+		true
+	)
 	_check_bool("inspection setup enters Mimic", round.request_mimic(), true)
 	_check_bool("witnessed entry does not capture during navigation", round.round_result == null, true)
 
@@ -1992,6 +2053,13 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 		if developer.brain.state == DeveloperBrain.State.INSPECT:
 			if not saw_inspection:
 				_check_bool("inspection has a visible indicator", inspection_indicator.visible, true)
+				_check_bool(
+					"Round HUD identifies inspection of the occupied Mimic",
+					hud_detection_indicator.visible
+						and "INSPECTING" in hud_detection_indicator.text
+						and device.definition.display_name in hud_detection_indicator.text,
+					true
+				)
 				_check_bool(
 					"Developer reaches the author-defined inspection point",
 					developer.global_position.distance_to(device.get_inspection_position()) <= 8.0,
@@ -2019,6 +2087,7 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 		_check_bool("Developer returns to patrol after finishing the empty inspection", finished_empty_inspection, true)
 		_check_bool("empty device inspection does not capture AI", round.round_result == null, true)
 		_check_bool("AI remains Free after leaving before inspection ends", agent.location_state == AIAgent.LocationState.FREE, true)
+		_check_bool("empty-device inspection clears the Round HUD warning", not hud_detection_indicator.visible, true)
 	else:
 		_check_bool(
 			"inspection captures AI only while device remains occupied",
@@ -2307,6 +2376,16 @@ func _test_developer_perception() -> void:
 	_check_bool("lost sight makes the Developer investigate the last known position", developer.brain.is_investigating_last_known_position(), true)
 	_check_vector("lost sight preserves the last observed position", developer.brain.current_target_position, last_known_position)
 	_check_vector("hidden movement does not update Perception position", perception.last_known_position, last_known_position)
+	var npc_detection_indicator: Label = developer.get_node("DetectionIndicator") as Label
+	var hud_detection_indicator: Label = round.get_node("Interface/HUD/DetectionIndicator") as Label
+	_check_bool(
+		"Developer and HUD keep confirmed detection while searching last known position",
+		developer.brain.is_investigating_last_known_position()
+			and npc_detection_indicator.visible
+			and hud_detection_indicator.visible
+			and hud_detection_indicator.text == "DETECTED!",
+		true
+	)
 	_check_bool("hidden movement does not cause capture", round.round_result == null, true)
 	await _round_cleanup(round)
 
@@ -2419,8 +2498,25 @@ func _test_round_restart() -> void:
 	if screen_container.get_child_count() == 1:
 		var new_round: RoundController = screen_container.get_child(0) as RoundController
 		var new_agent: AIAgent = new_round.get_node("Actors/AIAgent") as AIAgent
+		var new_hud: Control = new_round.get_node("Interface/HUD") as Control
 		_check_bool("restarted Round returns to initial Sandbox", new_agent.is_in_sandbox(), true)
 		_check_bool("restarted Round resets anger", new_round.get_anger() == 0, true)
+		_check_bool(
+			"restarted Round restores the initial HUD and clears pause presentation",
+			new_round.process_mode == Node.PROCESS_MODE_PAUSABLE
+				and not paused
+				and not (new_round.get_node("Interface/PauseMenu") as Control).visible
+				and (new_hud.get_node("ObjectiveLabel") as Label).text == "Escape the Sandbox"
+				and (new_hud.get_node("AngerTierLabel") as Label).text == "CALM",
+			true
+		)
+		_check_bool(
+			"restarted Round has no stale Final Hunt or detection indicators",
+			not (new_hud.get_node("FinalHuntTimerLabel") as Label).visible
+				and not (new_hud.get_node("DetectionIndicator") as Label).visible
+				and new_hud.get_node_or_null("SessionTimerLabel") == null,
+			true
+		)
 		var new_device: Device = new_round.get_node("House/InteractionTargets/TestDevice") as Device
 		_check_bool("restarted Round restores its sabotage catalog", new_device.get_completed_sabotage_count() == 0, true)
 	app.queue_free()
@@ -2632,6 +2728,325 @@ func _test_round_action_hud() -> void:
 	round.queue_free()
 	await process_frame
 	_release_input_actions()
+
+
+func _test_round_hud_indicators() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var hud: Control = round.get_node("Interface/HUD") as Control
+	var house: House = round.get_node("House") as House
+	var cage_outline: Line2D = house.get_node("Sandbox/CageOutline") as Line2D
+	var initial_cage_width: float = cage_outline.width
+	var objective_label: Label = hud.get_node("ObjectiveLabel") as Label
+	var anger_label: Label = hud.get_node("AngerLabel") as Label
+	var anger_tier_label: Label = hud.get_node_or_null("AngerTierLabel") as Label
+	var anger_progress: ProgressBar = hud.get_node_or_null("AngerMeter/AngerProgress") as ProgressBar
+	var overdrive_progress: ProgressBar = hud.get_node_or_null("AngerMeter/OverdriveProgress") as ProgressBar
+	var detection_indicator: Label = hud.get_node_or_null("DetectionIndicator") as Label
+	var suspicion_warning_indicator: Label = hud.get_node_or_null("SuspicionWarningIndicator") as Label
+	_check_bool(
+		"HUD is instanced from its dedicated scene",
+		hud.scene_file_path == "res://game/round/round_hud.tscn",
+		true
+	)
+	_check_bool("initial objective names only the immediate Sandbox escape", objective_label.text == "Escape the Sandbox", true)
+	_check_bool("HUD exposes the current anger tier", anger_tier_label != null and anger_tier_label.text == "CALM", true)
+	_check_bool(
+		"anger meter separates the normal and overdrive segments",
+		anger_progress != null and overdrive_progress != null,
+		true
+	)
+	_check_bool("global Session Timer has no HUD node", hud.get_node_or_null("SessionTimerLabel") == null, true)
+	_check_bool("detection indicator starts hidden", detection_indicator != null and not detection_indicator.visible, true)
+	_check_bool("suspicion threshold has a dedicated non-color warning", suspicion_warning_indicator != null, true)
+
+	house.get_sandbox().begin_visit()
+	house.get_sandbox().end_visit()
+	round.advance_gameplay(0.0)
+	var cooldown_label: Label = hud.get_node_or_null("SandboxCooldownLabel") as Label
+	_check_bool(
+		"temporary Sandbox re-entry cooldown is shown before Final Hunt",
+		cooldown_label != null and cooldown_label.visible and "LOCKED" in cooldown_label.text,
+		true
+	)
+	_check_bool("normal objective names the current Sandbox escape", objective_label.text == "Escape the Sandbox", true)
+	round.anger_meter.value = 100
+	round.phase = RoundController.Phase.FINAL_HUNT
+	var final_hunt_started: bool = round.round_clock.start_final_hunt()
+	if final_hunt_started:
+		round.final_hunt_started.emit(25.0)
+	round.advance_gameplay(0.0)
+	var final_hunt_label: Label = hud.get_node("FinalHuntTimerLabel") as Label
+	_check_bool(
+		"anger display includes the value and Berserk tier",
+		anger_label.text == "ANGER 100%" and anger_tier_label != null and anger_tier_label.text == "BERSERK",
+		true
+	)
+	_check_bool(
+		"anger progress fills the standard segment at 100 percent",
+		anger_progress != null and is_equal_approx(anger_progress.value, 100.0),
+		true
+	)
+	_check_bool(
+		"Sandbox re-entry lock is hidden when Final Hunt allows entry",
+		cooldown_label != null and not cooldown_label.visible,
+		true
+	)
+	_check_bool(
+		"Final Hunt displays a Sandbox icon and visible urgency timer",
+		final_hunt_label.visible
+			and "SANDBOX" in final_hunt_label.text
+			and (hud.get_node("FinalHuntSandboxIcon") as Control).visible,
+		true
+	)
+	_check_bool(
+		"Final Hunt HUD contains no global countdown or direct return instruction",
+		hud.get_node_or_null("SessionTimerLabel") == null
+			and not objective_label.visible
+			and not final_hunt_label.text.to_lower().contains("return"),
+		true
+	)
+	_check_bool("Berserk announcement is visible independently from the countdown", (hud.get_node("BerserkNotification") as Label).visible, true)
+	round.anger_meter.value = 115
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"the overdrive segment reaches its fifteen-percent cap",
+		overdrive_progress != null and is_equal_approx(overdrive_progress.value, 15.0),
+		true
+	)
+	_check_bool(
+		"Sandbox accent presentation is active during Final Hunt",
+		cage_outline.width > initial_cage_width,
+		true
+	)
+	house.set_process(false)
+	var cage_width_at_start: float = cage_outline.width
+	house._process(0.15)
+	var cage_width_after_first_step: float = cage_outline.width
+	house._process(0.25)
+	var cage_width_after_second_step: float = cage_outline.width
+	_check_bool(
+		"Sandbox accent changes over multiple animation steps",
+		not is_equal_approx(cage_width_at_start, cage_width_after_first_step)
+			and not is_equal_approx(cage_width_after_first_step, cage_width_after_second_step),
+		true
+	)
+	var final_hunt_timer: Label = hud.get_node("FinalHuntTimerLabel") as Label
+	hud._process(0.25)
+	_check_vector("Final Hunt timer does not pulse above the five-second warning boundary", final_hunt_timer.scale, Vector2.ONE)
+	round.round_clock.advance(20.0)
+	round._sync_hud()
+	hud._process(0.25)
+	var urgent_timer_scale: Vector2 = final_hunt_timer.scale
+	hud._process(0.25)
+	_check_bool(
+		"Final Hunt timer pulses once the countdown reaches five seconds",
+		urgent_timer_scale != Vector2.ONE and final_hunt_timer.scale != urgent_timer_scale,
+		true
+	)
+	var safe_suspicion_state: RoundHUDState = RoundHUDState.new()
+	safe_suspicion_state.mimic_suspicion = 49.9
+	hud.present_state(safe_suspicion_state)
+	_check_bool(
+		"suspicion warning marker stays hidden below its threshold",
+		suspicion_warning_indicator != null and not suspicion_warning_indicator.visible,
+		true
+	)
+	var warning_suspicion_state: RoundHUDState = RoundHUDState.new()
+	warning_suspicion_state.mimic_suspicion = 50.0
+	warning_suspicion_state.suspicion_warning_active = true
+	hud.present_state(warning_suspicion_state)
+	_check_bool(
+		"suspicion threshold shows a text marker independent of color",
+		suspicion_warning_indicator != null
+			and suspicion_warning_indicator.visible
+			and "[!]" in suspicion_warning_indicator.text,
+		true
+	)
+	await _round_cleanup(round)
+
+
+func _test_round_pause_controls() -> void:
+	_release_input_actions()
+	var app: App = APP_SCENE.instantiate() as App
+	root.add_child(app)
+	await _wait_for_app_round(app)
+	var round: RoundController = app.get_node("ScreenContainer/Round") as RoundController
+	var pause_menu: Control = round.get_node_or_null("Interface/PauseMenu") as Control
+	var resume_button: Button = round.get_node_or_null("Interface/PauseMenu/CenterPanel/Contents/ResumeButton") as Button
+	_check_bool("App remains Always while a Round is Pausable", app.process_mode == Node.PROCESS_MODE_ALWAYS, true)
+	_check_bool("Round uses Pausable process mode", round.process_mode == Node.PROCESS_MODE_PAUSABLE, true)
+	_check_bool(
+		"PauseMenu remains interactive while the Round is paused",
+		pause_menu != null and pause_menu.process_mode == Node.PROCESS_MODE_WHEN_PAUSED,
+		true
+	)
+	_check_bool("PauseMenu has a Resume control", resume_button != null, true)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var device: Device = round.get_node("House/InteractionTargets/TestDevice") as Device
+	developer.global_position = Vector2(928.0, 464.0)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("pause scenario can leave initial Sandbox", round.request_interaction(), true)
+	agent.global_position = device.global_position
+	await _wait_physics_frames(2)
+	_check_bool("pause scenario enters Mimic", round.request_mimic(), true)
+	round.anger_meter.value = 50
+	var first_action: SabotageAction = device.get_next_sabotage()
+	Input.action_press(&"interact")
+	_check_bool("pause scenario begins its first sabotage", round.request_interaction(), true)
+	if first_action != null:
+		round.advance_gameplay(first_action.duration)
+	Input.action_release(&"interact")
+	_check_bool(
+		"first sabotage enters Final Hunt while the agent remains in Mimic",
+		round.phase == RoundController.Phase.FINAL_HUNT and device.is_mimic_occupied(),
+		true
+	)
+	Input.action_press(&"interact")
+	_check_bool("pause scenario begins a second sabotage", round.request_interaction(), true)
+	var active_sabotage: SabotageAction = agent.current_sabotage
+	if active_sabotage != null:
+		round.advance_gameplay(minf(active_sabotage.duration * 0.1, 0.01))
+	var clock: RoundClock = round.round_clock
+	var session_before_pause: float = clock.session_seconds_remaining
+	var sabotage_at_pause: float = round.get_sabotage_progress()
+	var location_at_pause: AIAgent.LocationState = agent.location_state
+	_check_bool(
+		"pause setup has active Final Hunt, Mimic, and sabotage progress",
+		round.phase == RoundController.Phase.FINAL_HUNT
+			and sabotage_at_pause > 0.0
+			and device.is_mimic_occupied(),
+		true
+	)
+	_send_escape_key(true)
+	await process_frame
+	_send_escape_key(false)
+	await process_frame
+	_check_bool("Escape opens the PauseMenu and pauses SceneTree", paused and pause_menu != null and pause_menu.visible, true)
+	var session_at_pause: float = clock.session_seconds_remaining
+	var final_hunt_at_pause: float = clock.final_hunt_seconds_remaining
+	var mimic_at_pause: float = device.get_mimic_remaining_seconds(true)
+	var suspicion_at_pause: float = device.get_mimic_suspicion()
+	var sabotage_progress_at_pause: float = round.get_sabotage_progress()
+	await _wait_physics_frames(4)
+	_check_float("paused Round keeps Session Timer frozen", clock.session_seconds_remaining, session_at_pause, 0.0001)
+	_check_float("paused Round keeps Final Hunt frozen", clock.final_hunt_seconds_remaining, final_hunt_at_pause, 0.0001)
+	_check_float("paused Round keeps Mimic stay time frozen", device.get_mimic_remaining_seconds(true), mimic_at_pause, 0.0001)
+	_check_float("paused Round keeps Mimic suspicion frozen", device.get_mimic_suspicion(), suspicion_at_pause, 0.0001)
+	_check_float("paused Round keeps sabotage progress frozen", round.get_sabotage_progress(), sabotage_progress_at_pause, 0.0001)
+	_check_bool(
+		"paused Round preserves its phase, occupied device, and current action",
+		round.phase == RoundController.Phase.FINAL_HUNT
+			and agent.location_state == location_at_pause
+			and device.is_mimic_occupied()
+			and agent.current_sabotage != null,
+		true
+	)
+	_check_bool("active gameplay time advanced before pausing", session_before_pause < 360.0, true)
+	_send_escape_key(true)
+	await process_frame
+	_send_escape_key(false)
+	await process_frame
+	_check_bool("Escape resumes the paused Round", not paused and pause_menu != null and not pause_menu.visible, true)
+
+	_send_escape_key(true)
+	await process_frame
+	_send_escape_key(false)
+	await process_frame
+	if resume_button != null:
+		resume_button.pressed.emit()
+	Input.action_release(&"interact")
+	await process_frame
+	_check_bool("Resume control also restores gameplay", not paused and pause_menu != null and not pause_menu.visible, true)
+	paused = false
+	app.queue_free()
+	await process_frame
+	_release_input_actions()
+
+
+func _test_round_pause_guards() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var device: Device = round.get_node("House/InteractionTargets/TestDevice") as Device
+	paused = true
+	_check_bool("Round cannot resume a pause it does not own", round.request_resume(), false)
+	_check_bool("rejected external resume preserves SceneTree pause", paused, true)
+	paused = false
+	_check_bool("active Round acquires its own pause", round.request_pause(), true)
+	developer.brain.state = DeveloperBrain.State.WORK
+	device.inspection_requested.emit(device.target_id)
+	_check_bool(
+		"inspection signal cannot change Developer task while Round is paused",
+		developer.brain.state == DeveloperBrain.State.WORK,
+		true
+	)
+	var active_phase: RoundController.Phase = round.phase
+	round.phase = RoundController.Phase.RESOLVING
+	_check_bool("Round cannot resume outside an active gameplay phase", round.request_resume(), false)
+	_check_bool("rejected phase transition keeps SceneTree paused", paused, true)
+	round.phase = active_phase
+	_check_bool("owning active Round can resume its pause", round.request_resume(), true)
+	await _round_cleanup(round)
+	paused = false
+
+
+func _test_round_pause_local_timers() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_physics_frames(2)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var sandbox: Sandbox = house.get_sandbox()
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	var mimic_slot: MimicSlot = device.get_node("MimicSlot") as MimicSlot
+	developer.global_position = Vector2(928.0, 464.0)
+	sandbox.begin_visit()
+	var sandbox_visit_before: float = sandbox.get_remaining_seconds()
+	_check_bool("pause scenario has a timed Sandbox visit", sandbox.is_visit_active() and sandbox_visit_before > 0.0, true)
+	_check_bool("Sandbox timer scenario pauses", round.request_pause(), true)
+	round.advance_gameplay(0.5)
+	_check_float("paused Sandbox visit remains frozen", sandbox.get_remaining_seconds(), sandbox_visit_before, 0.0001)
+	_check_bool("Sandbox timer scenario resumes", round.request_resume(), true)
+	round.advance_gameplay(0.5)
+	_check_bool("Sandbox visit countdown continues after Resume", sandbox.get_remaining_seconds() < sandbox_visit_before, true)
+	agent.global_position = exit_target.global_position
+	_check_bool("pause scenario exits temporary Sandbox", round.request_interaction(), true)
+	agent.global_position = device.global_position
+	_check_bool("pause scenario enters Mimic before cooldown checks", round.request_mimic(), true)
+	round.advance_gameplay(0.25)
+	_check_bool("pause scenario leaves Mimic to start its cooldown", round.request_mimic(), true)
+	var sandbox_cooldown_before: float = sandbox.get_cooldown_remaining_seconds()
+	var mimic_cooldown_before: float = mimic_slot.get_cooldown_remaining_seconds()
+	_check_bool("pause scenario has both local cooldowns active", sandbox_cooldown_before > 0.0 and mimic_cooldown_before > 0.0, true)
+	_check_bool("local cooldown scenario pauses", round.request_pause(), true)
+	round.advance_gameplay(0.5)
+	_check_float("paused Sandbox cooldown remains frozen", sandbox.get_cooldown_remaining_seconds(), sandbox_cooldown_before, 0.0001)
+	_check_float("paused Mimic cooldown remains frozen", mimic_slot.get_cooldown_remaining_seconds(), mimic_cooldown_before, 0.0001)
+	_check_bool("local cooldown scenario resumes", round.request_resume(), true)
+	round.advance_gameplay(0.5)
+	_check_bool("Sandbox cooldown continues after Resume", sandbox.get_cooldown_remaining_seconds() < sandbox_cooldown_before, true)
+	_check_bool("Mimic cooldown continues after Resume", mimic_slot.get_cooldown_remaining_seconds() < mimic_cooldown_before, true)
+	await _round_cleanup(round)
+	paused = false
+
+
+func _send_escape_key(pressed: bool) -> void:
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = KEY_ESCAPE
+	event.physical_keycode = KEY_ESCAPE
+	event.pressed = pressed
+	Input.parse_input_event(event)
 
 
 func _test_wall_collision_shape_names() -> void:

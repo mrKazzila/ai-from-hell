@@ -19,6 +19,7 @@ enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 @onready var _agent: AIAgent = $Actors/AIAgent
 @onready var _developer: Developer = $Actors/Developer
 @onready var _hud: RoundHUD = $Interface/HUD
+@onready var _pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _result_screen: ResultScreen = $Interface/ResultScreen
 
 var phase: Phase = Phase.READY
@@ -27,12 +28,16 @@ var anger_meter: AngerMeter = AngerMeter.new()
 var round_rules: RoundRules = RoundRules.new()
 var round_result: RoundResult
 var _capture_return_elapsed_seconds: float = 0.0
+var _owns_pause: bool = false
+var _detected: bool = false
+var _highlighted_targets: Array[InteractionTarget] = []
 
 func _ready() -> void:
 	final_hunt_started.connect(_house.start_final_hunt_presentation)
 	final_hunt_started.connect(_hud.present_final_hunt)
 	round_finished.connect(_house.stop_final_hunt_presentation)
 	round_finished.connect(_result_screen.present)
+	_pause_menu.resume_requested.connect(_on_pause_menu_resume_requested)
 	_result_screen.restart_requested.connect(_on_result_restart_requested)
 	_developer.detection_changed.connect(_on_developer_detection_changed)
 	for device: Device in _house.get_devices():
@@ -72,6 +77,38 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	if phase == Phase.FINISHED and Input.is_action_just_pressed(&"restart"):
 		restart_requested.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _is_gameplay_active() or get_tree().paused or not event.is_action_pressed(&"pause"):
+		return
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return
+
+	request_pause()
+	get_viewport().set_input_as_handled()
+
+
+func request_pause() -> bool:
+	if not _is_gameplay_active() or get_tree().paused:
+		return false
+	_pause_menu.show()
+	get_tree().paused = true
+	_owns_pause = true
+	return true
+
+
+func request_resume() -> bool:
+	if not _is_gameplay_active() or not _owns_pause or not get_tree().paused:
+		return false
+	_pause_menu.hide()
+	get_tree().paused = false
+	_owns_pause = false
+	return true
+
+
+func _on_pause_menu_resume_requested() -> void:
+	request_resume()
 
 
 func advance_gameplay(delta: float) -> void:
@@ -430,11 +467,12 @@ func _complete_result_presentation() -> void:
 
 
 func _on_developer_detection_changed(detected: bool) -> void:
+	_detected = detected
 	detection_changed.emit(detected)
 
 
 func _on_device_inspection_requested(device_id: StringName, device: Device) -> void:
-	if not _is_gameplay_active() or device_id != device.target_id:
+	if not _is_gameplay_active() or get_tree().paused or device_id != device.target_id:
 		return
 	_developer.handle_anomaly(device)
 
@@ -476,31 +514,74 @@ func _is_gameplay_active() -> bool:
 func _sync_hud() -> void:
 	if round_result != null:
 		return
-	var action_name: String = (
-		""
-		if _agent.current_sabotage == null
-		else _agent.current_sabotage.display_name
-	)
+	var anger_tier: AngerMeter.Tier = anger_meter.get_tier(_house.balance)
+	var state: RoundHUDState = RoundHUDState.new()
+	var interaction_target: InteractionTarget = get_nearest_target(InteractionTarget.INTERACT_ACTION)
 	var mimic_target: InteractionTarget = get_nearest_target(InteractionTarget.MIMIC_ACTION)
 	var mimic_device: Device = _agent.current_mimic_device
 	if mimic_device == null and mimic_target is Device:
 		mimic_device = mimic_target as Device
-	_hud.present_state(
-		_agent.is_in_sandbox(),
-		get_nearest_target(InteractionTarget.INTERACT_ACTION),
-		mimic_target,
-		anger_meter.value,
-		action_name,
-		get_sabotage_progress(),
-		_sandbox.get_remaining_seconds(),
-		mimic_device.get_mimic_remaining_seconds(
-			anger_meter.get_tier(_house.balance) == AngerMeter.Tier.BERSERK
-		)
+	state.is_in_sandbox = _agent.is_in_sandbox()
+	state.interaction_prompt = _get_hud_prompt(
+		interaction_target, InteractionTarget.INTERACT_ACTION
+	)
+	state.mimic_prompt = _get_hud_prompt(mimic_target, InteractionTarget.MIMIC_ACTION)
+	state.anger = anger_meter.value
+	state.anger_tier = anger_tier
+	state.action_name = (
+		""
+		if _agent.current_sabotage == null
+		else _agent.current_sabotage.display_name
+	)
+	state.action_progress = get_sabotage_progress()
+	state.sandbox_seconds_remaining = _sandbox.get_remaining_seconds()
+	state.sandbox_cooldown_seconds_remaining = _sandbox.get_cooldown_remaining_seconds()
+	state.mimic_seconds_remaining = (
+		mimic_device.get_mimic_remaining_seconds(anger_tier == AngerMeter.Tier.BERSERK)
 		if mimic_device != null
-		else -1.0,
-		_sandbox.is_warning_active(),
-		mimic_device.is_mimic_warning_active() if mimic_device != null else false,
-		mimic_device.get_mimic_suspicion() if mimic_device != null else -1.0,
-		mimic_device.is_suspicion_warning_active() if mimic_device != null else false,
+		else -1.0
+	)
+	state.sandbox_warning_active = _sandbox.is_warning_active()
+	state.mimic_warning_active = (
+		mimic_device.is_mimic_warning_active() if mimic_device != null else false
+	)
+	state.final_hunt_seconds_remaining = (
 		round_clock.final_hunt_seconds_remaining if phase == Phase.FINAL_HUNT else -1.0
 	)
+	state.detected = _detected
+	if mimic_device != null:
+		state.mimic_suspicion = mimic_device.get_mimic_suspicion()
+		state.suspicion_warning_active = mimic_device.is_suspicion_warning_active()
+		if _agent.current_mimic_device == mimic_device and mimic_device.definition != null:
+			state.mimic_device_name = mimic_device.definition.display_name
+			if _developer.get_currently_inspected_device_id() == mimic_device.target_id:
+				state.inspected_device_name = state.mimic_device_name
+	_update_interaction_highlights(interaction_target, mimic_target)
+	_hud.present_state(state)
+
+
+func _get_hud_prompt(target: InteractionTarget, action: StringName) -> String:
+	if target == null:
+		return ""
+	if (
+		action == InteractionTarget.INTERACT_ACTION
+		and target.target_id == SANDBOX_EXIT_TARGET_ID
+		and not _agent.is_in_sandbox()
+	):
+		return "[E]" if phase == Phase.FINAL_HUNT else "[E] Enter Sandbox"
+	return target.get_action_prompt(action)
+
+
+func _update_interaction_highlights(
+	interaction_target: InteractionTarget, mimic_target: InteractionTarget
+) -> void:
+	for target: InteractionTarget in _highlighted_targets:
+		if is_instance_valid(target):
+			target.set_highlighted(false)
+	_highlighted_targets.clear()
+	if interaction_target != null:
+		_highlighted_targets.append(interaction_target)
+	if mimic_target != null and not _highlighted_targets.has(mimic_target):
+		_highlighted_targets.append(mimic_target)
+	for target: InteractionTarget in _highlighted_targets:
+		target.set_highlighted(true)
