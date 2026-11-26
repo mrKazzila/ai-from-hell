@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DeviceDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/devices/device_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://game/devices/sabotage_action.gd" id="2_action"]
+[ext_resource type="Resource" path="res://game/content/sabotages/max_volume.tres" id="3_max_volume"]
+
+[resource]
+script = ExtResource("1_definition")
+device_id = &"smart_speaker"
+display_name = "Smart Speaker"
+interaction_prompt = "[E] Interact with Smart Speaker"
+supports_mimic = true
+seconds_to_full_suspicion = 8.0
+mimic_anomaly = 3
+mimic_anomaly_label = "RING FLICKER"
+mimic_anomaly_color = Color(0.733333, 0.54902, 1, 1)
+sabotages = Array[ExtResource("2_action")]([ExtResource("3_max_volume")])

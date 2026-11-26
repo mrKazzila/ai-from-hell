@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DeviceDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/devices/device_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://game/devices/sabotage_action.gd" id="2_action"]
+[ext_resource type="Resource" path="res://game/content/sabotages/break_build.tres" id="3_break_build"]
+
+[resource]
+script = ExtResource("1_definition")
+device_id = &"work_pc"
+display_name = "Work PC"
+interaction_prompt = "[E] Interact with Work PC"
+supports_mimic = true
+seconds_to_full_suspicion = 6.0
+mimic_anomaly = 2
+mimic_anomaly_label = "SCREEN GLITCH"
+mimic_anomaly_color = Color(0.47451, 0.913725, 1, 1)
+sabotages = Array[ExtResource("2_action")]([ExtResource("3_break_build")])

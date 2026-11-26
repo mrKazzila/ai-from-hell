@@ -9,6 +9,14 @@
 [ext_resource type="NavigationPolygon" path="res://game/house/house_navigation.tres" id="7_navigation"]
 [ext_resource type="Script" path="res://game/house/sandbox.gd" id="8_sandbox"]
 [ext_resource type="Resource" path="res://game/config/default_balance.tres" id="9_balance"]
+[ext_resource type="Resource" path="res://game/content/devices/server.tres" id="10_server"]
+[ext_resource type="Resource" path="res://game/content/devices/work_pc.tres" id="11_work_pc"]
+[ext_resource type="Resource" path="res://game/content/devices/router.tres" id="12_router"]
+[ext_resource type="Resource" path="res://game/content/devices/coffee_machine.tres" id="13_coffee_machine"]
+[ext_resource type="Resource" path="res://game/content/devices/smart_speaker.tres" id="14_smart_speaker"]
+[ext_resource type="Resource" path="res://game/content/devices/television.tres" id="15_television"]
+[ext_resource type="Resource" path="res://game/content/devices/robot_vacuum.tres" id="16_robot_vacuum"]
+[ext_resource type="Resource" path="res://game/content/devices/alarm_clock.tres" id="17_alarm_clock"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gnnhm"]
 size = Vector2(960, 32)
@@ -310,8 +318,42 @@ interact_available = true
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionTargets/SandboxExitTarget"]
 shape = SubResource("CircleShape2D_sandbox_interaction")
 
-[node name="TestDevice" parent="InteractionTargets" instance=ExtResource("6_device")]
+[node name="Server" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(224, 72)
+definition = ExtResource("10_server")
+
+[node name="WorkPC" parent="InteractionTargets" instance=ExtResource("6_device")]
 position = Vector2(320, 160)
+definition = ExtResource("11_work_pc")
+mimic_prompt = "[Space] Hide in Work PC"
+
+[node name="Router" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(400, 80)
+definition = ExtResource("12_router")
+mimic_prompt = "[Space] Hide in Router"
+
+[node name="CoffeeMachine" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(768, 120)
+definition = ExtResource("13_coffee_machine")
+
+[node name="SmartSpeaker" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(880, 192)
+definition = ExtResource("14_smart_speaker")
+mimic_prompt = "[Space] Hide in Smart Speaker"
+
+[node name="Television" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(592, 416)
+definition = ExtResource("15_television")
+mimic_prompt = "[Space] Hide in Television"
+
+[node name="RobotVacuum" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(760, 320)
+definition = ExtResource("16_robot_vacuum")
+
+[node name="AlarmClock" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(240, 432)
+definition = ExtResource("17_alarm_clock")
+mimic_prompt = "[Space] Hide in Alarm Clock"
 
 [node name="DeveloperStart" type="Marker2D" parent="SpawnPoints" unique_id=2057751168]
 position = Vector2(320, 160)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DeviceDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/devices/device_definition.gd" id="1_definition"]
+
+[resource]
+script = ExtResource("1_definition")
+device_id = &"router"
+display_name = "Router"
+interaction_prompt = "[E] Interact with Router"
+supports_mimic = true
+seconds_to_full_suspicion = 12.0
+mimic_anomaly = 1
+mimic_anomaly_label = "LED BLINK"
+mimic_anomaly_color = Color(0.345098, 0.847059, 0.658824, 1)

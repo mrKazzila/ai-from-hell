@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DeviceDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/devices/device_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://game/devices/sabotage_action.gd" id="2_action"]
+[ext_resource type="Resource" path="res://game/content/sabotages/midnight_alarm.tres" id="3_midnight_alarm"]
+
+[resource]
+script = ExtResource("1_definition")
+device_id = &"alarm_clock"
+display_name = "Alarm Clock"
+interaction_prompt = "[E] Interact with Alarm Clock"
+supports_mimic = true
+seconds_to_full_suspicion = 8.0
+mimic_anomaly = 5
+mimic_anomaly_label = "RANDOM DIGITS"
+mimic_anomaly_color = Color(1, 0.501961, 0.4, 1)
+sabotages = Array[ExtResource("2_action")]([ExtResource("3_midnight_alarm")])

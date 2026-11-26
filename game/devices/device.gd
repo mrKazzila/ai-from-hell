@@ -6,17 +6,25 @@ signal inspection_requested(device_id: StringName)
 @export var definition: DeviceDefinition
 
 @onready var _visual: Polygon2D = $Visual
+@onready var _router_leds: Node2D = $MimicEffects/RouterLeds
+@onready var _screen_glitch: Node2D = $MimicEffects/ScreenGlitch
+@onready var _speaker_ring: Line2D = $MimicEffects/SpeakerRing
+@onready var _tv_static: Node2D = $MimicEffects/TVStatic
 @onready var _status_label: Label = $StatusLabel
 @onready var _anomaly_label: Label = $MimicAnomalyLabel
+@onready var _mimic_display_label: Label = $MimicDisplayLabel
 @onready var _mimic_exit_point: Marker2D = $MimicExit
 @onready var _mimic_fallback_exit_point: Marker2D = $MimicFallbackExit
 @onready var _inspect_point: Marker2D = $InspectPoint
 @onready var _mimic_slot: MimicSlot = $MimicSlot
+@onready var _sabotage_effect: SabotageEffect = $SabotageEffect
 @onready var _warning_player: AudioStreamPlayer2D = $WarningPlayer
 
 var interaction_count: int = 0
 var _completed_sabotage_ids: Array[StringName] = []
 var _balance: GameBalance
+var _anomaly_visual_elapsed: float = 0.0
+var _alarm_digits_elapsed: float = 0.0
 
 
 func _ready() -> void:
@@ -24,11 +32,46 @@ func _ready() -> void:
 		target_id = definition.device_id
 		display_name = definition.display_name
 		interaction_prompt = definition.interaction_prompt
+		mimic_available = definition.supports_mimic
 	_mimic_slot.suspicion_changed.connect(_on_suspicion_changed)
 	_mimic_slot.inspection_requested.connect(_on_inspection_requested)
 	_mimic_slot.suspicion_warning_started.connect(_play_warning)
 	_mimic_slot.stay_warning_started.connect(_on_stay_warning_started)
 	_warning_player.stream = ToneGenerator.create_beep(660.0)
+	_mimic_display_label.visible = false
+	_mimic_display_label.text = "00:00"
+
+
+func _process(delta: float) -> void:
+	if not _mimic_slot.is_occupied() or definition == null:
+		_visual.position = Vector2.ZERO
+		_visual.rotation = 0.0
+		_visual.scale = Vector2.ONE
+		_visual.modulate = Color.WHITE
+		_router_leds.modulate = Color.WHITE
+		_screen_glitch.position = Vector2.ZERO
+		_speaker_ring.scale = Vector2.ONE
+		_tv_static.modulate = Color.WHITE
+		_mimic_display_label.visible = false
+		return
+
+	_anomaly_visual_elapsed += delta
+	match definition.mimic_anomaly:
+		DeviceDefinition.MimicAnomaly.ROUTER_LEDS:
+			_router_leds.modulate = Color.WHITE if int(_anomaly_visual_elapsed * 8.0) % 2 == 0 else Color(0.35, 0.55, 0.4, 1.0)
+		DeviceDefinition.MimicAnomaly.SCREEN_GLITCH:
+			_screen_glitch.position.x = sin(_anomaly_visual_elapsed * 37.0) * 2.0
+		DeviceDefinition.MimicAnomaly.SPEAKER_RING:
+			var pulse: float = 1.0 + absf(sin(_anomaly_visual_elapsed * 7.0)) * 0.1
+			_speaker_ring.scale = Vector2.ONE * pulse
+		DeviceDefinition.MimicAnomaly.TV_STATIC:
+			_tv_static.modulate = Color.WHITE if sin(_anomaly_visual_elapsed * 31.0) > -0.3 else Color(0.55, 0.65, 0.8, 1.0)
+		DeviceDefinition.MimicAnomaly.ALARM_DIGITS:
+			_alarm_digits_elapsed += delta
+			if _alarm_digits_elapsed >= 0.25:
+				_alarm_digits_elapsed = 0.0
+				_mimic_display_label.text = "%02d:%02d" % [randi_range(0, 99), randi_range(0, 99)]
+			_mimic_display_label.visible = true
 
 
 func configure(balance: GameBalance) -> void:
@@ -43,7 +86,12 @@ func is_action_available(action: StringName) -> bool:
 	if action == INTERACT_ACTION:
 		return get_next_sabotage() != null
 	if action == MIMIC_ACTION:
-		return mimic_available and _mimic_slot.can_enter()
+		return (
+			definition != null
+			and definition.supports_mimic
+			and mimic_available
+			and _mimic_slot.can_enter()
+		)
 	return super.is_action_available(action)
 
 
@@ -73,6 +121,7 @@ func complete_sabotage(action_id: StringName) -> bool:
 
 	_completed_sabotage_ids.append(action_id)
 	interaction_count += 1
+	_sabotage_effect.activate(sabotage.effect_id)
 	_present_status()
 	_present_mimic_anomaly(_mimic_slot.get_suspicion())
 	return true
@@ -83,9 +132,11 @@ func get_completed_sabotage_count() -> int:
 
 
 func enter_mimic() -> bool:
-	if not mimic_available or not _mimic_slot.enter():
+	if not is_action_available(MIMIC_ACTION) or not _mimic_slot.enter():
 		return false
 
+	_anomaly_visual_elapsed = 0.0
+	_alarm_digits_elapsed = 0.0
 	_present_status()
 	_present_mimic_anomaly(_mimic_slot.get_suspicion())
 	return true
@@ -172,18 +223,31 @@ func _on_inspection_requested() -> void:
 
 func _present_mimic_anomaly(suspicion: float) -> void:
 	var occupied: bool = _mimic_slot.is_occupied()
-	_anomaly_label.visible = occupied or suspicion > 0.0
-	var indicator_name: String = "EXIT SOON" if _mimic_slot.is_warning_active() else "MIMIC" if occupied else "SUSPICION"
+	_anomaly_label.visible = (occupied and definition != null and definition.supports_mimic) or suspicion > 0.0
+	var indicator_name: String = "EXIT SOON" if _mimic_slot.is_warning_active() else _get_mimic_anomaly_name() if occupied else "SUSPICION"
 	_anomaly_label.text = "%s %d%%" % [indicator_name, floori(suspicion)]
 	var warning_active: bool = (
 		_mimic_slot.is_suspicion_warning_active() or _mimic_slot.is_warning_active()
 	)
 	_anomaly_label.modulate = Color("ffd166") if warning_active else Color.WHITE
+	var anomaly: int = (
+		definition.mimic_anomaly if definition != null else DeviceDefinition.MimicAnomaly.NONE
+	)
+	_router_leds.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.ROUTER_LEDS
+	_screen_glitch.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.SCREEN_GLITCH
+	_speaker_ring.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.SPEAKER_RING
+	_tv_static.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.TV_STATIC
 	if _get_last_completed_sabotage() != null:
 		_visual.color = Color("79e9ff")
+	elif occupied and definition != null and definition.supports_mimic:
+		_visual.color = Color("ffd166") if warning_active else definition.mimic_anomaly_color
 	elif _balance != null:
 		var strength: float = suspicion / _balance.suspicion_full_threshold
 		_visual.color = Color("35576d").lerp(Color("ffd166"), strength)
+	_mimic_display_label.visible = (
+		occupied and definition != null
+		and definition.mimic_anomaly == DeviceDefinition.MimicAnomaly.ALARM_DIGITS
+	)
 
 
 func _present_status() -> void:
@@ -204,6 +268,12 @@ func _get_last_completed_sabotage() -> SabotageAction:
 		if _completed_sabotage_ids.has(sabotage.action_id):
 			last_completed = sabotage
 	return last_completed
+
+
+func _get_mimic_anomaly_name() -> String:
+	if definition == null or definition.mimic_anomaly_label.is_empty():
+		return "MIMIC"
+	return definition.mimic_anomaly_label
 
 
 func _play_warning() -> void:

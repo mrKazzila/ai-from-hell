@@ -4,6 +4,7 @@ const AI_AGENT_SCENE: PackedScene = preload("res://game/player/ai_agent.tscn")
 const APP_SCENE: PackedScene = preload("res://game/app/app.tscn")
 const ROUND_SCENE: PackedScene = preload("res://game/round/round.tscn")
 const DEVICE_SCENE: PackedScene = preload("res://game/devices/device.tscn")
+const TEST_DEVICE_DEFINITION: DeviceDefinition = preload("res://tests/fixtures/test_device.tres")
 const NAVIGATION_PROBE_SCENE: PackedScene = preload("res://tests/fixtures/navigation_probe.tscn")
 const NavigationProbeScript = preload("res://tests/fixtures/navigation_probe.gd")
 const NavigationGeometryValidator = preload("res://tests/navigation_geometry_validator.gd")
@@ -69,6 +70,9 @@ func _run_tests() -> void:
 	await _run_test("controlled eight-action catalog can achieve PERFECT WIN", Callable(self, "_test_perfect_win_controlled_catalog"))
 	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
 	await _run_test("M4 device locations cover all four reachable zones", Callable(self, "_test_device_locations"))
+	await _run_test("M4 gameplay catalog matches approved sabotage and Mimic data", Callable(self, "_test_m4_content_catalog"))
+	await _run_test("M4 saboteur completes the full gameplay catalog once", Callable(self, "_test_m4_sabotage_execution"))
+	await _run_test("M4 five Mimic devices support entry, exit, and cooldown", Callable(self, "_test_m4_mimic_profiles"))
 	await _run_test("house has baked navigation geometry", Callable(self, "_test_navigation_geometry"))
 	await _run_test("navigation probe traverses Graybox route", Callable(self, "_test_navigation_route"))
 	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
@@ -1181,7 +1185,7 @@ func _test_device_locations() -> void:
 	var navigation_region: NavigationRegion2D = house.get_node("NavigationRegion2D") as NavigationRegion2D
 	var navigation_map: RID = navigation_region.get_navigation_map()
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
-	var test_device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	var work_pc: Device = house.get_node("InteractionTargets/WorkPC") as Device
 	for device_index: int in range(device_names.size()):
 		var device_marker: Node2D = device_locations.get_node_or_null(NodePath(String(device_names[device_index]))) as Node2D
 		_check_bool("%s is present on the House map" % String(device_names[device_index]), device_marker != null, true)
@@ -1207,16 +1211,16 @@ func _test_device_locations() -> void:
 			agent.can_occupy_position(device_marker.global_position),
 			true
 		)
-		if device_marker.global_position.distance_to(test_device.global_position) <= NAVIGATION_TARGET_TOLERANCE:
+		if device_marker.global_position.distance_to(work_pc.global_position) <= NAVIGATION_TARGET_TOLERANCE:
 			_check_vector(
 				"%s already starts at the study target" % String(device_names[device_index]),
 				device_marker.global_position,
-				test_device.global_position,
+				work_pc.global_position,
 				NAVIGATION_TARGET_TOLERANCE
 			)
 		else:
 			var path_to_work_pc: PackedVector2Array = NavigationServer2D.map_get_path(
-				navigation_map, device_marker.global_position, test_device.global_position, true
+				navigation_map, device_marker.global_position, work_pc.global_position, true
 			)
 			_check_bool(
 				"%s has a non-empty navigation path to the study" % String(device_names[device_index]),
@@ -1227,14 +1231,14 @@ func _test_device_locations() -> void:
 				_check_vector(
 					"%s navigation path reaches the study" % String(device_names[device_index]),
 					path_to_work_pc[path_to_work_pc.size() - 1],
-					test_device.global_position,
+					work_pc.global_position,
 					NAVIGATION_TARGET_TOLERANCE
 				)
 
 	var work_pc_marker: Node2D = device_locations.get_node("WorkPC") as Node2D
-	_check_vector("M3 TestDevice remains at the Working PC location", work_pc_marker.global_position, test_device.global_position)
-	_check_bool("M4 location markers do not add active Device mechanics", house.get_devices().size() == 1, true)
-	_check_bool("M4 location markers do not add interaction targets", house.get_interaction_targets().size() == 2, true)
+	_check_vector("Work PC Device remains at the M4-01 location", work_pc_marker.global_position, work_pc.global_position)
+	_check_bool("M4 gameplay catalog registers eight active Devices", house.get_devices().size() == 8, true)
+	_check_bool("M4 gameplay catalog registers the Sandbox exit and eight Devices", house.get_interaction_targets().size() == 9, true)
 	round.queue_free()
 	await process_frame
 
@@ -1525,6 +1529,320 @@ func _test_sandbox_temporary_limit() -> void:
 	await _round_cleanup(round)
 
 
+func _test_m4_content_catalog() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("M4 catalog setup waits for the active Round", await _wait_for_round_active(round), true)
+	var house: House = round.get_node("House") as House
+	var devices: Array[Device] = house.get_devices()
+	var expected_device_ids: Array[StringName] = [
+		&"server",
+		&"work_pc",
+		&"router",
+		&"coffee_machine",
+		&"smart_speaker",
+		&"television",
+		&"robot_vacuum",
+		&"alarm_clock",
+	]
+	var expected_positions: Array[Vector2] = [
+		Vector2(224.0, 72.0),
+		Vector2(320.0, 160.0),
+		Vector2(400.0, 80.0),
+		Vector2(768.0, 120.0),
+		Vector2(880.0, 192.0),
+		Vector2(592.0, 416.0),
+		Vector2(760.0, 320.0),
+		Vector2(240.0, 432.0),
+	]
+	var expected_mimic: Array[bool] = [false, true, true, false, true, true, false, true]
+	var expected_suspicion_seconds: Array[float] = [0.0, 6.0, 12.0, 0.0, 8.0, 10.0, 0.0, 8.0]
+	var expected_anomalies: Array[String] = [
+		"", "SCREEN GLITCH", "LED BLINK", "", "RING FLICKER", "TV STATIC", "", "RANDOM DIGITS"
+	]
+	var expected_action_ids: Array[StringName] = [
+		&"drop_database",
+		&"delete_all_logs",
+		&"break_build",
+		&"brew_endless_coffee",
+		&"max_volume",
+		&"ghost_tv",
+		&"vacuum_rampage",
+		&"midnight_alarm",
+	]
+	var expected_anger: Array[int] = [20, 15, 15, 10, 15, 10, 15, 15]
+	var expected_noise: Array[GameBalance.NoiseLevel] = [
+		GameBalance.NoiseLevel.NONE,
+		GameBalance.NoiseLevel.NONE,
+		GameBalance.NoiseLevel.NONE,
+		GameBalance.NoiseLevel.LOW,
+		GameBalance.NoiseLevel.HIGH,
+		GameBalance.NoiseLevel.MEDIUM,
+		GameBalance.NoiseLevel.MEDIUM,
+		GameBalance.NoiseLevel.HIGH,
+	]
+	var expected_durations: Array[float] = [2.0, 1.5, 1.5, 1.0, 1.0, 1.0, 1.0, 1.0]
+	_check_bool("House registers all eight interactive gameplay devices in map order", devices.size() == expected_device_ids.size(), true)
+	if devices.size() != expected_device_ids.size():
+		await _round_cleanup(round)
+		return
+
+	var action_index: int = 0
+	var total_anger: int = 0
+	for device_index: int in range(devices.size()):
+		var device: Device = devices[device_index]
+		_check_bool(
+			"catalog device ID follows stable map order",
+			device.target_id == expected_device_ids[device_index],
+			true
+		)
+		_check_vector("catalog device is placed at its M4-01 marker", device.global_position, expected_positions[device_index])
+		_check_bool(
+			"device Mimic availability matches the approved five-device catalog",
+			device.is_action_available(InteractionTarget.MIMIC_ACTION),
+			expected_mimic[device_index]
+		)
+		if expected_mimic[device_index]:
+			_check_bool(
+				"device has its approved Mimic anomaly label",
+				device.definition.mimic_anomaly_label == expected_anomalies[device_index],
+				true
+			)
+			_check_float(
+				"device has its approved suspicion rate",
+				device.definition.seconds_to_full_suspicion,
+				expected_suspicion_seconds[device_index],
+				0.001
+			)
+			_check_bool("Mimic entry renders the device-specific anomaly", device.enter_mimic(), true)
+			var anomaly_label: Label = device.get_node("MimicAnomalyLabel") as Label
+			_check_bool(
+				"visible Mimic anomaly identifies its device profile",
+				expected_anomalies[device_index] in anomaly_label.text,
+				true
+			)
+			device.leave_mimic()
+		else:
+			_check_bool("non-Mimic device has no suspicion profile", device.definition.seconds_to_full_suspicion == 0.0, true)
+
+		for action: SabotageAction in device.definition.sabotages:
+			_check_bool("sabotage ID follows the approved catalog", action.action_id == expected_action_ids[action_index], true)
+			_check_bool("sabotage anger matches MVP-04", action.anger_gain == expected_anger[action_index], true)
+			_check_bool("sabotage noise matches MVP-04", action.noise_level == expected_noise[action_index], true)
+			_check_float("sabotage duration matches MVP-04", action.duration, expected_durations[action_index], 0.001)
+			total_anger += action.anger_gain
+			action_index += 1
+
+	_check_bool(
+		"the approved eight-action catalog totals 115 percent",
+		action_index == 8 and total_anger == 115,
+		true
+	)
+	var server: Device = devices[0]
+	var first_server_action: SabotageAction = server.get_next_sabotage()
+	var server_effect_icon: Sprite2D = server.get_node_or_null("SabotageEffect/EffectIcon") as Sprite2D
+	_check_bool("Server starts with Drop the Database", first_server_action != null and first_server_action.action_id == &"drop_database", true)
+	_check_bool("Server effect starts hidden", server_effect_icon != null and not server_effect_icon.visible, true)
+	if first_server_action != null:
+		_check_bool("Server rejects an action that is not next", not server.complete_sabotage(&"delete_all_logs"), true)
+		_check_bool("rejected Server action leaves effect hidden", server_effect_icon != null and not server_effect_icon.visible, true)
+		_check_bool("Server accepts first action only once", server.complete_sabotage(first_server_action.action_id), true)
+		_check_bool(
+			"Server activates the database effect",
+			server_effect_icon != null and server_effect_icon.visible and server_effect_icon.region_rect.position == Vector2.ZERO,
+			true
+		)
+		_check_bool("Server reveals Delete All Logs only after first completion", server.get_next_sabotage().action_id == &"delete_all_logs", true)
+		_check_bool("repeating the completed server action is rejected", not server.complete_sabotage(first_server_action.action_id), true)
+		_check_bool(
+			"repeating Server action preserves its effect",
+			server_effect_icon != null and server_effect_icon.visible and server_effect_icon.region_rect.position == Vector2.ZERO,
+			true
+		)
+	await _round_cleanup(round)
+
+
+func _test_m4_sabotage_execution() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("M4 action setup waits for the active Round", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var expected_action_ids: Array[StringName] = [
+		&"drop_database", &"delete_all_logs", &"break_build", &"brew_endless_coffee",
+		&"max_volume", &"ghost_tv", &"vacuum_rampage", &"midnight_alarm"
+	]
+	var expected_anger: Array[int] = [20, 15, 15, 10, 15, 10, 15, 15]
+	var expected_effect_positions: Array[Vector2] = [
+		Vector2(0.0, 0.0), Vector2(32.0, 0.0), Vector2(64.0, 0.0), Vector2(96.0, 0.0),
+		Vector2(0.0, 32.0), Vector2(64.0, 32.0), Vector2(32.0, 32.0), Vector2(96.0, 32.0)
+	]
+	var devices: Array[Device] = house.get_devices()
+	var actions_completed: int = 0
+	var cumulative_anger: int = 0
+	var final_hunt_at_threshold: float = 0.0
+	for device: Device in devices:
+		var effect_icon: Sprite2D = device.get_node_or_null("SabotageEffect/EffectIcon") as Sprite2D
+		_check_bool("sabotage effect starts hidden", effect_icon != null and not effect_icon.visible, true)
+	_check_bool("player can start the catalog scenario in Sandbox", agent.is_in_sandbox(), true)
+	_configure_stationary_developer(developer)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("player intentionally escapes Sandbox before sabotage", round.request_interaction(), true)
+	_reset_test_developer(developer, Vector2(928.0, 464.0))
+
+	for device: Device in devices:
+		for action: SabotageAction in device.definition.sabotages:
+			if action.action_id == &"brew_endless_coffee":
+				_reset_test_developer(developer, device.global_position + Vector2(0.0, 80.0))
+			agent.global_position = device.global_position
+			await _wait_physics_frames(2)
+			_check_bool(
+				"each approved Device is selectable for its sabotage",
+				round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == device,
+				true
+			)
+			var anger_before: int = round.get_anger()
+			Input.action_press(&"interact")
+			_check_bool("RoundController starts the next catalog action", round.request_interaction(), true)
+			round.advance_gameplay(action.duration)
+			Input.action_release(&"interact")
+			_configure_stationary_developer(developer)
+			cumulative_anger = mini(cumulative_anger + expected_anger[actions_completed], 115)
+			_check_bool("completed catalog action adds its approved anger once", round.get_anger() == cumulative_anger, true)
+			_check_bool("Developer does not interrupt the test sabotage", round.round_result == null, true)
+			_check_bool("completed catalog action is recorded once", device.get_completed_sabotage_count() == device.interaction_count, true)
+			var effect_icon: Sprite2D = device.get_node_or_null("SabotageEffect/EffectIcon") as Sprite2D
+			_check_bool("successful sabotage activates its graphical effect", effect_icon != null and effect_icon.visible, true)
+			var active_effect_region: Rect2 = Rect2()
+			if effect_icon != null:
+				active_effect_region = effect_icon.region_rect
+				_check_bool(
+					"sabotage effect displays its unique atlas frame",
+					effect_icon.region_rect.position == expected_effect_positions[actions_completed],
+					true
+				)
+			_check_bool("completed action cannot grant anger again", not device.complete_sabotage(action.action_id), true)
+			_check_bool("repeated completion leaves Anger Meter unchanged", round.get_anger() == cumulative_anger, true)
+			if effect_icon != null:
+				_check_bool(
+					"rejected repeated action leaves its visual effect unchanged",
+					effect_icon.visible and effect_icon.region_rect == active_effect_region,
+					true
+				)
+			if device.definition.supports_mimic and effect_icon != null:
+				var sabotage_region: Rect2 = effect_icon.region_rect
+				_check_bool("completed device can still enter Mimic", device.enter_mimic(), true)
+				device.leave_mimic()
+				_check_bool(
+					"leaving Mimic preserves the completed sabotage effect",
+					effect_icon.visible and effect_icon.region_rect == sabotage_region,
+					true
+				)
+			_check_bool("action completion follows the approved sequence", action.action_id == expected_action_ids[actions_completed], true)
+			actions_completed += 1
+
+			if action.action_id == &"brew_endless_coffee":
+				_check_bool("coffee noise is deferred until the next Developer step", developer.brain.state == DeveloperBrain.State.WORK, true)
+				round.advance_gameplay(0.0)
+				_check_bool("Developer investigates the audible Coffee Machine source", developer.brain.state == DeveloperBrain.State.INVESTIGATE, true)
+				_check_vector("Developer investigates the device noise position", developer.brain.current_target_position, device.global_position)
+			else:
+				round.advance_gameplay(0.0)
+
+			if cumulative_anger == AngerMeter.WIN_THRESHOLD:
+				final_hunt_at_threshold = round.round_clock.final_hunt_seconds_remaining
+				_check_float("first 100-percent crossing starts the approved Final Hunt", final_hunt_at_threshold, house.balance.final_hunt_duration_seconds, 0.001)
+
+	_check_bool("all eight gameplay actions complete through RoundController", actions_completed == 8, true)
+	_check_bool("real sabotage catalog reaches 115 percent", round.get_anger() == 115, true)
+	_check_bool("115 percent leaves victory dependent on Sandbox return", round.round_result == null, true)
+	_check_bool("the active Final Hunt remains the original countdown", round.round_clock.final_hunt_seconds_remaining > 0.0 and round.round_clock.final_hunt_seconds_remaining < final_hunt_at_threshold, true)
+	_check_bool("catalog completion does not implicitly return AI to Sandbox", not agent.is_in_sandbox(), true)
+	await _round_cleanup(round)
+
+
+func _test_m4_mimic_profiles() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("M4 Mimic setup waits for the active Round", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var expected_ids: Array[StringName] = [&"work_pc", &"router", &"smart_speaker", &"television", &"alarm_clock"]
+	var expected_seconds: Array[float] = [6.0, 12.0, 8.0, 10.0, 8.0]
+	var expected_anomaly_paths: Array[NodePath] = [
+		NodePath("MimicEffects/ScreenGlitch"),
+		NodePath("MimicEffects/RouterLeds"),
+		NodePath("MimicEffects/SpeakerRing"),
+		NodePath("MimicEffects/TVStatic"),
+		NodePath("MimicDisplayLabel"),
+	]
+	var expected_anomalies: Array[String] = [
+		"SCREEN GLITCH", "LED BLINK", "RING FLICKER", "TV STATIC", "RANDOM DIGITS"
+	]
+	var mimic_devices: Array[Device] = []
+	for device: Device in house.get_devices():
+		if device.definition.supports_mimic:
+			mimic_devices.append(device)
+	_check_bool("House exposes exactly the five approved Mimic devices", mimic_devices.size() == expected_ids.size(), true)
+	if mimic_devices.size() != expected_ids.size():
+		await _round_cleanup(round)
+		return
+
+	_configure_stationary_developer(developer)
+	agent.global_position = exit_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Mimic scenario starts with intentional Sandbox escape", round.request_interaction(), true)
+	for index: int in range(mimic_devices.size()):
+		var device: Device = mimic_devices[index]
+		agent.global_position = device.global_position
+		await _wait_physics_frames(2)
+		_check_bool("Mimic devices follow the approved House order", device.target_id == expected_ids[index], true)
+		_check_bool("RoundController enters each approved Mimic device", round.request_mimic(), true)
+		_check_bool("AI is hidden and the selected Mimic is occupied", agent.location_state == AIAgent.LocationState.POSSESSED and device.is_mimic_occupied(), true)
+		var anomaly_label: Label = device.get_node("MimicAnomalyLabel") as Label
+		_check_bool("Mimic anomaly text identifies its device profile", expected_anomalies[index] in anomaly_label.text, true)
+		var anomaly_visual: CanvasItem = device.get_node(expected_anomaly_paths[index]) as CanvasItem
+		_check_bool("device-specific visual anomaly becomes visible while occupied", anomaly_visual.visible, true)
+		round.advance_gameplay(1.0)
+		_check_float(
+			"device suspicion follows its individual GDD rate",
+			device.get_mimic_suspicion(),
+			100.0 / expected_seconds[index],
+			0.02
+		)
+
+		if index == 0:
+			var remaining_stay: float = device.get_mimic_remaining_seconds(false)
+			round.advance_gameplay(remaining_stay)
+			_check_bool("Mimic stay deadline forces the production Device exit", agent.location_state == AIAgent.LocationState.FREE, true)
+			_check_bool("forced production Mimic exit releases its Device", not device.is_mimic_occupied(), true)
+		else:
+			_check_bool("Space voluntarily exits the production Mimic", round.request_mimic(), true)
+			_check_bool("voluntary exit restores Free AI and releases occupancy", agent.location_state == AIAgent.LocationState.FREE and not device.is_mimic_occupied(), true)
+
+		_check_bool("same Mimic cannot be re-entered during cooldown", not device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+		round.advance_gameplay(2.99)
+		_check_bool("Mimic cooldown is still active before three seconds", not device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+		round.advance_gameplay(0.01)
+		_check_bool("Mimic becomes available at the three-second boundary", device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+		agent.global_position = device.global_position
+		await _wait_physics_frames(2)
+		_check_bool("repeated entry succeeds after the device cooldown", round.request_mimic(), true)
+		_check_bool("repeated voluntary exit succeeds", round.request_mimic(), true)
+
+	_check_bool("all five Mimic profiles remain independent of Anger Meter", round.get_anger() == 0, true)
+	_check_bool("Mimic inspection and exits do not finish the Round", round.round_result == null, true)
+	await _round_cleanup(round)
+
+
 func _test_sandbox_cooldown() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	await _prepare_round_at_device(round)
@@ -1594,7 +1912,8 @@ func _test_sandbox_relocation_fallback() -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var house: House = round.get_node("House") as House
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
-	device.mimic_available = false
+	for house_device: Device in house.get_devices():
+		house_device.mimic_available = false
 	for exit_point: Marker2D in [house.get_sandbox_exit_point(), house.get_sandbox_fallback_exit_point()]:
 		_make_world_blocker(house, exit_point.position, Vector2(32.0, 32.0), House.WORLD_SOLID_MASK)
 	agent.global_position = exit_target.global_position
@@ -1666,7 +1985,8 @@ func _test_device_interaction() -> void:
 	var house: House = round.get_node("House") as House
 	developer.global_position = Vector2(928.0, 464.0)
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
-	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	var device: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	_configure_test_device(device, house.balance)
 	device.mimic_available = false
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
@@ -1693,7 +2013,7 @@ func _test_device_interaction() -> void:
 	round.advance_gameplay(0.5)
 	Input.action_release(&"interact")
 	round.advance_gameplay(0.01)
-	_check_bool("Device has a configured temporary action", device.get_next_sabotage() != null, true)
+	_check_bool("Device has a configured test-fixture action", device.get_next_sabotage() != null, true)
 	_check_bool("E activates Device once", device.interaction_count == 1, true)
 	_check_bool("Device shows sabotage feedback", device.get_node("StatusLabel").text == "DATABASE_DROPPED", true)
 	_check_bool(
@@ -2168,7 +2488,7 @@ func _test_mimic_location_events() -> void:
 
 func _test_witnessed_mimic_entry() -> void:
 	var witnessed_round: RoundController = ROUND_SCENE.instantiate() as RoundController
-	var device: Device = await _prepare_round_at_device(witnessed_round)
+	var device: Device = await _prepare_round_at_device(witnessed_round, false)
 	var agent: AIAgent = witnessed_round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = witnessed_round.get_node("Actors/Developer") as Developer
 	developer.global_position = device.global_position + Vector2(-88.0, 0.0)
@@ -2180,7 +2500,7 @@ func _test_witnessed_mimic_entry() -> void:
 	await _round_cleanup(witnessed_round)
 
 	var hidden_round: RoundController = ROUND_SCENE.instantiate() as RoundController
-	await _prepare_round_at_device(hidden_round)
+	await _prepare_round_at_device(hidden_round, false)
 	var hidden_agent: AIAgent = hidden_round.get_node("Actors/AIAgent") as AIAgent
 	var hidden_developer: Developer = hidden_round.get_node("Actors/Developer") as Developer
 	_check_bool("unobserved test setup enters the device", hidden_round.request_mimic(), true)
@@ -2203,7 +2523,7 @@ func _test_mimic_inspection() -> void:
 
 func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
-	var device: Device = await _prepare_round_at_device(round)
+	var device: Device = await _prepare_round_at_device(round, false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var inspection_indicator: Label = developer.get_node("DetectionIndicator") as Label
@@ -2691,7 +3011,7 @@ func _test_round_restart() -> void:
 				and new_hud.get_node_or_null("SessionTimerLabel") == null,
 			true
 		)
-		var new_device: Device = new_round.get_node("House/InteractionTargets/TestDevice") as Device
+		var new_device: Device = new_round.get_node("House/InteractionTargets/WorkPC") as Device
 		_check_bool("restarted Round restores its sabotage catalog", new_device.get_completed_sabotage_count() == 0, true)
 	app.queue_free()
 	await process_frame
@@ -2849,7 +3169,8 @@ func _test_round_action_hud() -> void:
 	var house: House = round.get_node("House") as House
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
-	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	var device: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	_configure_test_device(device, house.balance)
 	device.mimic_available = false
 	developer.global_position = Vector2(928.0, 464.0)
 	var hud: Control = round.get_node("Interface/HUD") as Control
@@ -3063,7 +3384,9 @@ func _test_round_pause_controls() -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
-	var device: Device = round.get_node("House/InteractionTargets/TestDevice") as Device
+	var house: House = round.get_node("House") as House
+	var device: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	_configure_test_device(device, house.balance)
 	developer.global_position = Vector2(928.0, 464.0)
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
@@ -3151,7 +3474,7 @@ func _test_round_pause_guards() -> void:
 	_check_bool("pause-guard setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
-	var device: Device = round.get_node("House/InteractionTargets/TestDevice") as Device
+	var device: Device = round.get_node("House/InteractionTargets/WorkPC") as Device
 	paused = true
 	_check_bool("Round cannot resume a pause it does not own", round.request_resume(), false)
 	_check_bool("rejected external resume preserves SceneTree pause", paused, true)
@@ -3184,7 +3507,7 @@ func _test_round_pause_local_timers() -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
-	var device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	var device: Device = house.get_node("InteractionTargets/WorkPC") as Device
 	var mimic_slot: MimicSlot = device.get_node("MimicSlot") as MimicSlot
 	developer.global_position = Vector2(928.0, 464.0)
 	sandbox.begin_visit()
@@ -3483,10 +3806,15 @@ func _make_world_blocker(
 
 func _add_test_device(house: House, device_name: String, position: Vector2) -> Device:
 	var device: Device = DEVICE_SCENE.instantiate() as Device
-	var definition: DeviceDefinition = device.definition.duplicate() as DeviceDefinition
+	var definition: DeviceDefinition = TEST_DEVICE_DEFINITION.duplicate(true) as DeviceDefinition
 	definition.device_id = StringName(device_name.to_snake_case())
 	definition.display_name = device_name
+	definition.interaction_prompt = "[E] Interact with %s" % device_name
 	device.definition = definition
+	device.target_id = definition.device_id
+	device.display_name = definition.display_name
+	device.interaction_prompt = definition.interaction_prompt
+	device.mimic_available = true
 	device.name = device_name
 	device.position = position
 	house.get_node("InteractionTargets").add_child(device)
@@ -3498,7 +3826,7 @@ func _record_action_target(_action: StringName, target_id: StringName) -> void:
 	_last_action_target_id = target_id
 
 
-func _prepare_round_at_device(round: RoundController) -> Device:
+func _prepare_round_at_device(round: RoundController, use_test_fixture: bool = true) -> Device:
 	root.add_child(round)
 	_check_bool("device setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
@@ -3509,10 +3837,40 @@ func _prepare_round_at_device(round: RoundController) -> Device:
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
 	_check_bool("test setup can leave Sandbox", round.request_interaction(), true)
-	var device: Device = round.get_node("House/InteractionTargets/TestDevice") as Device
+	var house: House = round.get_node("House") as House
+	var device: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	if use_test_fixture:
+		_configure_test_device(device, house.balance)
 	agent.global_position = device.global_position
 	await _wait_physics_frames(2)
 	return device
+
+
+func _configure_test_device(device: Device, balance: GameBalance) -> void:
+	var definition: DeviceDefinition = TEST_DEVICE_DEFINITION.duplicate(true) as DeviceDefinition
+	device.definition = definition
+	device.target_id = definition.device_id
+	device.display_name = definition.display_name
+	device.interaction_prompt = definition.interaction_prompt
+	device.mimic_available = true
+	device.configure(balance)
+
+
+func _configure_stationary_developer(developer: Developer) -> void:
+	var profile: DifficultyProfile = developer.difficulty_profile.duplicate(true) as DifficultyProfile
+	profile.move_speed_multiplier = 0.0
+	profile.chase_speed_multiplier = 0.0
+	profile.vision_distance = 0.0
+	developer.set_difficulty_profile(profile)
+	developer.set_physics_process(false)
+
+
+func _reset_test_developer(developer: Developer, position: Vector2) -> void:
+	developer.global_position = position
+	developer.brain.start(position, [], developer.difficulty_profile)
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	perception.forget_target()
+	_configure_stationary_developer(developer)
 
 
 func _configure_round_timers(
