@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://game/round/round.gd" id="1_round"]
 [ext_resource type="PackedScene" path="res://game/house/house.tscn" id="2_house"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://game/developer/developer.tscn" id="5_developer"]
 [ext_resource type="PackedScene" path="res://game/round/result_screen.tscn" id="6_result_screen"]
 [ext_resource type="PackedScene" path="res://game/round/pause_menu.tscn" id="7_pause_menu"]
+[ext_resource type="PackedScene" path="res://game/ui/tutorial/tutorial.tscn" id="8_tutorial"]
 
 [node name="Round" type="Node2D"]
 process_mode = 1
@@ -27,6 +28,8 @@ enabled = true
 [node name="Interface" type="CanvasLayer" parent="."]
 
 [node name="HUD" parent="Interface" instance=ExtResource("4_round_hud")]
+
+[node name="Tutorial" parent="Interface" instance=ExtResource("8_tutorial")]
 
 [node name="PauseMenu" parent="Interface" instance=ExtResource("7_pause_menu")]
 

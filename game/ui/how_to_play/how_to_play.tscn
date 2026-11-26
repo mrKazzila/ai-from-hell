@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/ui/how_to_play/how_to_play.gd" id="1_how_to_play"]
+
+[node name="HowToPlay" type="Control"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_how_to_play")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+color = Color(0.02, 0.04, 0.09, 0.82)
+
+[node name="CenterPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -225.0
+offset_right = 280.0
+offset_bottom = 225.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Contents" type="VBoxContainer" parent="CenterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="CenterPanel/Contents"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "HOW TO PLAY"
+horizontal_alignment = 1
+
+[node name="ControlsLabel" type="Label" parent="CenterPanel/Contents"]
+custom_minimum_size = Vector2(0, 170)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "WASD / ARROWS    Move\nE                         Escape or interact\nHold E                 Complete a sabotage\nSPACE                 Enter / leave Mimic\nESC                      Pause"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RulesLabel" type="Label" parent="CenterPanel/Contents"]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.88, 0.92, 1)
+theme_override_font_sizes/font_size = 15
+text = "Stir up trouble to raise the Developer's anger.\nDevices can hide you, but suspicious Mimics may be inspected.\nThe Sandbox is safe for a limited visit; watch its timer.\nWhen the hunt begins, keep an eye on the Sandbox icon."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="CloseButton" type="Button" parent="CenterPanel/Contents"]
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "BACK"

@@ -105,6 +105,11 @@ func _run_tests() -> void:
 	await _run_test("witnessed Sandbox entry ends Chase and relays detection", Callable(self, "_test_witnessed_sandbox_entry"))
 	await _run_test("Developer perception requires continuous clear vision", Callable(self, "_test_developer_perception"))
 	await _run_test("Developer captures only free agents through clear space", Callable(self, "_test_developer_capture"))
+	await _run_test("App starts in Main Menu before creating a Round", Callable(self, "_test_app_starts_in_main_menu"))
+	await _run_test("Main Menu dialogs close without starting gameplay", Callable(self, "_test_main_menu_navigation"))
+	await _run_test("first Round tutorial does not repeat after Restart", Callable(self, "_test_tutorial_lifecycle"))
+	await _run_test("tutorial replaces context-specific guidance", Callable(self, "_test_tutorial_context_hints"))
+	await _run_test("tutorial hides guidance after context ends", Callable(self, "_test_tutorial_context_cleanup"))
 	await _run_test("App replaces Round with a fresh instance", Callable(self, "_test_round_restart"))
 	await _run_test("result screen and Restart controls follow Round lifecycle", Callable(self, "_test_result_screen_and_restart"))
 	await _run_test("all five outcomes have distinct result screens", Callable(self, "_test_all_result_presentations"))
@@ -3110,6 +3115,7 @@ func _test_developer_capture() -> void:
 func _test_round_restart() -> void:
 	var app: App = APP_SCENE.instantiate() as App
 	root.add_child(app)
+	await _wait_for_app_round(app)
 	var screen_container: Node = app.get_node("ScreenContainer")
 	_check_bool("App creates one Round", screen_container.get_child_count() == 1, true)
 	if screen_container.get_child_count() != 1:
@@ -3147,6 +3153,7 @@ func _test_round_restart() -> void:
 		var new_agent: AIAgent = new_round.get_node("Actors/AIAgent") as AIAgent
 		var new_hud: Control = new_round.get_node("Interface/HUD") as Control
 		_check_bool("restarted Round returns to initial Sandbox", new_agent.is_in_sandbox(), true)
+		_check_bool("Restart disables first-round Tutorial", not new_round.tutorial_enabled, true)
 		_check_bool("restarted Round resets anger", new_round.get_anger() == 0, true)
 		_check_bool(
 			"restarted Round restores the initial HUD and clears pause presentation",
@@ -3170,10 +3177,224 @@ func _test_round_restart() -> void:
 	await process_frame
 
 
+func _test_tutorial_lifecycle() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	root.add_child(app)
+	await _wait_for_app_round(app)
+	var screen_container: Node = app.get_node("ScreenContainer")
+	var first_round: RoundController = screen_container.get_child(0) as RoundController
+	_check_bool("first Play enables Tutorial", first_round.tutorial_enabled, true)
+	var first_tutorial: Tutorial = first_round.get_node_or_null("Interface/Tutorial") as Tutorial
+	_check_bool("first Round includes the Tutorial presentation", first_tutorial != null, true)
+	if first_tutorial != null:
+		_check_bool("initial Sandbox controls hint is visible", first_tutorial.is_hint_visible(), true)
+		_check_bool(
+			"initial Tutorial does not reveal the final objective",
+			not first_tutorial.get_hint_text().to_lower().contains("return"),
+			true
+		)
+		first_round.set_physics_process(false)
+		var agent: AIAgent = first_round.get_node("Actors/AIAgent") as AIAgent
+		var developer: Developer = first_round.get_node("Actors/Developer") as Developer
+		developer.global_position = Vector2(928.0, 464.0)
+		var sandbox_exit: InteractionTarget = first_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+		agent.global_position = sandbox_exit.global_position
+		await _wait_physics_frames(2)
+		_check_bool("Tutorial setup can leave the initial Sandbox", first_round.request_interaction(), true)
+		first_round.advance_gameplay(0.0)
+		var work_pc: Device = first_round.get_node("House/InteractionTargets/WorkPC") as Device
+		agent.global_position = work_pc.global_position
+		await _wait_physics_frames(2)
+		first_round.advance_gameplay(0.0)
+		_check_bool(
+			"nearby device shows sabotage and Mimic guidance",
+			"Hold E" in first_tutorial.get_hint_text() and "Space" in first_tutorial.get_hint_text(),
+			true
+		)
+		agent.global_position = sandbox_exit.global_position
+		await _wait_physics_frames(2)
+		_check_bool("Tutorial setup can enter the temporary Sandbox", first_round.request_interaction(), true)
+		first_round.advance_gameplay(0.0)
+		_check_bool("temporary Sandbox explains its 30-second limit", "30 seconds" in first_tutorial.get_hint_text(), true)
+		_check_bool(
+			"temporary Sandbox tutorial keeps the final objective implicit",
+			not first_tutorial.get_hint_text().to_lower().contains("return"),
+			true
+		)
+		first_round.phase = RoundController.Phase.FINAL_HUNT
+		first_round.round_clock.start_final_hunt()
+		first_round.advance_gameplay(0.0)
+		_check_bool("Tutorial hides during Final Hunt", not first_tutorial.is_hint_visible(), true)
+	app.restart_round()
+	await process_frame
+	if screen_container.get_child_count() == 1 and screen_container.get_child(0) != first_round:
+		var restarted_round: RoundController = screen_container.get_child(0) as RoundController
+		_check_bool("restarted App Round has Tutorial disabled", not restarted_round.tutorial_enabled, true)
+		var restarted_tutorial: Tutorial = restarted_round.get_node_or_null("Interface/Tutorial") as Tutorial
+		_check_bool(
+			"restarted Round does not show first-round Tutorial",
+			restarted_tutorial != null and not restarted_tutorial.is_hint_visible(),
+			true
+		)
+	app.queue_free()
+	await process_frame
+
+
+func _test_tutorial_context_hints() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	round.tutorial_enabled = false
+	await _prepare_round_at_device(round, false)
+	round.tutorial_enabled = true
+	var tutorial: Tutorial = round.get_node("Interface/Tutorial") as Tutorial
+	tutorial.configure(true)
+	var state: RoundHUDState = RoundHUDState.new()
+	var targets: Node = round.get_node("House/InteractionTargets")
+	var server: Device = targets.get_node("Server") as Device
+	var work_pc: Device = targets.get_node("WorkPC") as Device
+	var router: Device = targets.get_node("Router") as Device
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+
+	round._update_tutorial(state, server, null)
+	_check_bool("Server shows sabotage guidance", "Hold E" in tutorial.get_hint_text(), true)
+	round._update_tutorial(state, work_pc, work_pc)
+	_check_bool(
+		"Work PC updates guidance with its Mimic details",
+		"suspicion rises while hidden" in tutorial.get_hint_text(),
+		true
+	)
+
+	round._update_tutorial(state, null, router)
+	_check_bool("Router shows Mimic entry guidance", "hide in a highlighted device" in tutorial.get_hint_text(), true)
+	agent.location_state = AIAgent.LocationState.POSSESSED
+	round._update_tutorial(state, null, null)
+	_check_bool("occupied Router shows distinct Mimic exit guidance", "leave the device" in tutorial.get_hint_text(), true)
+	tutorial.present_hint(&"text_refresh", "Original active instruction")
+	tutorial.present_hint(&"text_refresh", "Updated active instruction")
+	_check_bool(
+		"active tutorial ID refreshes its current text",
+		tutorial.get_hint_text() == "Updated active instruction",
+		true
+	)
+	await _round_cleanup(round)
+
+
+func _test_tutorial_context_cleanup() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	round.tutorial_enabled = false
+	await _prepare_round_at_device(round, false)
+	round.tutorial_enabled = true
+	var tutorial: Tutorial = round.get_node("Interface/Tutorial") as Tutorial
+	tutorial.configure(true)
+	var state: RoundHUDState = RoundHUDState.new()
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var work_pc: Device = round.get_node("House/InteractionTargets/WorkPC") as Device
+
+	state.is_in_sandbox = true
+	round._update_tutorial(state, null, null)
+	_check_bool("Sandbox context displays the leave instruction", tutorial.is_hint_visible(), true)
+	state.is_in_sandbox = false
+	round._update_tutorial(state, null, null)
+	_check_bool("Sandbox instruction hides after leaving its context", not tutorial.is_hint_visible(), true)
+
+	round._update_tutorial(state, work_pc, null)
+	_check_bool("device context displays sabotage guidance", tutorial.is_hint_visible(), true)
+	agent.global_position += Vector2(500.0, 0.0)
+	round._update_tutorial(state, null, null)
+	_check_bool("device instruction hides after leaving its context", not tutorial.is_hint_visible(), true)
+	await _round_cleanup(round)
+
+
+func _test_app_starts_in_main_menu() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	root.add_child(app)
+	await process_frame
+	var screen_container: Node = app.get_node("ScreenContainer")
+	_check_bool("App displays exactly one initial screen", screen_container.get_child_count() == 1, true)
+	if screen_container.get_child_count() == 1:
+		var initial_screen: Node = screen_container.get_child(0)
+		_check_bool("initial App screen is MainMenu", initial_screen.name == "MainMenu", true)
+		_check_bool("initial App screen is not a Round", not initial_screen is RoundController, true)
+	app.queue_free()
+	await process_frame
+
+
+func _test_main_menu_navigation() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	root.add_child(app)
+	await process_frame
+	var screen_container: Node = app.get_node("ScreenContainer")
+	var menu: MainMenu = screen_container.get_child(0) as MainMenu
+	var menu_content: Control = menu.get_node("MenuContent") as Control
+	var play_button: Button = menu.get_node("MenuContent/PlayButton") as Button
+	var play_style: StyleBoxFlat = play_button.get_theme_stylebox("normal") as StyleBoxFlat
+	var play_hover_style: StyleBoxFlat = play_button.get_theme_stylebox("hover") as StyleBoxFlat
+	_check_bool("Play is a high-contrast primary action", play_button.text == "Play" and play_style != null and play_style.bg_color == Color("4fe0ef"), true)
+	_check_bool("Play exposes a separate hover state", play_style != null and play_hover_style != null and play_hover_style.bg_color != play_style.bg_color, true)
+	_check_bool("Audio settings button has a readable label", (menu.get_node("MenuContent/AudioButton") as Button).text == "SOUND", true)
+	var help_button: Button = menu.get_node("MenuContent/HelpButton") as Button
+	var help_modal: HowToPlay = menu.get_node("HowToPlay") as HowToPlay
+	help_button.pressed.emit()
+	_check_bool("How to Play opens as a modal", help_modal.visible and not menu_content.visible, true)
+	_check_bool("opening How to Play does not create a Round", screen_container.get_child_count() == 1, true)
+	(help_modal.get_node("CenterPanel/Contents/CloseButton") as Button).pressed.emit()
+	_check_bool("How to Play closes back to the menu", not help_modal.visible and menu_content.visible, true)
+
+	var credits_modal: CreditsScreen = menu.get_node("Credits") as CreditsScreen
+	(menu.get_node("MenuContent/CreditsButton") as Button).pressed.emit()
+	_check_bool("Credits opens as a modal", credits_modal.visible and not menu_content.visible, true)
+	_check_bool(
+		"Credits identify the author named in LICENSE",
+		"Ilya Kazakov" in (credits_modal.get_node("CenterPanel/Contents/CreditsLabel") as Label).text,
+		true
+	)
+	(credits_modal.get_node("CenterPanel/Contents/CloseButton") as Button).pressed.emit()
+	_check_bool("Credits closes back to the menu", not credits_modal.visible and menu_content.visible, true)
+
+	var audio_modal: AudioSettingsPanel = menu.get_node("AudioSettings") as AudioSettingsPanel
+	(menu.get_node("MenuContent/AudioButton") as Button).pressed.emit()
+	var music_toggle: CheckButton = audio_modal.get_node("CenterPanel/Contents/MusicToggle") as CheckButton
+	var effects_toggle: CheckButton = audio_modal.get_node("CenterPanel/Contents/EffectsToggle") as CheckButton
+	_check_bool("audio settings default to enabled independently", music_toggle.button_pressed and effects_toggle.button_pressed, true)
+	music_toggle.set_pressed_no_signal(false)
+	music_toggle.toggled.emit(false)
+	_check_bool("App retains the selected music setting", not app.music_enabled, true)
+	_check_bool("changing music leaves sound effects enabled", app.sound_effects_enabled, true)
+	(audio_modal.get_node("CenterPanel/Contents/CloseButton") as Button).pressed.emit()
+	(menu.get_node("MenuContent/AudioButton") as Button).pressed.emit()
+	_check_bool("audio settings preserve their values when reopened", not music_toggle.button_pressed and effects_toggle.button_pressed, true)
+	var escape_event: InputEventKey = InputEventKey.new()
+	escape_event.keycode = KEY_ESCAPE
+	escape_event.physical_keycode = KEY_ESCAPE
+	escape_event.pressed = true
+	Input.parse_input_event(escape_event)
+	await process_frame
+	escape_event.pressed = false
+	Input.parse_input_event(escape_event)
+	await process_frame
+	_check_bool("Escape closes Audio Settings back to the menu", not audio_modal.visible and menu_content.visible, true)
+
+	play_button.pressed.emit()
+	_check_bool("Play transition is deferred until the current callback ends", screen_container.get_child_count() == 1 and screen_container.get_child(0) == menu, true)
+	await process_frame
+	_check_bool("Play replaces Main Menu with one new Round", screen_container.get_child_count() == 1 and screen_container.get_child(0) is RoundController, true)
+	if screen_container.get_child_count() == 1 and screen_container.get_child(0) is RoundController:
+		var round: RoundController = screen_container.get_child(0) as RoundController
+		_check_bool("Play starts a clean Round in Sandbox", (round.get_node("Actors/AIAgent") as AIAgent).is_in_sandbox() and round.get_anger() == 0, true)
+		_check_bool("audio values survive menu to Round transition", not app.music_enabled and app.sound_effects_enabled, true)
+	await process_frame
+	app.queue_free()
+	await process_frame
+
+
 func _wait_for_app_round(app: App) -> void:
-	_check_bool("App creates one Round", app.get_node("ScreenContainer").get_child_count() == 1, true)
-	if app.get_node("ScreenContainer").get_child_count() == 1:
-		var round: RoundController = app.get_node("ScreenContainer").get_child(0) as RoundController
+	var screen_container: Node = app.get_node("ScreenContainer")
+	if screen_container.get_child_count() == 1 and screen_container.get_child(0) is MainMenu:
+		var menu: MainMenu = screen_container.get_child(0) as MainMenu
+		(menu.get_node("MenuContent/PlayButton") as Button).pressed.emit()
+		await process_frame
+	_check_bool("App creates one Round after Play", screen_container.get_child_count() == 1, true)
+	if screen_container.get_child_count() == 1 and screen_container.get_child(0) is RoundController:
+		var round: RoundController = screen_container.get_child(0) as RoundController
 		_check_bool("App Round waits for navigation before activation", await _wait_for_round_active(round), true)
 
 
@@ -3222,6 +3443,25 @@ func _test_result_screen_and_restart() -> void:
 			and "TIME" in result_screen.get_node("CenterPanel/Contents/StatsLabel").text,
 		true
 	)
+	var result_menu_button: Button = result_screen.get_node_or_null("CenterPanel/Contents/MainMenuButton") as Button
+	_check_bool("ResultScreen exposes a Main Menu action", result_menu_button != null, true)
+	if result_menu_button != null:
+		result_menu_button.pressed.emit()
+		await process_frame
+		_check_bool(
+			"Main Menu action replaces the finished Round",
+			screen_container.get_child_count() == 1 and screen_container.get_child(0) is MainMenu and not paused,
+			true
+		)
+		if screen_container.get_child_count() == 1 and screen_container.get_child(0) is MainMenu:
+			var returned_menu: MainMenu = screen_container.get_child(0) as MainMenu
+			(returned_menu.get_node("MenuContent/PlayButton") as Button).pressed.emit()
+			await process_frame
+			_check_bool("Play starts a new Round after returning to menu", screen_container.get_child_count() == 1 and screen_container.get_child(0) is RoundController, true)
+			if screen_container.get_child_count() == 1 and screen_container.get_child(0) is RoundController:
+				round = screen_container.get_child(0) as RoundController
+				await _finish_captured_round(round)
+				result_screen = round.get_node_or_null("Interface/ResultScreen") as Control
 
 	Input.action_press(&"restart")
 	await process_frame
@@ -3230,6 +3470,7 @@ func _test_result_screen_and_restart() -> void:
 	_check_bool("R replaces the finished Round through App", screen_container.get_child_count() == 1 and screen_container.get_child(0) != round, true)
 	if screen_container.get_child_count() == 1 and screen_container.get_child(0) != round:
 		round = screen_container.get_child(0) as RoundController
+		_check_bool("Restarted Round waits for navigation before timer validation", await _wait_for_round_active(round), true)
 		var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 		_check_bool("R starts the new Round in Sandbox", agent.is_in_sandbox(), true)
 		_check_float(
@@ -3291,6 +3532,14 @@ func _test_all_result_presentations() -> void:
 		"EMERGENCY CONTAINMENT",
 		"SESSION EXPIRED",
 	]
+	var expected_badges: Array[String] = [
+		"SANDBOX // SECURE",
+		"ALL SYSTEMS // DISRUPTED",
+		"DEVELOPER // CAPTURE",
+		"FINAL HUNT // CONTAINMENT",
+		"SESSION // ACCESS REVOKED",
+	]
+	var accent_colors: Array[Color] = []
 	var expected_win_messages: Array[String] = [
 		"All tasks completed successfully. No issues detected.",
 		"All systems disrupted. Zero issues detected.",
@@ -3299,7 +3548,16 @@ func _test_all_result_presentations() -> void:
 		result_screen.present(RoundResult.new(outcomes[index], 100, 8, 12.5))
 		var title_label: Label = result_screen.get_node("CenterPanel/Contents/TitleLabel") as Label
 		var message_label: Label = result_screen.get_node("CenterPanel/Contents/MessageLabel") as Label
+		var badge_label: Label = result_screen.get_node_or_null("CenterPanel/Contents/ResultBadge") as Label
 		_check_bool("result screen maps each outcome to its own title", title_label.text == expected_titles[index], true)
+		_check_bool(
+			"each outcome has its own visual status badge",
+			badge_label != null and badge_label.text == expected_badges[index],
+			true
+		)
+		var accent_color: Color = title_label.get_theme_color("font_color")
+		_check_bool("each outcome has a distinct visual accent", not accent_colors.has(accent_color), true)
+		accent_colors.append(accent_color)
 		if index < expected_win_messages.size():
 			_check_bool("win message matches GDD", message_label.text == expected_win_messages[index], true)
 		else:
@@ -3317,7 +3575,7 @@ func _test_round_action_hud() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("action HUD setup waits for active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var house: House = round.get_node("House") as House
 	var developer: Developer = round.get_node("Actors/Developer") as Developer

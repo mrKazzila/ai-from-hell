@@ -1,0 +1,123 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/ui/main_menu/main_menu.gd" id="1_main_menu"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu_splash.svg" id="2_splash"]
+[ext_resource type="PackedScene" path="res://game/ui/how_to_play/how_to_play.tscn" id="3_how_to_play"]
+[ext_resource type="PackedScene" path="res://game/ui/credits/credits.tscn" id="4_credits"]
+[ext_resource type="PackedScene" path="res://game/ui/audio_settings/audio_settings.tscn" id="5_audio_settings"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main_menu")
+
+[node name="Backdrop" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_splash")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="MenuContent" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TitleLabel" type="Label" parent="MenuContent"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 30.0
+offset_bottom = 82.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.82, 0.96, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.025, 0.055, 0.12, 0.9)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 42
+text = "AI FROM HELL"
+horizontal_alignment = 1
+
+[node name="TaglineLabel" type="Label" parent="MenuContent"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 83.0
+offset_bottom = 112.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.81, 0.43, 1)
+theme_override_font_sizes/font_size = 18
+text = "MAKE A MESS. STAY UNSEEN."
+horizontal_alignment = 1
+
+[node name="PlayButton" type="Button" parent="MenuContent"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -170.0
+offset_right = 150.0
+offset_bottom = -94.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.035, 0.09, 0.13, 1)
+theme_override_font_sizes/font_size = 30
+text = "Play"
+tooltip_text = "Start a new round"
+
+[node name="HelpButton" type="Button" parent="MenuContent"]
+anchors_preset = 1
+anchor_left = 0.0
+anchor_right = 0.0
+offset_left = 24.0
+offset_top = 464.0
+offset_right = 80.0
+offset_bottom = 520.0
+theme_override_font_sizes/font_size = 30
+text = "?"
+tooltip_text = "How to Play"
+
+[node name="CreditsButton" type="Button" parent="MenuContent"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -270.0
+offset_top = 472.0
+offset_right = -122.0
+offset_bottom = 520.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 16
+text = "CREDITS"
+tooltip_text = "Credits and attribution"
+
+[node name="AudioButton" type="Button" parent="MenuContent"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -112.0
+offset_top = 464.0
+offset_right = -24.0
+offset_bottom = 520.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 13
+text = "SOUND"
+tooltip_text = "Audio Settings"
+
+[node name="HowToPlay" parent="." instance=ExtResource("3_how_to_play")]
+
+[node name="Credits" parent="." instance=ExtResource("4_credits")]
+
+[node name="AudioSettings" parent="." instance=ExtResource("5_audio_settings")]

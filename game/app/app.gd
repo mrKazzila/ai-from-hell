@@ -2,41 +2,91 @@ extends Node
 class_name App
 
 const ROUND_SCENE: PackedScene = preload("res://game/round/round.tscn")
+const MAIN_MENU_SCENE: PackedScene = preload("res://game/ui/main_menu/main_menu.tscn")
 
 @onready var _screen_container: Node = $ScreenContainer
 
 var _current_round: RoundController
+var _current_menu: MainMenu
 var _restart_pending: bool = false
+var _tutorial_seen: bool = false
+var music_enabled: bool = true
+var sound_effects_enabled: bool = true
 
 
 func _ready() -> void:
-	_create_round()
+	_create_main_menu()
+
+
+func _create_main_menu() -> void:
+	_current_menu = MAIN_MENU_SCENE.instantiate() as MainMenu
+	_current_menu.play_requested.connect(start_round)
+	_current_menu.audio_settings_changed.connect(_on_audio_settings_changed)
+	_screen_container.add_child(_current_menu)
+	_current_menu.set_audio_settings(music_enabled, sound_effects_enabled)
 
 
 func _create_round() -> void:
 	_current_round = ROUND_SCENE.instantiate() as RoundController
+	_current_round.tutorial_enabled = not _tutorial_seen
+	_tutorial_seen = true
 	_current_round.restart_requested.connect(restart_round)
+	_current_round.main_menu_requested.connect(return_to_main_menu)
 	_screen_container.add_child(_current_round)
+
+
+func start_round() -> void:
+	if _current_menu == null or _restart_pending:
+		return
+	_restart_pending = true
+	call_deferred("_replace_with_round")
 
 
 func restart_round() -> void:
 	if _current_round == null or _restart_pending:
 		return
 	_restart_pending = true
-	call_deferred("_replace_round")
+	call_deferred("_replace_with_round")
 
 
-func _replace_round() -> void:
+func _replace_with_round() -> void:
 	if not _restart_pending:
 		return
 	_restart_pending = false
-	if _current_round == null:
-		return
-
-	var old_round: RoundController = _current_round
-	old_round.deactivate()
-	get_tree().paused = false
-	_screen_container.remove_child(old_round)
-	old_round.queue_free()
-	_current_round = null
+	_remove_current_screen()
 	_create_round()
+
+
+func return_to_main_menu() -> void:
+	if _current_round == null or _restart_pending:
+		return
+	_restart_pending = true
+	call_deferred("_replace_with_main_menu")
+
+
+func _replace_with_main_menu() -> void:
+	if not _restart_pending:
+		return
+	_restart_pending = false
+	_remove_current_screen()
+	_create_main_menu()
+
+
+func _remove_current_screen() -> void:
+	get_tree().paused = false
+	if _current_round != null:
+		var old_round: RoundController = _current_round
+		old_round.deactivate()
+		_screen_container.remove_child(old_round)
+		old_round.queue_free()
+		_current_round = null
+	elif _current_menu != null:
+		var old_menu: MainMenu = _current_menu
+		_screen_container.remove_child(old_menu)
+		old_menu.queue_free()
+		_current_menu = null
+
+
+func _on_audio_settings_changed(music_is_enabled: bool, effects_are_enabled: bool) -> void:
+	music_enabled = music_is_enabled
+	sound_effects_enabled = effects_are_enabled

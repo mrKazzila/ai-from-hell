@@ -11,8 +11,11 @@ signal detection_changed(detected: bool)
 signal agent_location_changed(location_kind: AIAgent.LocationState, device_id: StringName)
 signal round_finished(result: RoundResult)
 signal restart_requested
+signal main_menu_requested
 
 enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
+
+@export var tutorial_enabled: bool = true
 
 @onready var _house: House = $House
 @onready var _sandbox: Sandbox = $House/Sandbox
@@ -21,6 +24,7 @@ enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 @onready var _hud: RoundHUD = $Interface/HUD
 @onready var _pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _result_screen: ResultScreen = $Interface/ResultScreen
+@onready var _tutorial: Tutorial = $Interface/Tutorial
 
 var phase: Phase = Phase.READY
 var round_clock: RoundClock = RoundClock.new()
@@ -38,8 +42,10 @@ func _ready() -> void:
 	final_hunt_started.connect(_hud.present_final_hunt)
 	round_finished.connect(_house.stop_final_hunt_presentation)
 	round_finished.connect(_result_screen.present)
+	_tutorial.configure(tutorial_enabled)
 	_pause_menu.resume_requested.connect(_on_pause_menu_resume_requested)
 	_result_screen.restart_requested.connect(_on_result_restart_requested)
+	_result_screen.main_menu_requested.connect(_on_result_main_menu_requested)
 	_developer.detection_changed.connect(_on_developer_detection_changed)
 	for device: Device in _house.get_devices():
 		device.inspection_requested.connect(_on_device_inspection_requested.bind(device))
@@ -436,6 +442,7 @@ func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = fa
 		round_clock.elapsed_seconds
 	)
 	_hud.hide()
+	_tutorial.hide_hint()
 	if outcome == RoundResult.Outcome.AGENT_CAPTURED:
 		var device_id: StringName = (
 			_agent.current_mimic_device.target_id if _agent.current_mimic_device != null else &""
@@ -492,6 +499,10 @@ func _on_device_inspection_requested(device_id: StringName, device: Device) -> v
 
 func _on_result_restart_requested() -> void:
 	restart_requested.emit()
+
+
+func _on_result_main_menu_requested() -> void:
+	main_menu_requested.emit()
 
 
 func _get_completed_sabotage_count() -> int:
@@ -573,6 +584,54 @@ func _sync_hud() -> void:
 				state.inspected_device_name = state.mimic_device_name
 	_update_interaction_highlights(interaction_target, mimic_target)
 	_hud.present_state(state)
+	_update_tutorial(state, interaction_target, mimic_target)
+
+
+func _update_tutorial(
+	state: RoundHUDState,
+	interaction_target: InteractionTarget,
+	mimic_target: InteractionTarget
+) -> void:
+	if not tutorial_enabled or state.final_hunt_seconds_remaining >= 0.0:
+		_tutorial.hide_hint()
+		return
+	if state.is_in_sandbox:
+		if state.sandbox_seconds_remaining >= 0.0:
+			var visit_duration_seconds: int = roundi(_house.balance.sandbox_duration_seconds)
+			_tutorial.present_hint(
+				&"temporary_sandbox",
+				"A temporary Sandbox visit lasts %d seconds. Watch the timer before you are moved."
+				% visit_duration_seconds
+			)
+		else:
+			_tutorial.present_hint(
+				&"sandbox_controls",
+				"WASD / ARROWS — MOVE\nE — LEAVE THE SANDBOX\nThe Sandbox is the only guaranteed safe place."
+			)
+		return
+	if _agent.location_state == AIAgent.LocationState.POSSESSED:
+		_tutorial.present_hint(
+			&"mimic_exit_controls",
+			"Press Space to leave the device before the Developer checks it."
+		)
+		return
+	if interaction_target is Device:
+		var device_hint_id: StringName = &"device_actions"
+		var device_hint: String = "Hold E to complete the highlighted sabotage."
+		if mimic_target == interaction_target:
+			device_hint += "\nPress Space to hide inside; suspicion rises while hidden."
+			device_hint_id = &"device_mimic_actions"
+		elif not state.mimic_prompt.is_empty():
+			device_hint += "\nPress Space to enter the highlighted Mimic."
+			device_hint_id = &"device_mimic_actions"
+		_tutorial.present_hint(device_hint_id, device_hint)
+	elif mimic_target != null:
+		_tutorial.present_hint(
+			&"mimic_entry_controls",
+			"Press Space to hide in a highlighted device. Suspicion rises while hidden."
+		)
+	else:
+		_tutorial.hide_hint()
 
 
 func _get_hud_prompt(target: InteractionTarget, action: StringName) -> String:
