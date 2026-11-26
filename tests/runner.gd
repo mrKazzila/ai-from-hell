@@ -18,6 +18,7 @@ const PLAYER_INPUT_ACTIONS: Array[StringName] = [
 ]
 const PHYSICS_FRAMES_PER_SAMPLE: int = 8
 const MAX_NAVIGATION_STALL_FRAMES: int = 5
+const NAVIGATION_TARGET_TOLERANCE: float = 4.0
 
 var _tests_run: int = 0
 var _checks_run: int = 0
@@ -67,6 +68,7 @@ func _run_tests() -> void:
 	await _run_test("capture outranks Sandbox entry in the same physics step", Callable(self, "_test_capture_and_sandbox_entry_same_physics_step"))
 	await _run_test("controlled eight-action catalog can achieve PERFECT WIN", Callable(self, "_test_perfect_win_controlled_catalog"))
 	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
+	await _run_test("M4 device locations cover all four reachable zones", Callable(self, "_test_device_locations"))
 	await _run_test("house has baked navigation geometry", Callable(self, "_test_navigation_geometry"))
 	await _run_test("navigation probe traverses Graybox route", Callable(self, "_test_navigation_route"))
 	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
@@ -1128,6 +1130,113 @@ func _test_anger_meter() -> void:
 		true
 	)
 	annoyed_profile.anger_min = original_annoyed_threshold
+
+
+func _test_device_locations() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("device route setup waits for navigation synchronization", await _wait_for_round_active(round), true)
+	var house: House = round.get_node("House") as House
+	var device_locations: Node = house.get_node_or_null("DeviceLocations")
+	_check_bool("House exposes physical device location markers", device_locations != null, true)
+	if device_locations == null:
+		round.queue_free()
+		await process_frame
+		return
+
+	var device_names: Array[StringName] = [
+		&"Server",
+		&"WorkPC",
+		&"Router",
+		&"CoffeeMachine",
+		&"SmartSpeaker",
+		&"Television",
+		&"RobotVacuum",
+		&"SmartLight",
+		&"AlarmClock",
+	]
+	var device_labels: Array[String] = [
+		"SERVER",
+		"WORK PC",
+		"ROUTER",
+		"COFFEE MACHINE",
+		"SMART SPEAKER",
+		"TELEVISION",
+		"ROBOT VACUUM",
+		"SMART LIGHT",
+		"ALARM CLOCK",
+	]
+	var device_zones: Array[Rect2] = [
+		Rect2(Vector2(32.0, 32.0), Vector2(416.0, 224.0)),
+		Rect2(Vector2(32.0, 32.0), Vector2(416.0, 224.0)),
+		Rect2(Vector2(32.0, 32.0), Vector2(416.0, 224.0)),
+		Rect2(Vector2(480.0, 32.0), Vector2(448.0, 224.0)),
+		Rect2(Vector2(480.0, 32.0), Vector2(448.0, 224.0)),
+		Rect2(Vector2(480.0, 288.0), Vector2(448.0, 192.0)),
+		Rect2(Vector2(480.0, 288.0), Vector2(448.0, 192.0)),
+		Rect2(Vector2(32.0, 288.0), Vector2(416.0, 192.0)),
+		Rect2(Vector2(32.0, 288.0), Vector2(416.0, 192.0)),
+	]
+	_check_bool("all nine GDD electronics have a map marker", device_locations.get_child_count() == device_names.size(), true)
+	var navigation_region: NavigationRegion2D = house.get_node("NavigationRegion2D") as NavigationRegion2D
+	var navigation_map: RID = navigation_region.get_navigation_map()
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var test_device: Device = house.get_node("InteractionTargets/TestDevice") as Device
+	for device_index: int in range(device_names.size()):
+		var device_marker: Node2D = device_locations.get_node_or_null(NodePath(String(device_names[device_index]))) as Node2D
+		_check_bool("%s is present on the House map" % String(device_names[device_index]), device_marker != null, true)
+		if device_marker == null:
+			continue
+
+		var name_label: Label = device_marker.get_node_or_null("NameLabel") as Label
+		_check_bool(
+			"%s has a visible label and footprint" % String(device_names[device_index]),
+			name_label != null
+				and name_label.text == device_labels[device_index]
+				and name_label.visible
+				and device_marker.get_node_or_null("Icon") is Polygon2D,
+			true
+		)
+		_check_bool(
+			"%s is inside its GDD room" % String(device_names[device_index]),
+			device_zones[device_index].has_point(device_marker.global_position),
+			true
+		)
+		_check_bool(
+			"%s location fits the player body" % String(device_names[device_index]),
+			agent.can_occupy_position(device_marker.global_position),
+			true
+		)
+		if device_marker.global_position.distance_to(test_device.global_position) <= NAVIGATION_TARGET_TOLERANCE:
+			_check_vector(
+				"%s already starts at the study target" % String(device_names[device_index]),
+				device_marker.global_position,
+				test_device.global_position,
+				NAVIGATION_TARGET_TOLERANCE
+			)
+		else:
+			var path_to_work_pc: PackedVector2Array = NavigationServer2D.map_get_path(
+				navigation_map, device_marker.global_position, test_device.global_position, true
+			)
+			_check_bool(
+				"%s has a non-empty navigation path to the study" % String(device_names[device_index]),
+				not path_to_work_pc.is_empty(),
+				true
+			)
+			if not path_to_work_pc.is_empty():
+				_check_vector(
+					"%s navigation path reaches the study" % String(device_names[device_index]),
+					path_to_work_pc[path_to_work_pc.size() - 1],
+					test_device.global_position,
+					NAVIGATION_TARGET_TOLERANCE
+				)
+
+	var work_pc_marker: Node2D = device_locations.get_node("WorkPC") as Node2D
+	_check_vector("M3 TestDevice remains at the Working PC location", work_pc_marker.global_position, test_device.global_position)
+	_check_bool("M4 location markers do not add active Device mechanics", house.get_devices().size() == 1, true)
+	_check_bool("M4 location markers do not add interaction targets", house.get_interaction_targets().size() == 2, true)
+	round.queue_free()
+	await process_frame
 
 
 func _test_navigation_geometry() -> void:
@@ -3173,6 +3282,16 @@ func _test_house_routes_and_blockers() -> void:
 	)
 	var vision_hit: Dictionary = round.get_world_2d().direct_space_state.intersect_ray(vision_query)
 	_check_bool("wall blocks direct vision", not vision_hit.is_empty(), true)
+	if furniture != null:
+		var furniture_vision_query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+			furniture.global_position - Vector2(furniture.footprint.x, 0.0),
+			furniture.global_position + Vector2(furniture.footprint.x, 0.0),
+			House.VISION_BLOCKER_MASK
+		)
+		var furniture_vision_hit: Dictionary = round.get_world_2d().direct_space_state.intersect_ray(
+			furniture_vision_query
+		)
+		_check_bool("large furniture blocks direct vision", furniture_vision_hit.get("collider") == furniture, true)
 
 	round.queue_free()
 	await process_frame
