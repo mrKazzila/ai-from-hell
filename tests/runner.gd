@@ -70,6 +70,7 @@ func _run_tests() -> void:
 	await _run_test("controlled eight-action catalog can achieve PERFECT WIN", Callable(self, "_test_perfect_win_controlled_catalog"))
 	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
 	await _run_test("M4 device locations cover all four reachable zones", Callable(self, "_test_device_locations"))
+	await _run_test("M4 gameplay scenes use original pixel art", Callable(self, "_test_m4_visual_assets"))
 	await _run_test("M4 gameplay catalog matches approved sabotage and Mimic data", Callable(self, "_test_m4_content_catalog"))
 	await _run_test("M4 saboteur completes the full gameplay catalog once", Callable(self, "_test_m4_sabotage_execution"))
 	await _run_test("M4 five Mimic devices support entry, exit, and cooldown", Callable(self, "_test_m4_mimic_profiles"))
@@ -1193,12 +1194,34 @@ func _test_device_locations() -> void:
 			continue
 
 		var name_label: Label = device_marker.get_node_or_null("NameLabel") as Label
+		var art_icon: Node = device_marker.get_node_or_null("Icon")
+		var has_pixel_art: bool = false
+		if device_names[device_index] == &"SmartLight":
+			var smart_light_sprite: Sprite2D = art_icon as Sprite2D
+			has_pixel_art = (
+				smart_light_sprite != null
+				and smart_light_sprite.texture == load("res://assets/sprites/gameplay_atlas.svg")
+				and smart_light_sprite.region_enabled
+			)
+		else:
+			var device_path: NodePath = NodePath(
+				"InteractionTargets/" + String(device_names[device_index])
+			)
+			var device: Device = house.get_node_or_null(device_path) as Device
+			var device_sprite: Sprite2D
+			if device != null:
+				device_sprite = device.get_node_or_null("Visual") as Sprite2D
+			has_pixel_art = (
+				art_icon == null
+				and device_sprite != null
+				and device_sprite.texture == load("res://assets/sprites/gameplay_atlas.svg")
+			)
 		_check_bool(
-			"%s has a visible label and footprint" % String(device_names[device_index]),
+			"%s has a visible label and distinct pixel art" % String(device_names[device_index]),
 			name_label != null
 				and name_label.text == device_labels[device_index]
 				and name_label.visible
-				and device_marker.get_node_or_null("Icon") is Polygon2D,
+				and has_pixel_art,
 			true
 		)
 		_check_bool(
@@ -1241,6 +1264,136 @@ func _test_device_locations() -> void:
 	_check_bool("M4 gameplay catalog registers the Sandbox exit and eight Devices", house.get_interaction_targets().size() == 9, true)
 	round.queue_free()
 	await process_frame
+
+
+func _test_m4_visual_assets() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await process_frame
+	var house: House = round.get_node("House") as House
+	var art_atlas: Texture2D = load("res://assets/sprites/gameplay_atlas.svg") as Texture2D
+	var floor_layer: TileMapLayer = house.get_node("Floor") as TileMapLayer
+	var tile_source: TileSetAtlasSource = floor_layer.tile_set.get_source(0) as TileSetAtlasSource
+	_check_bool("M4 original gameplay atlas loads", art_atlas != null, true)
+	_check_bool("House tile size remains 32 by 32 pixels", floor_layer.tile_set.tile_size == Vector2i(32, 32), true)
+	_check_bool(
+		"House uses the original five-tile art sheet",
+		tile_source != null
+			and tile_source.texture == load("res://game/house/graybox_tiles.svg")
+			and tile_source.texture_region_size == Vector2i(32, 32),
+		true
+	)
+
+	var distinct_device_regions: Dictionary[Vector2, bool] = {}
+	for device: Device in house.get_devices():
+		var device_sprite: Sprite2D = device.get_node_or_null("Visual") as Sprite2D
+		var has_original_sprite: bool = (
+			device_sprite != null
+			and device_sprite.texture == art_atlas
+			and device_sprite.region_enabled
+			and device_sprite.region_rect.size == Vector2(32.0, 32.0)
+		)
+		_check_bool("%s has a distinct pixel-art sprite" % device.display_name, has_original_sprite, true)
+		if device_sprite != null:
+			distinct_device_regions[device_sprite.region_rect.position] = true
+	_check_bool(
+		"all eight interactive devices use unique art",
+		distinct_device_regions.size() == 8,
+		true
+	)
+
+	var furniture_count: int = 0
+	for furniture_node: Node in house.get_node("Furniture").get_children():
+		if not furniture_node is Furniture:
+			continue
+		furniture_count += 1
+		var furniture: Furniture = furniture_node as Furniture
+		var furniture_sprite: Sprite2D = furniture.get_node_or_null("Visual") as Sprite2D
+		_check_bool(
+			"%s art matches its unchanged collision footprint" % furniture.name,
+			furniture_sprite != null
+				and furniture_sprite.texture == art_atlas
+				and furniture_sprite.region_enabled
+				and furniture_sprite.region_rect.size == furniture.footprint,
+			true
+		)
+	_check_bool("all eight furniture pieces have original art", furniture_count == 8, true)
+
+	var ai_sprite: Sprite2D = round.get_node_or_null("Actors/AIAgent/Body") as Sprite2D
+	var developer_sprite: Sprite2D = round.get_node_or_null("Actors/Developer/Body") as Sprite2D
+	var ai_agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var sandbox_sprite: Sprite2D = house.get_node_or_null("Sandbox/Cell") as Sprite2D
+	var smart_light_sprite: Sprite2D = house.get_node_or_null("DeviceLocations/SmartLight/Icon") as Sprite2D
+	_check_bool(
+		"AI Agent has its own pixel-art sprite",
+		ai_sprite != null and ai_sprite.texture == art_atlas and ai_sprite.region_enabled,
+		true
+	)
+	ai_agent.advance_movement(0.5, Vector2.ZERO)
+	_check_bool(
+		"AI Agent shows a timed digital glitch frame",
+		ai_sprite != null and ai_sprite.region_rect.position == Vector2(128.0, 32.0),
+		true
+	)
+	ai_agent.advance_movement(0.2, Vector2.ZERO)
+	_check_bool(
+		"AI Agent returns to its stable sprite between glitches",
+		ai_sprite != null and ai_sprite.region_rect.position == Vector2(0.0, 32.0),
+		true
+	)
+	developer.brain.state = DeveloperBrain.State.CHASE
+	developer.advance_step(0.0, ai_agent)
+	_check_bool(
+		"Developer uses an alert expression while chasing",
+		developer_sprite != null and developer_sprite.region_rect.position == Vector2(96.0, 32.0),
+		true
+	)
+	developer.velocity = Vector2.RIGHT
+	for alert_state: DeveloperBrain.State in [
+		DeveloperBrain.State.INVESTIGATE, DeveloperBrain.State.CHASE
+	]:
+		var alert_frame_positions: Dictionary[Vector2, bool] = {}
+		for _frame_index: int in range(2):
+			developer.brain.state = alert_state
+			developer.velocity = Vector2.RIGHT
+			developer.advance_step(Developer.WALK_FRAME_CYCLE_SECONDS * 0.5, ai_agent)
+			alert_frame_positions[developer_sprite.region_rect.position] = true
+		_check_bool(
+			"Developer animates alert walking in state %d" % alert_state,
+			alert_frame_positions.has(Vector2(96.0, 32.0))
+				and alert_frame_positions.has(Vector2(160.0, 32.0)),
+			true
+		)
+	developer.brain.state = DeveloperBrain.State.PATROL
+	developer.velocity = Vector2.RIGHT
+	developer.advance_step(0.2, ai_agent)
+	_check_bool(
+		"Developer alternates a walking frame while moving",
+		developer_sprite != null and developer_sprite.region_rect.position == Vector2(64.0, 32.0),
+		true
+	)
+	_check_bool(
+		"Developer has its own pixel-art sprite",
+		developer_sprite != null and developer_sprite.texture == art_atlas and developer_sprite.region_enabled,
+		true
+	)
+	_check_bool(
+		"Sandbox uses a distinct pixel-art enclosure",
+		sandbox_sprite != null
+			and sandbox_sprite.texture == art_atlas
+			and sandbox_sprite.region_enabled
+			and sandbox_sprite.region_rect.size == Vector2(96.0, 64.0),
+		true
+	)
+	_check_bool(
+		"decorative Smart Light has its own electronic sprite",
+		smart_light_sprite != null
+			and smart_light_sprite.texture == art_atlas
+			and smart_light_sprite.region_enabled,
+		true
+	)
+	await _round_cleanup(round)
 
 
 func _test_navigation_geometry() -> void:
@@ -2036,7 +2189,7 @@ func _test_mimic_sabotage_indicator() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(round)
 	var status_label: Label = device.get_node("StatusLabel") as Label
-	var visual: Polygon2D = device.get_node("Visual") as Polygon2D
+	var visual: Sprite2D = device.get_node("Visual") as Sprite2D
 	_check_bool("AI enters Mimic before sabotage", round.request_mimic(), true)
 	Input.action_press(&"interact")
 	_check_bool("sabotage starts while AI is in Mimic", round.request_interaction(), true)
@@ -2044,10 +2197,10 @@ func _test_mimic_sabotage_indicator() -> void:
 	Input.action_release(&"interact")
 	round.advance_gameplay(0.1)
 	_check_bool("Mimic sabotage completes", device.get_completed_sabotage_count() == 1, true)
-	_check_bool("suspicion updates do not erase sabotage color", visual.color == Color("79e9ff"), true)
+	_check_bool("suspicion updates do not erase sabotage tint", visual.modulate == Color("79e9ff"), true)
 	_check_bool("AI leaves after completed sabotage", round.request_mimic(), true)
 	_check_bool("Mimic exit restores completed sabotage status", status_label.text == "DATABASE_DROPPED", true)
-	_check_bool("completed sabotage color remains visible after exit", visual.color == Color("79e9ff"), true)
+	_check_bool("completed sabotage tint remains visible after exit", visual.modulate == Color("79e9ff"), true)
 	await _round_cleanup(round)
 	_release_input_actions()
 
@@ -3614,7 +3767,12 @@ func _test_house_routes_and_blockers() -> void:
 		var furniture_vision_hit: Dictionary = round.get_world_2d().direct_space_state.intersect_ray(
 			furniture_vision_query
 		)
-		_check_bool("large furniture blocks direct vision", furniture_vision_hit.get("collider") == furniture, true)
+		_report_check(
+			"large furniture blocks direct vision",
+			furniture_vision_hit.get("collider") == furniture,
+			str(furniture_vision_hit.get("collider")),
+			str(furniture)
+		)
 
 	round.queue_free()
 	await process_frame
@@ -3657,6 +3815,7 @@ func _test_spawn_points_fit_agent() -> void:
 	)
 	camera.zoom = Vector2(2.0, 2.0)
 	camera.force_update_scroll()
+	await process_frame
 	_check_bool(
 		"viewport validation detects camera zoom cropping House geometry",
 		not _house_visuals_fit_viewport(house, viewport),
@@ -3664,7 +3823,8 @@ func _test_spawn_points_fit_agent() -> void:
 	)
 	camera.zoom = Vector2.ONE
 	camera.force_update_scroll()
-	var sandbox_cell: Polygon2D = house.get_node("Sandbox/Cell") as Polygon2D
+	await process_frame
+	var sandbox_cell: Sprite2D = house.get_node("Sandbox/Cell") as Sprite2D
 	sandbox_cell.position.x += 1200.0
 	_check_bool(
 		"viewport validation detects a visual object moved out of frame",

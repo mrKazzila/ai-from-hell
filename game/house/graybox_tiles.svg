@@ -1,12 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="32" viewBox="0 0 160 32">
-	<rect width="32" height="32" fill="#34404c"/>
-	<path d="M1 1h30v30H1zM1 16h30M16 1v15M8 16v15M24 16v15" fill="none" stroke="#3d4b58" stroke-width="1"/>
-	<rect x="32" width="32" height="32" fill="#3b4543"/>
-	<path d="M33 1h30v30H33zM33 16h30M48 1v15M40 16v15M56 16v15" fill="none" stroke="#46524e" stroke-width="1"/>
-	<rect x="64" width="32" height="32" fill="#424247"/>
-	<path d="M65 1h30v30H65zM65 16h30M80 1v15M72 16v15M88 16v15" fill="none" stroke="#4c4c51" stroke-width="1"/>
-	<rect x="96" width="32" height="32" fill="#3d414c"/>
-	<path d="M97 1h30v30H97zM97 16h30M112 1v15M104 16v15M120 16v15" fill="none" stroke="#484c58" stroke-width="1"/>
-	<rect x="128" width="32" height="32" fill="#68737d"/>
-	<path d="M129 1h30v30h-30z" fill="none" stroke="#82909b" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="32" viewBox="0 0 160 32" shape-rendering="crispEdges">
+	<g id="study-wood-floor">
+		<rect width="32" height="32" fill="#403541"/>
+		<rect y="1" width="32" height="1" fill="#59414a"/><rect y="15" width="32" height="1" fill="#292b39"/><rect y="16" width="32" height="1" fill="#5b4249"/>
+		<rect y="30" width="32" height="1" fill="#292b39"/><rect x="7" y="2" width="1" height="12" fill="#302c38"/><rect x="23" y="2" width="1" height="12" fill="#302c38"/>
+		<rect x="15" y="17" width="1" height="13" fill="#302c38"/><rect x="3" y="5" width="3" height="1" fill="#71514e"/><rect x="17" y="22" width="4" height="1" fill="#674b4b"/>
+	</g>
+	<g id="kitchen-stone-floor" transform="translate(32 0)">
+		<rect width="32" height="32" fill="#34474a"/><rect x="1" y="1" width="14" height="14" fill="#3f5657"/><rect x="17" y="1" width="14" height="14" fill="#455956"/>
+		<rect x="1" y="17" width="14" height="14" fill="#455956"/><rect x="17" y="17" width="14" height="14" fill="#3d5052"/>
+		<rect x="15" width="2" height="32" fill="#28383c"/><rect y="15" width="32" height="2" fill="#28383c"/><rect x="3" y="3" width="8" height="1" fill="#526b67"/>
+	</g>
+	<g id="living-room-rug" transform="translate(64 0)">
+		<rect width="32" height="32" fill="#393544"/><rect x="2" y="2" width="28" height="28" fill="#514050"/><rect x="4" y="4" width="24" height="24" fill="#59404f"/>
+		<rect x="4" y="7" width="24" height="1" fill="#71505d"/><rect x="4" y="14" width="24" height="1" fill="#71505d"/><rect x="4" y="21" width="24" height="1" fill="#71505d"/>
+		<rect x="7" y="4" width="1" height="24" fill="#433748"/><rect x="14" y="4" width="1" height="24" fill="#433748"/><rect x="21" y="4" width="1" height="24" fill="#433748"/>
+	</g>
+	<g id="bedroom-wood-floor" transform="translate(96 0)">
+		<rect width="32" height="32" fill="#34344a"/><rect y="1" width="32" height="1" fill="#48455b"/><rect y="15" width="32" height="1" fill="#24283a"/><rect y="16" width="32" height="1" fill="#4b465a"/>
+		<rect y="30" width="32" height="1" fill="#24283a"/><rect x="10" y="2" width="1" height="12" fill="#292b40"/><rect x="26" y="2" width="1" height="12" fill="#292b40"/>
+		<rect x="3" y="17" width="1" height="13" fill="#292b40"/><rect x="18" y="22" width="5" height="1" fill="#5d5267"/>
+	</g>
+	<g id="interior-wall" transform="translate(128 0)">
+		<rect width="32" height="32" fill="#5b5964"/><rect y="2" width="32" height="2" fill="#88818a"/><rect y="4" width="32" height="11" fill="#6b6670"/>
+		<rect x="1" y="5" width="14" height="9" fill="#77717a"/><rect x="17" y="5" width="14" height="9" fill="#77717a"/><rect x="15" y="5" width="2" height="10" fill="#55535f"/>
+		<rect y="15" width="32" height="3" fill="#413d4a"/><rect y="18" width="32" height="12" fill="#4d4a59"/><rect x="1" y="20" width="14" height="8" fill="#565261"/><rect x="17" y="20" width="14" height="8" fill="#565261"/>
+		<rect x="15" y="18" width="2" height="12" fill="#3d3b49"/><rect y="30" width="32" height="2" fill="#272b3a"/>
+	</g>
 </svg>

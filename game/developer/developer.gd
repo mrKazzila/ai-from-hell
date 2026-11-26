@@ -4,11 +4,17 @@ class_name Developer
 signal detection_changed(detected: bool)
 
 const TARGET_POSITION_REFRESH_DISTANCE: float = 12.0
+const WALK_FRAME_CYCLE_SECONDS: float = 0.3
+const ALERT_FRAME_X: float = 96.0
+const ALERT_WALK_FRAME_X: float = 160.0
+const WALK_FRAME_X: float = 64.0
+const IDLE_FRAME_X: float = 32.0
 
 enum NavigationStatus { MOVING, REACHED, UNREACHABLE, UNAVAILABLE }
 
 @onready var _navigation_agent: NavigationAgent2D = $NavigationAgent2D
 @onready var _perception: DeveloperPerception = $Perception
+@onready var _body_sprite: Sprite2D = $Body
 @onready var _direction_marker: Polygon2D = $Direction
 @onready var _detection_indicator: Label = $DetectionIndicator
 
@@ -24,6 +30,7 @@ var _game_balance: GameBalance
 var _devices_by_id: Dictionary[StringName, Device] = {}
 var _pending_noise_events: Array[InvestigationEvent] = []
 var difficulty_profile: DifficultyProfile
+var _visual_animation_elapsed_seconds: float = 0.0
 
 
 func start_at(
@@ -80,6 +87,7 @@ func report_noise(
 
 
 func advance_step(delta: float, target: AIAgent) -> bool:
+	_advance_body_animation(delta)
 	if brain.state == DeveloperBrain.State.CAPTURE:
 		return false
 	if _perception.can_capture(self, target):
@@ -281,3 +289,26 @@ func _refresh_detection_indicator(detected: bool) -> void:
 
 func _update_direction_marker() -> void:
 	_direction_marker.rotation = facing_direction.angle() + PI * 0.5
+
+
+func _advance_body_animation(delta: float) -> void:
+	_visual_animation_elapsed_seconds = fposmod(
+		_visual_animation_elapsed_seconds + maxf(delta, 0.0), WALK_FRAME_CYCLE_SECONDS
+	)
+	var frame_x: float = IDLE_FRAME_X
+	var is_alert_state: bool = (
+		brain.state == DeveloperBrain.State.INVESTIGATE
+		or brain.state == DeveloperBrain.State.INSPECT
+		or brain.state == DeveloperBrain.State.CHASE
+	)
+	var is_walk_phase: bool = (
+		not velocity.is_zero_approx()
+		and _visual_animation_elapsed_seconds >= WALK_FRAME_CYCLE_SECONDS * 0.5
+	)
+	if is_alert_state:
+		frame_x = ALERT_WALK_FRAME_X if is_walk_phase else ALERT_FRAME_X
+	elif is_walk_phase:
+		frame_x = (
+			WALK_FRAME_X
+		)
+	_body_sprite.region_rect = Rect2(Vector2(frame_x, 32.0), Vector2(32.0, 32.0))

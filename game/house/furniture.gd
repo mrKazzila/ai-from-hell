@@ -9,13 +9,14 @@ const VISION_BLOCKER_MASK: int = 16
 	set(value):
 		footprint = value
 		_update_geometry()
-@export var surface_color: Color = Color("75654f"):
+
+@export var art_region: Rect2 = Rect2(0.0, 64.0, 96.0, 48.0):
 	set(value):
-		surface_color = value
+		art_region = value
 		_update_geometry()
 
 @onready var _collision_shape: CollisionShape2D = $CollisionShape2D
-@onready var _visual: Polygon2D = $Visual
+@onready var _visual: Sprite2D = $Visual
 
 
 func _ready() -> void:
@@ -30,10 +31,4 @@ func _update_geometry() -> void:
 
 	var rectangle: RectangleShape2D = _collision_shape.shape as RectangleShape2D
 	rectangle.size = footprint
-	_visual.polygon = PackedVector2Array([
-		Vector2(-footprint.x * 0.5, -footprint.y * 0.5),
-		Vector2(footprint.x * 0.5, -footprint.y * 0.5),
-		Vector2(footprint.x * 0.5, footprint.y * 0.5),
-		Vector2(-footprint.x * 0.5, footprint.y * 0.5),
-	])
-	_visual.color = surface_color
+	_visual.region_rect = art_region

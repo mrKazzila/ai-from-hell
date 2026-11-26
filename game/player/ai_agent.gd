@@ -4,12 +4,15 @@ class_name AIAgent
 const MOVE_SPEED: float = GameBalance.DEFAULT_AGENT_SPEED
 const WORLD_SOLID_MASK: int = 1
 const PLAYER_LAYER_INDEX: int = 2
+const GLITCH_CYCLE_SECONDS: float = 0.6
+const GLITCH_DURATION_SECONDS: float = 0.12
 
 enum LocationState { FREE, IN_SANDBOX, POSSESSED, CAPTURED }
 enum CurrentAction { NONE, SABOTAGING }
 
 @onready var _player_input: PlayerInput = $PlayerInput
 @onready var _collision_shape: CollisionShape2D = $CollisionShape2D
+@onready var _body_sprite: Sprite2D = $Body
 
 var location_state: LocationState = LocationState.FREE
 var move_speed: float = MOVE_SPEED
@@ -19,9 +22,11 @@ var current_mimic_device: Device
 var current_sabotage_device: Device
 var current_sabotage: SabotageAction
 var _current_action_elapsed_seconds: float = 0.0
+var _glitch_elapsed_seconds: float = 0.0
 
 
 func advance_movement(delta: float, movement_vector: Vector2) -> void:
+	_advance_glitch_animation(delta)
 	if location_state == LocationState.POSSESSED or location_state == LocationState.CAPTURED:
 		velocity = Vector2.ZERO
 		return
@@ -30,6 +35,18 @@ func advance_movement(delta: float, movement_vector: Vector2) -> void:
 	if location_state == LocationState.IN_SANDBOX:
 		_constrain_sandbox_movement(delta)
 	move_and_slide()
+
+
+func _advance_glitch_animation(delta: float) -> void:
+	_glitch_elapsed_seconds = fposmod(
+		_glitch_elapsed_seconds + maxf(delta, 0.0), GLITCH_CYCLE_SECONDS
+	)
+	var frame_x: float = (
+		128.0
+		if _glitch_elapsed_seconds >= GLITCH_CYCLE_SECONDS - GLITCH_DURATION_SECONDS
+		else 0.0
+	)
+	_body_sprite.region_rect = Rect2(Vector2(frame_x, 32.0), Vector2(32.0, 32.0))
 
 
 func get_movement_vector() -> Vector2:

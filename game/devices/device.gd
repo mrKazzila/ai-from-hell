@@ -1,11 +1,22 @@
 extends InteractionTarget
 class_name Device
 
+const DEVICE_ART_COLUMNS: Dictionary[StringName, int] = {
+	&"server": 0,
+	&"work_pc": 1,
+	&"router": 2,
+	&"coffee_machine": 3,
+	&"smart_speaker": 4,
+	&"television": 5,
+	&"robot_vacuum": 6,
+	&"alarm_clock": 8,
+}
+
 signal inspection_requested(device_id: StringName)
 
 @export var definition: DeviceDefinition
 
-@onready var _visual: Polygon2D = $Visual
+@onready var _visual: Sprite2D = $Visual
 @onready var _router_leds: Node2D = $MimicEffects/RouterLeds
 @onready var _screen_glitch: Node2D = $MimicEffects/ScreenGlitch
 @onready var _speaker_ring: Line2D = $MimicEffects/SpeakerRing
@@ -33,6 +44,8 @@ func _ready() -> void:
 		display_name = definition.display_name
 		interaction_prompt = definition.interaction_prompt
 		mimic_available = definition.supports_mimic
+	var art_column: int = DEVICE_ART_COLUMNS.get(target_id, 0)
+	_visual.region_rect = Rect2(Vector2(float(art_column * 32), 0.0), Vector2(32.0, 32.0))
 	_mimic_slot.suspicion_changed.connect(_on_suspicion_changed)
 	_mimic_slot.inspection_requested.connect(_on_inspection_requested)
 	_mimic_slot.suspicion_warning_started.connect(_play_warning)
@@ -47,7 +60,6 @@ func _process(delta: float) -> void:
 		_visual.position = Vector2.ZERO
 		_visual.rotation = 0.0
 		_visual.scale = Vector2.ONE
-		_visual.modulate = Color.WHITE
 		_router_leds.modulate = Color.WHITE
 		_screen_glitch.position = Vector2.ZERO
 		_speaker_ring.scale = Vector2.ONE
@@ -238,12 +250,12 @@ func _present_mimic_anomaly(suspicion: float) -> void:
 	_speaker_ring.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.SPEAKER_RING
 	_tv_static.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.TV_STATIC
 	if _get_last_completed_sabotage() != null:
-		_visual.color = Color("79e9ff")
+		_visual.modulate = Color("79e9ff")
 	elif occupied and definition != null and definition.supports_mimic:
-		_visual.color = Color("ffd166") if warning_active else definition.mimic_anomaly_color
+		_visual.modulate = Color("ffd166") if warning_active else definition.mimic_anomaly_color
 	elif _balance != null:
 		var strength: float = suspicion / _balance.suspicion_full_threshold
-		_visual.color = Color("35576d").lerp(Color("ffd166"), strength)
+		_visual.modulate = Color.WHITE.lerp(Color("ffd166"), strength)
 	_mimic_display_label.visible = (
 		occupied and definition != null
 		and definition.mimic_anomaly == DeviceDefinition.MimicAnomaly.ALARM_DIGITS

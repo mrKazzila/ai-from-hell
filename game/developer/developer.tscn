@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/developer/developer.gd" id="1_developer"]
 [ext_resource type="Script" path="res://game/developer/perception.gd" id="2_perception"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gameplay_atlas.svg" id="3_art"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_developer"]
 radius = 10.0
@@ -11,9 +12,10 @@ collision_layer = 4
 collision_mask = 1
 script = ExtResource("1_developer")
 
-[node name="Body" type="Polygon2D" parent="."]
-polygon = PackedVector2Array(-10, -10, 10, -10, 10, 10, -10, 10)
-color = Color(0.88, 0.35, 0.27, 1)
+[node name="Body" type="Sprite2D" parent="."]
+texture = ExtResource("3_art")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
 
 [node name="Direction" type="Polygon2D" parent="."]
 polygon = PackedVector2Array(-3, -5, 3, -5, 0, -13)
