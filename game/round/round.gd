@@ -4,7 +4,7 @@ class_name RoundController
 const SANDBOX_EXIT_TARGET_ID: StringName = &"sandbox_exit"
 const CAPTURE_RETURN_PRESENTATION_TIMEOUT_SECONDS: float = 10.0
 
-signal anger_changed(value: int, tier: AngerMeter.Tier)
+signal anger_changed(value: int, tier: DifficultyProfile.Tier)
 signal final_hunt_started(duration: float)
 signal sabotage_completed(device_id: StringName, action_id: StringName)
 signal detection_changed(detected: bool)
@@ -31,6 +31,7 @@ var _capture_return_elapsed_seconds: float = 0.0
 var _owns_pause: bool = false
 var _detected: bool = false
 var _highlighted_targets: Array[InteractionTarget] = []
+var _round_initialized: bool = false
 
 func _ready() -> void:
 	final_hunt_started.connect(_house.start_final_hunt_presentation)
@@ -46,9 +47,13 @@ func _ready() -> void:
 
 
 func start_round() -> void:
-	if phase != Phase.READY:
+	if phase != Phase.READY or _round_initialized:
 		return
 
+	_round_initialized = true
+	_agent.move_speed = _house.balance.agent_speed
+	anger_meter.balance = _house.balance
+	round_rules.balance = _house.balance
 	_agent.global_position = _house.get_sandbox_entry_point().global_position
 	_agent.confine_to_sandbox(_house.get_sandbox_bounds())
 	_developer.start_at(
@@ -57,10 +62,8 @@ func start_round() -> void:
 		_house.balance,
 		_house.get_devices()
 	)
-	phase = Phase.ACTIVE
 	round_clock.configure(_house.balance)
-	round_clock.start_round()
-	_sync_hud()
+	_try_activate_round()
 
 
 func deactivate() -> void:
@@ -71,7 +74,19 @@ func deactivate() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if phase == Phase.READY and not _try_activate_round():
+		return
 	advance_gameplay(delta)
+
+
+func _try_activate_round() -> bool:
+	if phase != Phase.READY or not _developer.is_navigation_ready():
+		return false
+
+	phase = Phase.ACTIVE
+	round_clock.start_round()
+	_sync_hud()
+	return true
 
 
 func _process(_delta: float) -> void:
@@ -128,7 +143,7 @@ func advance_gameplay(delta: float) -> void:
 
 	var sandbox_expired: bool = _sandbox.advance(delta)
 	var mimic_expired: bool = false
-	var berserk_active: bool = anger_meter.get_tier(_house.balance) == AngerMeter.Tier.BERSERK
+	var berserk_active: bool = anger_meter.get_tier(_house.balance) == DifficultyProfile.Tier.BERSERK
 	for device: Device in _house.get_devices():
 		var device_expired: bool = device.advance_mimic(delta, berserk_active)
 		if device == _agent.current_mimic_device:
@@ -136,9 +151,10 @@ func advance_gameplay(delta: float) -> void:
 	var sandbox_transition_completed: bool = false
 	if sandbox_expired:
 		sandbox_transition_completed = _relocate_from_sandbox()
-	if mimic_expired:
-		_force_mimic_exit()
-	var transition_deadline_reached: bool = (sandbox_expired and sandbox_transition_completed) or mimic_expired
+	var mimic_transition_completed: bool = mimic_expired and _force_mimic_exit()
+	var transition_deadline_reached: bool = (
+		(sandbox_expired and sandbox_transition_completed) or mimic_transition_completed
+	)
 	var interaction_intent: StringName = &"" if transition_deadline_reached else _agent.get_interaction_intent()
 	var movement_vector: Vector2 = (
 		_agent.get_movement_vector()
@@ -275,15 +291,15 @@ func _advance_sabotage(delta: float) -> void:
 	_agent.finish_current_action()
 	var started_final_hunt: bool = anger_meter.add_anger(active_action.anger_gain)
 	_developer.set_difficulty_profile(_house.balance.get_difficulty_profile(anger_meter.value))
+	_developer.report_noise(
+		active_device.target_id, active_device.global_position, active_action.noise_level
+	)
 	if started_final_hunt and round_clock.start_final_hunt():
 		phase = Phase.FINAL_HUNT
 		_apply_berserk_to_active_mimic()
 		final_hunt_started.emit(round_clock.final_hunt_seconds_remaining)
 	anger_changed.emit(anger_meter.value, anger_meter.get_tier(_house.balance))
 	sabotage_completed.emit(active_device.target_id, active_action.action_id)
-	_developer.report_noise(
-		active_device.target_id, active_device.global_position, active_action.noise_level
-	)
 
 
 func _is_sabotage_available() -> bool:
@@ -385,7 +401,7 @@ func _enter_mimic(device: Device) -> bool:
 
 
 func _leave_mimic() -> bool:
-	return _exit_mimic_to_safe_position(false)
+	return _exit_mimic_to_safe_position()
 
 
 func _force_mimic_exit() -> bool:
@@ -393,14 +409,11 @@ func _force_mimic_exit() -> bool:
 	return _exit_mimic_to_safe_position(true)
 
 
-func _exit_mimic_to_safe_position(include_emergency_exit: bool) -> bool:
+func _exit_mimic_to_safe_position(include_local_fallback: bool = false) -> bool:
 	var device: Device = _agent.current_mimic_device
 	if device == null:
 		return false
-	var exit_positions: Array[Vector2] = device.get_mimic_exit_positions()
-	if include_emergency_exit:
-		exit_positions.append(_house.get_emergency_exit_point().global_position)
-	for exit_position: Vector2 in exit_positions:
+	for exit_position: Vector2 in device.get_mimic_exit_positions(include_local_fallback):
 		if not _agent.exit_mimic(exit_position):
 			continue
 		agent_location_changed.emit(_agent.location_state, device.target_id)
@@ -514,8 +527,10 @@ func _is_gameplay_active() -> bool:
 func _sync_hud() -> void:
 	if round_result != null:
 		return
-	var anger_tier: AngerMeter.Tier = anger_meter.get_tier(_house.balance)
+	var anger_tier: DifficultyProfile.Tier = anger_meter.get_tier(_house.balance)
 	var state: RoundHUDState = RoundHUDState.new()
+	state.win_threshold = _house.balance.win_threshold
+	state.max_anger = _house.balance.max_anger
 	var interaction_target: InteractionTarget = get_nearest_target(InteractionTarget.INTERACT_ACTION)
 	var mimic_target: InteractionTarget = get_nearest_target(InteractionTarget.MIMIC_ACTION)
 	var mimic_device: Device = _agent.current_mimic_device
@@ -537,7 +552,7 @@ func _sync_hud() -> void:
 	state.sandbox_seconds_remaining = _sandbox.get_remaining_seconds()
 	state.sandbox_cooldown_seconds_remaining = _sandbox.get_cooldown_remaining_seconds()
 	state.mimic_seconds_remaining = (
-		mimic_device.get_mimic_remaining_seconds(anger_tier == AngerMeter.Tier.BERSERK)
+		mimic_device.get_mimic_remaining_seconds(anger_tier == DifficultyProfile.Tier.BERSERK)
 		if mimic_device != null
 		else -1.0
 	)

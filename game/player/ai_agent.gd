@@ -1,7 +1,7 @@
 extends CharacterBody2D
 class_name AIAgent
 
-const MOVE_SPEED: float = 120.0
+const MOVE_SPEED: float = GameBalance.DEFAULT_AGENT_SPEED
 const WORLD_SOLID_MASK: int = 1
 const PLAYER_LAYER_INDEX: int = 2
 
@@ -12,6 +12,7 @@ enum CurrentAction { NONE, SABOTAGING }
 @onready var _collision_shape: CollisionShape2D = $CollisionShape2D
 
 var location_state: LocationState = LocationState.FREE
+var move_speed: float = MOVE_SPEED
 var sandbox_bounds: Rect2
 var current_action: CurrentAction = CurrentAction.NONE
 var current_mimic_device: Device
@@ -25,7 +26,7 @@ func advance_movement(delta: float, movement_vector: Vector2) -> void:
 		velocity = Vector2.ZERO
 		return
 
-	velocity = movement_vector * MOVE_SPEED
+	velocity = movement_vector * move_speed
 	if location_state == LocationState.IN_SANDBOX:
 		_constrain_sandbox_movement(delta)
 	move_and_slide()
@@ -138,16 +139,12 @@ func enter_mimic(device: Device) -> bool:
 		location_state != LocationState.FREE
 		or device == null
 		or not can_occupy_position(device.global_position)
+		or not device.has_safe_mimic_exit(self)
 		or not device.enter_mimic()
 	):
 		return false
 
-	global_position = device.global_position
-	current_mimic_device = device
-	location_state = LocationState.POSSESSED
-	visible = false
-	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
-	velocity = Vector2.ZERO
+	_set_possessed(device)
 	return true
 
 
@@ -161,13 +158,17 @@ func relocate_from_sandbox_to_mimic(device: Device) -> bool:
 		return false
 
 	sandbox_bounds = Rect2()
+	_set_possessed(device)
+	return true
+
+
+func _set_possessed(device: Device) -> void:
 	current_mimic_device = device
 	location_state = LocationState.POSSESSED
 	global_position = device.global_position
 	visible = false
 	set_collision_layer_value(PLAYER_LAYER_INDEX, false)
 	velocity = Vector2.ZERO
-	return true
 
 
 func exit_mimic(exit_position: Vector2) -> bool:

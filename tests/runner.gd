@@ -44,6 +44,7 @@ func _run_tests() -> void:
 	await _run_test("player input exposes interaction intent", Callable(self, "_test_interaction_intent_api"))
 	await _run_test("interaction selection respects distance and action", Callable(self, "_test_interaction_selection"))
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
+	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
 	await _run_test("Developer starts at its work point", Callable(self, "_test_developer_work_start"))
 	await _run_test("Developer patrols and returns to Work", Callable(self, "_test_developer_patrol_route"))
 	await _run_test("DeveloperBrain accepts value-only patrol observations", Callable(self, "_test_developer_brain_value_inputs"))
@@ -84,7 +85,7 @@ func _run_tests() -> void:
 	await _run_test("Mimic hides and releases the AI", Callable(self, "_test_mimic_entry_exit"))
 	await _run_test("Mimic enforces stay and re-entry limits", Callable(self, "_test_mimic_temporal_limits"))
 	await _run_test("Mimic forced exit uses a safe fallback", Callable(self, "_test_mimic_forced_exit_fallback"))
-	await _run_test("Mimic forced exit uses the House emergency point when both exits are blocked", Callable(self, "_test_mimic_forced_exit_emergency"))
+	await _run_test("Mimic forced exit stays local when both markers are blocked", Callable(self, "_test_mimic_forced_exit_emergency"))
 	await _run_test("MimicSlot supports a shorter profile without resetting elapsed time", Callable(self, "_test_mimic_berserk_limits"))
 	await _run_test("Mimic suspicion warns, requests inspection once, and decays", Callable(self, "_test_mimic_suspicion"))
 	await _run_test("Mimic transitions publish confirmed Round location events", Callable(self, "_test_mimic_location_events"))
@@ -261,6 +262,22 @@ func _test_round_contains_house() -> void:
 	await process_frame
 
 
+func _test_round_waits_for_navigation() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	var initial_session_time: float = round.round_clock.session_seconds_remaining
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	_check_bool("Round remains Ready while navigation is synchronizing", round.phase == RoundController.Phase.READY, true)
+	_check_bool("Session Timer does not start before navigation is ready", not round.round_clock.is_running, true)
+	round.advance_gameplay(1.0)
+	_check_float("Ready phase does not consume session time", round.round_clock.session_seconds_remaining, initial_session_time, 0.0001)
+	_check_bool("navigation map synchronizes", await _wait_for_developer_navigation(developer), true)
+	await _wait_physics_frames(1)
+	_check_bool("Round becomes Active after navigation is synchronized", round.phase == RoundController.Phase.ACTIVE, true)
+	_check_bool("Session Timer starts with the active round", round.round_clock.is_running, true)
+	await _round_cleanup(round)
+
+
 func _test_developer_work_start() -> void:
 	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
 	root.add_child(round)
@@ -284,7 +301,7 @@ func _test_developer_patrol_route() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("patrol setup waits for the active Round", await _wait_for_round_active(round), true)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
 	var navigation_agent: NavigationAgent2D = developer.get_node("NavigationAgent2D") as NavigationAgent2D
@@ -460,7 +477,7 @@ func _test_developer_brain_unreachable_investigation() -> void:
 func _test_noise_hearing_radius() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("noise setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	developer.global_position = Vector2(100.0, 100.0)
@@ -495,7 +512,7 @@ func _test_noise_hearing_radius() -> void:
 func _test_noise_selection_is_deferred() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("deferred-noise setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
@@ -521,13 +538,35 @@ func _test_noise_selection_is_deferred() -> void:
 	round.advance_gameplay(0.0)
 	_check_bool("next NPC step selects the heard noise", developer.brain.state == DeveloperBrain.State.INVESTIGATE, true)
 	_check_vector("deferred noise preserves its source position", developer.brain.current_target_position, Vector2(140.0, 100.0))
+	var house: House = round.get_node("House") as House
+	var device: Device = house.get_devices()[0]
+	agent.visible = false
+	developer.global_position = Vector2(100.0, 100.0)
+	developer.brain.start(
+		house.get_developer_start_point().global_position,
+		[],
+		house.balance.get_difficulty_profile(0.0)
+	)
+	_check_bool(
+		"noise is queued before the next-step anomaly is observed",
+		developer.report_noise(&"older_noise", Vector2(140.0, 100.0), GameBalance.NoiseLevel.HIGH),
+		true
+	)
+	developer.handle_anomaly(device)
+	var anomaly_position: Vector2 = device.get_inspection_position()
+	developer.advance_step(0.0, agent)
+	_check_vector(
+		"a delayed older noise cannot replace the newer anomaly target",
+		developer.brain.current_target_position,
+		anomaly_position
+	)
 	await _round_cleanup(round)
 
 
 func _test_developer_refreshes_navigation_after_chase() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(30)
+	_check_bool("navigation-refresh setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
@@ -554,12 +593,12 @@ func _test_developer_refreshes_navigation_after_chase() -> void:
 func _test_difficulty_profiles() -> void:
 	var balance: GameBalance = load("res://game/config/default_balance.tres") as GameBalance
 	var expected_anger_thresholds: Array[float] = [0.0, 25.0, 50.0, 75.0, 100.0]
-	var expected_anger_tiers: Array[int] = [
-		AngerMeter.Tier.CALM,
-		AngerMeter.Tier.ANNOYED,
-		AngerMeter.Tier.SUSPICIOUS,
-		AngerMeter.Tier.FURIOUS,
-		AngerMeter.Tier.BERSERK,
+	var expected_anger_tiers: Array[DifficultyProfile.Tier] = [
+		DifficultyProfile.Tier.CALM,
+		DifficultyProfile.Tier.ANNOYED,
+		DifficultyProfile.Tier.SUSPICIOUS,
+		DifficultyProfile.Tier.FURIOUS,
+		DifficultyProfile.Tier.BERSERK,
 	]
 	var expected_speed_multipliers: Array[float] = [0.55, 0.65, 0.75, 0.85, 0.95]
 	var expected_chase_multipliers: Array[float] = [0.8, 0.85, 0.9, 0.95, 1.0]
@@ -568,7 +607,8 @@ func _test_difficulty_profiles() -> void:
 	_check_bool("GameBalance defines exactly five difficulty profiles", balance.difficulty_profiles.size() == 5, true)
 	for index: int in range(balance.difficulty_profiles.size()):
 		var profile: DifficultyProfile = balance.difficulty_profiles[index]
-		_check_float("profile anger threshold %d" % index, profile.anger_min, expected_anger_thresholds[index], 0.0)
+		var threshold: float = balance.win_threshold if profile.is_berserk() else profile.anger_min
+		_check_float("profile anger threshold %d" % index, threshold, expected_anger_thresholds[index], 0.0)
 		_check_float("profile movement speed %d" % index, profile.move_speed_multiplier, expected_speed_multipliers[index], 0.0)
 		_check_float("profile chase speed %d" % index, profile.chase_speed_multiplier, expected_chase_multipliers[index], 0.0)
 		_check_float("profile patrol interval %d" % index, profile.patrol_interval, expected_patrol_intervals[index], 0.0)
@@ -600,11 +640,25 @@ func _test_difficulty_profiles() -> void:
 	brain.reach_target()
 	brain.reach_target()
 	_check_bool("Berserk continues patrolling instead of returning to Work", brain.state == DeveloperBrain.State.PATROL, true)
+	var custom: GameBalance = balance.duplicate() as GameBalance
+	custom.win_threshold = 90
+	custom.max_anger = 110
+	var meter: AngerMeter = AngerMeter.new()
+	meter.balance = custom
+	var rules: RoundRules = RoundRules.new()
+	rules.balance = custom
+	_check_bool("custom threshold does not activate Berserk early", meter.add_anger(89), false)
+	_check_bool("custom threshold starts Final Hunt", meter.add_anger(1), true)
+	_check_bool("custom threshold selects Berserk for NPC and Mimic", custom.get_difficulty_profile(meter.value).is_berserk() and meter.get_tier(custom) == DifficultyProfile.Tier.BERSERK, true)
+	_check_bool("custom threshold allows ordinary victory", rules.resolve_outcome(meter.value, false, true, 2) == RoundResult.Outcome.AI_WINS, true)
+	_check_bool("custom maximum does not restart Final Hunt", meter.add_anger(30), false)
+	_check_bool("custom maximum caps anger and allows perfect victory", meter.value == 110 and rules.resolve_outcome(meter.value, false, true, 8) == RoundResult.Outcome.PERFECT_WIN, true)
 
 
 func _test_developer_corner_navigation() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
+	_check_bool("corner-navigation setup waits for the active Round", await _wait_for_round_active(round), true)
 	await _wait_physics_frames(30)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
@@ -648,7 +702,7 @@ func _test_developer_corner_navigation() -> void:
 func _test_developer_pause() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("pause setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	round.advance_gameplay(10.0)
@@ -667,7 +721,7 @@ func _test_developer_pause() -> void:
 func _test_developer_unreachable_target() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("unreachable-target setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
@@ -776,9 +830,9 @@ func _test_round_rules() -> void:
 func _test_round_timeouts() -> void:
 	var session_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	_configure_round_timers(session_round, 0.25, 25.0)
-	session_round.set_physics_process(false)
 	root.add_child(session_round)
-	await _wait_physics_frames(2)
+	_check_bool("deadline setup waits for the active Round", await _wait_for_round_active(session_round), true)
+	session_round.set_physics_process(false)
 	var finished_results: Array[RoundResult] = []
 	session_round.round_finished.connect(
 		func(result: RoundResult) -> void:
@@ -849,9 +903,9 @@ func _test_round_timeouts() -> void:
 
 	var simultaneous_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	_configure_round_timers(simultaneous_round, 0.25, 0.25)
-	simultaneous_round.set_physics_process(false)
 	root.add_child(simultaneous_round)
-	await _wait_physics_frames(2)
+	_check_bool("simultaneous-deadline setup waits for the active Round", await _wait_for_round_active(simultaneous_round), true)
+	simultaneous_round.set_physics_process(false)
 	simultaneous_round.anger_meter.value = AngerMeter.WIN_THRESHOLD
 	simultaneous_round.phase = RoundController.Phase.FINAL_HUNT
 	simultaneous_round.round_clock.start_final_hunt()
@@ -865,10 +919,11 @@ func _test_round_timeouts() -> void:
 	await _round_cleanup(simultaneous_round)
 
 	var entry_round: RoundController = ROUND_SCENE.instantiate() as RoundController
-	_configure_round_timers(entry_round, 0.0, 25.0)
+	_configure_round_timers(entry_round, 0.25, 25.0)
 	root.add_child(entry_round)
+	_check_bool("expired-session setup waits for the active Round", await _wait_for_round_active(entry_round), true)
 	entry_round.set_physics_process(false)
-	await _wait_physics_frames(2)
+	entry_round.advance_gameplay(0.25)
 	var agent: AIAgent = entry_round.get_node("Actors/AIAgent") as AIAgent
 	var sandbox_exit: InteractionTarget = entry_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
 	_check_bool(
@@ -889,8 +944,8 @@ func _test_round_timeouts() -> void:
 	var final_entry_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	_configure_round_timers(final_entry_round, 360.0, 0.0)
 	root.add_child(final_entry_round)
+	_check_bool("expired-Final-Hunt setup waits for the active Round", await _wait_for_round_active(final_entry_round), true)
 	final_entry_round.set_physics_process(false)
-	await _wait_physics_frames(2)
 	var final_entry_agent: AIAgent = final_entry_round.get_node("Actors/AIAgent") as AIAgent
 	var final_sandbox_exit: InteractionTarget = final_entry_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
 	_check_bool(
@@ -1062,14 +1117,14 @@ func _test_anger_meter() -> void:
 	_check_bool("first threshold crossing starts Final Hunt", anger_meter.add_anger(1), true)
 	_check_bool("later anger does not restart Final Hunt", not anger_meter.add_anger(15), true)
 	_check_bool("anger is capped at 115", anger_meter.value == 115, true)
-	_check_bool("anger tier changes to Berserk", anger_meter.get_tier(balance) == AngerMeter.Tier.BERSERK, true)
+	_check_bool("anger tier changes to Berserk", anger_meter.get_tier(balance) == DifficultyProfile.Tier.BERSERK, true)
 	var annoyed_profile: DifficultyProfile = balance.difficulty_profiles[1]
 	var original_annoyed_threshold: float = annoyed_profile.anger_min
 	annoyed_profile.anger_min = 20.0
 	anger_meter.value = 22
 	_check_bool(
 		"HUD tier follows the Resource threshold used by NPC behavior",
-		anger_meter.get_tier(balance) == AngerMeter.Tier.ANNOYED,
+		anger_meter.get_tier(balance) == DifficultyProfile.Tier.ANNOYED,
 		true
 	)
 	annoyed_profile.anger_min = original_annoyed_threshold
@@ -1192,7 +1247,7 @@ func _test_sandbox_start_and_escape() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("Sandbox-escape setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var house: House = round.get_node("House") as House
 	var interaction_prompt: Label = round.get_node("Interface/HUD/InteractionPrompt") as Label
@@ -1222,6 +1277,12 @@ func _test_sandbox_start_and_escape() -> void:
 	_check_bool("E changes state to Free", not agent.is_in_sandbox(), true)
 	_check_vector("E uses the clear exit point", agent.global_position, house.get_sandbox_exit_point().global_position)
 	_check_bool("objective changes after escape", objective_label.text == "Enrage the Developer", true)
+	var visible_objectives: Array[String] = []
+	for child: Node in round.get_node("Interface/HUD").find_children("*", "Label", true, false):
+		var label: Label = child as Label
+		if label.is_visible_in_tree() and label.text in ["Escape the Sandbox", "Enrage the Developer"]:
+			visible_objectives.append(label.text)
+	_check_bool("HUD displays exactly one objective after real Sandbox escape", visible_objectives == ["Enrage the Developer"], true)
 	round.queue_free()
 	await process_frame
 	_release_input_actions()
@@ -1240,7 +1301,7 @@ func _test_sandbox_escape_fallback() -> void:
 	blocker.add_child(blocker_shape)
 	house.add_child(blocker)
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("Sandbox-fallback setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	agent.global_position = exit_target.global_position
@@ -1278,7 +1339,7 @@ func _test_sandbox_escape_blocked() -> void:
 		blocker.add_child(blocker_shape)
 		house.add_child(blocker)
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("blocked-Sandbox-exit setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	agent.global_position = exit_target.global_position
@@ -1489,7 +1550,7 @@ func _test_device_interaction() -> void:
 	await process_frame
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("device-interaction setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
@@ -1648,7 +1709,7 @@ func _test_sabotage_cancel_and_complete() -> void:
 	_check_bool("RoundController accepts second sabotage", round.request_interaction(), true)
 	round.advance_gameplay(0.5)
 	_check_bool("second action brings temporary catalog to 100 percent", round.get_anger() == 100, true)
-	_check_bool("crossing 100 immediately applies Berserk DifficultyProfile", developer.difficulty_profile.anger_min == 100.0, true)
+	_check_bool("crossing 100 immediately applies Berserk DifficultyProfile", developer.difficulty_profile.is_berserk(), true)
 	_check_bool("threshold does not finish the Round automatically", round.round_result == null, true)
 	_check_bool("threshold enters Final Hunt phase once", round.phase == RoundController.Phase.FINAL_HUNT, true)
 	_check_bool("Final Hunt is announced exactly once", _final_hunt_durations.size() == 1, true)
@@ -1851,16 +1912,23 @@ func _test_mimic_forced_exit_emergency() -> void:
 			House.WORLD_SOLID_MASK
 		)
 	var emergency_exit: Marker2D = house.get_node_or_null("SpawnPoints/EmergencyExit") as Marker2D
+	_make_world_blocker(house, house.to_local(emergency_exit.global_position), Vector2(16.0, 16.0), House.WORLD_SOLID_MASK)
 	_check_bool("Mimic entry succeeds with blocked exits", round.request_mimic(), true)
 	await _wait_physics_frames(2)
 	round.advance_gameplay(15.0)
 	_check_bool("blocked Mimic exits still force AI to Free", agent.location_state == AIAgent.LocationState.FREE, true)
 	_check_bool(
-		"Mimic deadline uses the checked House emergency point",
-		emergency_exit != null and agent.global_position == emergency_exit.global_position,
+		"blocked authored exits fall back to a safe point beside the same Device",
+		agent.global_position.distance_to(device.global_position) <= 64.0
+			and (emergency_exit == null or agent.global_position != emergency_exit.global_position),
 		true
 	)
-	_check_bool("emergency Mimic exit is physically safe", agent.can_occupy_position(agent.global_position), true)
+	_check_bool("local forced-exit point passes the physical occupancy check", agent.can_occupy_position(agent.global_position), true)
+	var position_before_movement: Vector2 = agent.global_position
+	Input.action_press(&"move_right")
+	round.advance_gameplay(0.1)
+	Input.action_release(&"move_right")
+	_check_bool("AI regains movement after forced Mimic exit", agent.global_position != position_before_movement, true)
 	await _round_cleanup(round)
 
 
@@ -2101,7 +2169,7 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 func _test_capture_notification_pause() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("capture-notification setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
 	agent.global_position = exit_target.global_position
@@ -2127,11 +2195,10 @@ func _test_capture_notification_pause() -> void:
 func _test_capture_return_presentation() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("capture-presentation setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
-	_check_bool("capture presentation has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
 	round.set_physics_process(false)
 	var finished_events: Array[RoundResult] = []
 	var capture_event_reentered_presentation: Array[bool] = []
@@ -2203,11 +2270,10 @@ func _test_capture_return_fallback() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("capture-fallback setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
-	_check_bool("fallback setup has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
 	round.set_physics_process(false)
 	var exit_point: Marker2D = house.get_sandbox_exit_point()
 	var finished_events: Array[RoundResult] = []
@@ -2228,11 +2294,10 @@ func _test_developer_return_to_work() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("return-to-work setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
-	_check_bool("return-to-work setup has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
 	round.set_physics_process(false)
 	var last_known_position: Vector2 = Vector2(224.0, 112.0)
 	_check_bool("return-to-work setup releases AI from Sandbox", agent.release_from_sandbox(last_known_position), true)
@@ -2275,7 +2340,7 @@ func _test_witnessed_sandbox_entry() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("witnessed-entry setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
@@ -2301,7 +2366,7 @@ func _test_witnessed_sandbox_entry() -> void:
 
 	var hidden_entry_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(hidden_entry_round)
-	await _wait_physics_frames(2)
+	_check_bool("unwitnessed-entry setup waits for the active Round", await _wait_for_round_active(hidden_entry_round), true)
 	hidden_entry_round.set_physics_process(false)
 	var hidden_agent: AIAgent = hidden_entry_round.get_node("Actors/AIAgent") as AIAgent
 	var hidden_developer: Developer = hidden_entry_round.get_node("Actors/Developer") as Developer
@@ -2330,7 +2395,7 @@ func _test_witnessed_sandbox_entry() -> void:
 func _test_developer_perception() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("perception setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
@@ -2394,7 +2459,7 @@ func _test_developer_capture() -> void:
 	_release_input_actions()
 	var sandbox_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(sandbox_round)
-	await _wait_physics_frames(2)
+	_check_bool("Sandbox-capture setup waits for the active Round", await _wait_for_round_active(sandbox_round), true)
 	sandbox_round.set_physics_process(false)
 	var sandbox_agent: AIAgent = sandbox_round.get_node("Actors/AIAgent") as AIAgent
 	var sandbox_developer: Developer = sandbox_round.get_node("Actors/Developer") as Developer
@@ -2410,7 +2475,7 @@ func _test_developer_capture() -> void:
 
 	var clear_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(clear_round)
-	await _wait_physics_frames(2)
+	_check_bool("direct-capture setup waits for the active Round", await _wait_for_round_active(clear_round), true)
 	clear_round.set_physics_process(false)
 	var clear_agent: AIAgent = clear_round.get_node("Actors/AIAgent") as AIAgent
 	var clear_developer: Developer = clear_round.get_node("Actors/Developer") as Developer
@@ -2436,7 +2501,7 @@ func _test_developer_capture() -> void:
 	for blocker_layer: int in [House.WORLD_SOLID_MASK, House.VISION_BLOCKER_MASK]:
 		var blocked_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 		root.add_child(blocked_round)
-		await _wait_physics_frames(2)
+		_check_bool("blocked-capture setup waits for the active Round", await _wait_for_round_active(blocked_round), true)
 		blocked_round.set_physics_process(false)
 		var blocked_agent: AIAgent = blocked_round.get_node("Actors/AIAgent") as AIAgent
 		var blocked_house: House = blocked_round.get_node("House") as House
@@ -2463,13 +2528,13 @@ func _test_developer_capture() -> void:
 func _test_round_restart() -> void:
 	var app: App = APP_SCENE.instantiate() as App
 	root.add_child(app)
-	await _wait_physics_frames(2)
 	var screen_container: Node = app.get_node("ScreenContainer")
 	_check_bool("App creates one Round", screen_container.get_child_count() == 1, true)
 	if screen_container.get_child_count() != 1:
 		app.queue_free()
 		return
 	var old_round: RoundController = screen_container.get_child(0) as RoundController
+	_check_bool("restart setup waits for the active Round", await _wait_for_round_active(old_round), true)
 	old_round.set_physics_process(false)
 	var old_agent: AIAgent = old_round.get_node("Actors/AIAgent") as AIAgent
 	var old_exit: InteractionTarget = old_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
@@ -2525,13 +2590,14 @@ func _test_round_restart() -> void:
 
 func _wait_for_app_round(app: App) -> void:
 	_check_bool("App creates one Round", app.get_node("ScreenContainer").get_child_count() == 1, true)
-	await _wait_physics_frames(2)
+	if app.get_node("ScreenContainer").get_child_count() == 1:
+		var round: RoundController = app.get_node("ScreenContainer").get_child(0) as RoundController
+		_check_bool("App Round waits for navigation before activation", await _wait_for_round_active(round), true)
 
 
 func _finish_captured_round(round: RoundController) -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
-	var developer: Developer = round.get_node("Actors/Developer") as Developer
-	_check_bool("result setup has a ready Developer navigation map", await _wait_for_developer_navigation(developer), true)
+	_check_bool("result setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	_check_bool("result setup releases AI from Sandbox", agent.release_from_sandbox(Vector2(336.0, 160.0)), true)
 	round.notify_agent_captured()
@@ -2733,7 +2799,7 @@ func _test_round_action_hud() -> void:
 func _test_round_hud_indicators() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("HUD setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var hud: Control = round.get_node("Interface/HUD") as Control
 	var house: House = round.get_node("House") as House
@@ -2821,11 +2887,12 @@ func _test_round_hud_indicators() -> void:
 		cage_outline.width > initial_cage_width,
 		true
 	)
-	house.set_process(false)
+	var sandbox: Sandbox = house.get_sandbox()
+	sandbox.set_process(false)
 	var cage_width_at_start: float = cage_outline.width
-	house._process(0.15)
+	sandbox._process(0.15)
 	var cage_width_after_first_step: float = cage_outline.width
-	house._process(0.25)
+	sandbox._process(0.25)
 	var cage_width_after_second_step: float = cage_outline.width
 	_check_bool(
 		"Sandbox accent changes over multiple animation steps",
@@ -2972,7 +3039,7 @@ func _test_round_pause_controls() -> void:
 func _test_round_pause_guards() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("pause-guard setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var device: Device = round.get_node("House/InteractionTargets/TestDevice") as Device
@@ -3001,7 +3068,7 @@ func _test_round_pause_guards() -> void:
 func _test_round_pause_local_timers() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("local-timer pause setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var house: House = round.get_node("House") as House
 	var sandbox: Sandbox = house.get_sandbox()
@@ -3147,14 +3214,14 @@ func _test_spawn_points_fit_agent() -> void:
 		true
 	)
 	camera.zoom = Vector2(2.0, 2.0)
-	await physics_frame
+	camera.force_update_scroll()
 	_check_bool(
 		"viewport validation detects camera zoom cropping House geometry",
 		not _house_visuals_fit_viewport(house, viewport),
 		true
 	)
 	camera.zoom = Vector2.ONE
-	await physics_frame
+	camera.force_update_scroll()
 	var sandbox_cell: Polygon2D = house.get_node("Sandbox/Cell") as Polygon2D
 	sandbox_cell.position.x += 1200.0
 	_check_bool(
@@ -3314,7 +3381,7 @@ func _record_action_target(_action: StringName, target_id: StringName) -> void:
 
 func _prepare_round_at_device(round: RoundController) -> Device:
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("device setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
@@ -3376,12 +3443,13 @@ func _measure_distance(horizontal_action: StringName, vertical_action: StringNam
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await process_frame
+	_check_bool("movement sample waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
-	var start_position: Vector2 = agent.global_position
 	Input.action_press(horizontal_action)
 	if vertical_action != &"":
 		Input.action_press(vertical_action)
+	await physics_frame
+	var start_position: Vector2 = agent.global_position
 	await _wait_physics_frames(PHYSICS_FRAMES_PER_SAMPLE)
 	var distance: float = agent.global_position.distance_to(start_position)
 	_check_float("movement speed", agent.velocity.length(), AIAgent.MOVE_SPEED, 0.01)
@@ -3395,6 +3463,14 @@ func _measure_distance(horizontal_action: StringName, vertical_action: StringNam
 func _wait_physics_frames(frame_count: int) -> void:
 	for _frame_index in range(frame_count):
 		await physics_frame
+
+
+func _wait_for_round_active(round: RoundController) -> bool:
+	for _frame_index: int in range(120):
+		if round.phase == RoundController.Phase.ACTIVE:
+			return true
+		await physics_frame
+	return round.phase == RoundController.Phase.ACTIVE
 
 
 func _wait_for_developer_navigation(developer: Developer) -> bool:

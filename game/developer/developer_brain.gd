@@ -6,6 +6,7 @@ enum State { WORK, PATROL, INVESTIGATE, INSPECT, CHASE, CAPTURE }
 var state: State = State.WORK
 var current_target_position: Vector2
 var inspection_device_id: StringName
+var base_move_speed: float = GameBalance.DEFAULT_AGENT_SPEED
 
 var _difficulty_profile: DifficultyProfile
 var _work_position: Vector2
@@ -79,13 +80,20 @@ func observe(target_visible: bool, detection_confirmed: bool, last_known_positio
 func submit_event(
 	kind: InvestigationEvent.Kind,
 	source_id: StringName,
-	source_position: Vector2
+	source_position: Vector2,
+	event_sequence: int = 0
 ) -> bool:
 	if source_id.is_empty() or state == State.CAPTURE:
 		return false
 
-	_event_sequence += 1
+	var assigned_sequence: int = event_sequence
+	if assigned_sequence <= 0:
+		assigned_sequence = reserve_event_sequence()
+	else:
+		_event_sequence = maxi(_event_sequence, assigned_sequence)
 	var event: InvestigationEvent = _find_event(kind, source_id)
+	if event != null and event.sequence > assigned_sequence:
+		return false
 	if event == null:
 		event = InvestigationEvent.new()
 		event.kind = kind
@@ -94,7 +102,7 @@ func submit_event(
 			_remember_behavior()
 		_pending_events.append(event)
 	event.source_position = source_position
-	event.sequence = _event_sequence
+	event.sequence = assigned_sequence
 	if event == _current_event and state == State.INVESTIGATE:
 		current_target_position = source_position
 
@@ -111,6 +119,11 @@ func submit_event(
 	if _current_event == null:
 		_activate_next_event()
 	return true
+
+
+func reserve_event_sequence() -> int:
+	_event_sequence += 1
+	return _event_sequence
 
 
 func choose_task(delta: float) -> Vector2:
@@ -204,7 +217,7 @@ func get_move_speed() -> float:
 		if state == State.CHASE
 		else _difficulty_profile.move_speed_multiplier
 	)
-	return AIAgent.MOVE_SPEED * speed_multiplier
+	return base_move_speed * speed_multiplier
 
 
 func _complete_target(reached: bool) -> void:

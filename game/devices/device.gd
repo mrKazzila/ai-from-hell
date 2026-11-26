@@ -111,12 +111,23 @@ func get_inspection_position() -> Vector2:
 	return _inspect_point.global_position
 
 
-func get_mimic_exit_positions() -> Array[Vector2]:
-	return [_mimic_exit_point.global_position, _mimic_fallback_exit_point.global_position]
+func get_mimic_exit_positions(include_local_fallback: bool = false) -> Array[Vector2]:
+	var exit_positions: Array[Vector2] = [
+		_mimic_exit_point.global_position,
+		_mimic_fallback_exit_point.global_position
+	]
+	if not include_local_fallback:
+		return exit_positions
+	for radius: int in range(24, 65, 8):
+		for direction_index: int in range(8):
+			var angle: float = TAU * float(direction_index) / 8.0
+			exit_positions.append(global_position + Vector2.from_angle(angle) * float(radius))
+	exit_positions.append(global_position)
+	return exit_positions
 
 
 func has_safe_mimic_exit(agent: AIAgent) -> bool:
-	for exit_position: Vector2 in get_mimic_exit_positions():
+	for exit_position: Vector2 in get_mimic_exit_positions(true):
 		if agent.can_occupy_position(exit_position):
 			return true
 	return false

@@ -32,11 +32,10 @@ func present_state(state: RoundHUDState) -> void:
 	_objective_label.visible = not _is_final_hunt_active
 	_anger_label.text = "ANGER %d%%" % state.anger
 	_anger_tier_label.text = _get_tier_name(state.anger_tier)
-	_anger_progress.value = clampf(float(state.anger), 0.0, float(AngerMeter.WIN_THRESHOLD))
-	_overdrive_progress.value = clampf(
-		float(state.anger - AngerMeter.WIN_THRESHOLD), 0.0,
-		float(AngerMeter.MAX_VALUE - AngerMeter.WIN_THRESHOLD)
-	)
+	_anger_progress.max_value = state.win_threshold
+	_overdrive_progress.max_value = state.max_anger - state.win_threshold
+	_anger_progress.value = state.anger
+	_overdrive_progress.value = state.anger - state.win_threshold
 	_set_prompt(_interaction_prompt, state.interaction_prompt)
 	_set_prompt(_mimic_prompt, state.mimic_prompt)
 	_action_label.visible = not state.action_name.is_empty()
@@ -112,15 +111,15 @@ func _process(delta: float) -> void:
 	_final_hunt_sandbox_icon.scale = Vector2.ONE * pulse_scale
 
 
-func _get_tier_name(tier: AngerMeter.Tier) -> String:
+func _get_tier_name(tier: DifficultyProfile.Tier) -> String:
 	match tier:
-		AngerMeter.Tier.ANNOYED:
+		DifficultyProfile.Tier.ANNOYED:
 			return "ANNOYED"
-		AngerMeter.Tier.SUSPICIOUS:
+		DifficultyProfile.Tier.SUSPICIOUS:
 			return "SUSPICIOUS"
-		AngerMeter.Tier.FURIOUS:
+		DifficultyProfile.Tier.FURIOUS:
 			return "FURIOUS"
-		AngerMeter.Tier.BERSERK:
+		DifficultyProfile.Tier.BERSERK:
 			return "BERSERK"
 	return "CALM"
 

@@ -3,6 +3,13 @@ class_name GameBalance
 
 enum NoiseLevel { NONE, LOW, MEDIUM, HIGH }
 
+const DEFAULT_AGENT_SPEED: float = 120.0
+const DEFAULT_WIN_THRESHOLD: int = 100
+const DEFAULT_MAX_ANGER: int = 115
+
+@export var agent_speed: float = DEFAULT_AGENT_SPEED
+@export var win_threshold: int = DEFAULT_WIN_THRESHOLD
+@export var max_anger: int = DEFAULT_MAX_ANGER
 @export var noise_radii: Vector3 = Vector3(96.0, 192.0, 320.0)
 @export var difficulty_profiles: Array[DifficultyProfile] = []
 
@@ -35,8 +42,10 @@ func get_noise_radius(noise_level: NoiseLevel) -> float:
 func get_difficulty_profile(anger: float) -> DifficultyProfile:
 	var selected_profile: DifficultyProfile
 	for profile: DifficultyProfile in difficulty_profiles:
-		if profile.anger_min <= anger and (
-			selected_profile == null or profile.anger_min > selected_profile.anger_min
-		):
+		if profile.is_berserk():
+			if anger >= win_threshold:
+				return profile
+			continue
+		if profile.anger_min <= anger and (selected_profile == null or profile.tier > selected_profile.tier):
 			selected_profile = profile
 	return selected_profile

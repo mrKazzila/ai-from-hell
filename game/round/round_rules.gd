@@ -3,6 +3,8 @@ class_name RoundRules
 
 const REQUIRED_SABOTAGE_COUNT: int = 8
 
+var balance: GameBalance = preload("res://game/config/default_balance.tres")
+
 
 func resolve_outcome(
 	anger: int,
@@ -18,8 +20,8 @@ func resolve_outcome(
 		return RoundResult.Outcome.EMERGENCY_CONTAINMENT
 	if agent_captured:
 		return RoundResult.Outcome.AGENT_CAPTURED
-	if not sandbox_entry_confirmed or anger < AngerMeter.WIN_THRESHOLD:
+	if not sandbox_entry_confirmed or anger < balance.win_threshold:
 		return RoundResult.Outcome.NONE
-	if anger >= AngerMeter.MAX_VALUE and completed_sabotages_count >= REQUIRED_SABOTAGE_COUNT:
+	if anger >= balance.max_anger and completed_sabotages_count >= REQUIRED_SABOTAGE_COUNT:
 		return RoundResult.Outcome.PERFECT_WIN
 	return RoundResult.Outcome.AI_WINS

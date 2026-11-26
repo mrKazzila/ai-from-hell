@@ -36,6 +36,7 @@ func start_at(
 	_inspection_device = null
 	_pending_noise_events.clear()
 	_game_balance = game_balance
+	brain.base_move_speed = game_balance.agent_speed
 	_devices_by_id.clear()
 	for device: Device in devices:
 		_devices_by_id[device.target_id] = device
@@ -73,6 +74,7 @@ func report_noise(
 	event.kind = InvestigationEvent.Kind.NOISE
 	event.source_id = source_id
 	event.source_position = source_position
+	event.sequence = brain.reserve_event_sequence()
 	_pending_noise_events.append(event)
 	return true
 
@@ -196,7 +198,7 @@ func _apply_pending_noise_events() -> void:
 		return
 
 	for event: InvestigationEvent in _pending_noise_events:
-		brain.submit_event(event.kind, event.source_id, event.source_position)
+		brain.submit_event(event.kind, event.source_id, event.source_position, event.sequence)
 	_pending_noise_events.clear()
 	_has_navigation_target = false
 
@@ -247,6 +249,11 @@ func _is_navigation_ready() -> bool:
 
 	_navigation_ready = true
 	return true
+
+
+func is_navigation_ready() -> bool:
+	return _is_navigation_ready()
+
 
 func _update_navigation_target(target_position: Vector2, force_refresh: bool = false) -> void:
 	if (

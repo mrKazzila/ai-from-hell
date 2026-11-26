@@ -17,11 +17,14 @@ var _visit_elapsed_seconds: float = 0.0
 var _cooldown_remaining_seconds: float = 0.0
 var _warning_announced: bool = false
 var _warning_elapsed_seconds: float = 0.0
+var _final_hunt_active: bool = false
+var _final_hunt_elapsed_seconds: float = 0.0
 
 
 func _ready() -> void:
 	_warning_player.stream = ToneGenerator.create_beep(880.0)
 	warning_started.connect(_play_warning)
+	set_process(false)
 
 
 func can_enter(final_hunt: bool) -> bool:
@@ -35,9 +38,7 @@ func begin_visit() -> void:
 	_visit_elapsed_seconds = 0.0
 	_warning_announced = false
 	_warning_elapsed_seconds = 0.0
-	_outline.width = 3.0
-	_outline.default_color = SAFE_COLOR
-	set_process(false)
+	_refresh_outline()
 
 
 func end_visit() -> bool:
@@ -48,9 +49,7 @@ func end_visit() -> bool:
 	_cooldown_remaining_seconds = balance.sandbox_cooldown_seconds
 	_warning_announced = false
 	_warning_elapsed_seconds = 0.0
-	_outline.width = 3.0
-	_outline.default_color = SAFE_COLOR
-	set_process(false)
+	_refresh_outline()
 	return true
 
 
@@ -93,14 +92,31 @@ func is_warning_active() -> bool:
 	return _warning_announced
 
 
-func _process(delta: float) -> void:
-	if not _visit_active or not _warning_announced:
-		return
+func set_final_hunt_accent(active: bool) -> void:
+	_final_hunt_active = active
+	_final_hunt_elapsed_seconds = 0.0
+	_refresh_outline()
 
-	_warning_elapsed_seconds += delta
-	var strength: float = 0.5 + 0.5 * sin(_warning_elapsed_seconds * TAU)
+
+func _process(delta: float) -> void:
+	if _final_hunt_active:
+		_final_hunt_elapsed_seconds += delta
+	elif _warning_announced:
+		_warning_elapsed_seconds += delta
+	_refresh_outline()
+
+
+func _refresh_outline() -> void:
+	var strength: float = 0.0
+	var accent_color: Color = WARNING_COLOR
+	if _final_hunt_active:
+		strength = 0.65 + 0.35 * sin(_final_hunt_elapsed_seconds * TAU)
+		accent_color = Color.WHITE
+	elif _warning_announced:
+		strength = 0.5 + 0.5 * sin(_warning_elapsed_seconds * TAU)
 	_outline.width = lerpf(3.0, 7.0, strength)
-	_outline.default_color = SAFE_COLOR.lerp(WARNING_COLOR, strength)
+	_outline.default_color = SAFE_COLOR.lerp(accent_color, strength)
+	set_process(_final_hunt_active or _warning_announced)
 
 
 func _play_warning() -> void:

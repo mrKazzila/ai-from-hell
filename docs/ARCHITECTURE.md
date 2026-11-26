@@ -240,7 +240,7 @@ flowchart TD
 | AngerMeter | `add_anger(amount: int) -> bool` | Начисление; возвращает признак первого пересечения 100% |
 | RoundRules | `resolve_outcome(...)` | Выбор взаимоисключающего исхода по снимку состояния и событиям кадра |
 | Sandbox | `can_enter(final_hunt: bool) -> bool`, `begin_visit()`, `end_visit()` | Проверка cooldown и учёт визита |
-| DeviceRegistry | `find_relocation_target(origin: Vector2) -> Device` | Ближайшее допустимое укрытие либо `null` |
+| DeviceRegistry (`House` в M3) | `find_relocation_target(origin: Vector2, excluded_device_id: StringName, agent: AIAgent) -> Device` | Ближайшее допустимое укрытие либо `null`. Пустой ID означает отсутствие исключения; агент предоставляет проверку геометрии выхода. |
 | Device | `get_next_sabotage() -> SabotageAction`, `complete_sabotage(action_id: StringName) -> bool` | Получение следующего разрешённого действия и одноразовая фиксация |
 | MimicSlot | `can_enter() -> bool`, `enter()`, `leave()`, `advance(delta: float, berserk: bool)` | Управление занятостью, временем, подозрительностью и cooldown |
 | DeveloperBrain | `observe(...)`, `choose_task(...)` | Выбор задачи на основе доступных наблюдений и конфигурации сложности |

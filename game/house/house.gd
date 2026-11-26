@@ -8,23 +8,10 @@ const VISION_BLOCKER_MASK: int = 16
 
 @onready var _sandbox: Sandbox = $Sandbox
 
-var _final_hunt_active: bool = false
-var _final_hunt_elapsed_seconds: float = 0.0
-
-
 func _ready() -> void:
 	_sandbox.balance = balance
 	for device: Device in get_devices():
 		device.configure(balance)
-	set_process(false)
-
-
-func _process(delta: float) -> void:
-	if not _final_hunt_active:
-		return
-
-	_final_hunt_elapsed_seconds += delta
-	present_sandbox_accent(0.65 + 0.35 * sin(_final_hunt_elapsed_seconds * TAU))
 
 
 func get_sandbox_entry_point() -> Marker2D:
@@ -91,25 +78,12 @@ func get_devices() -> Array[Device]:
 	return devices
 
 
-func present_sandbox_accent(strength: float) -> void:
-	var outline: Line2D = $Sandbox/CageOutline
-	outline.width = lerpf(3.0, 7.0, strength)
-	outline.default_color = Color(0.3, 0.82, 0.91).lerp(Color.WHITE, strength)
-
-
 func start_final_hunt_presentation(_duration: float) -> void:
-	if _final_hunt_active:
-		return
-
-	_final_hunt_active = true
-	_final_hunt_elapsed_seconds = 0.0
-	present_sandbox_accent(1.0)
-	set_process(true)
+	_sandbox.set_final_hunt_accent(true)
 
 
 func stop_final_hunt_presentation(_result: RoundResult) -> void:
-	_final_hunt_active = false
-	set_process(false)
+	_sandbox.set_final_hunt_accent(false)
 
 
 func get_interaction_targets() -> Array[InteractionTarget]:

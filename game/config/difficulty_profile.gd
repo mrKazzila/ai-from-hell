@@ -16,4 +16,4 @@ enum Tier { CALM, ANNOYED, SUSPICIOUS, FURIOUS, BERSERK }
 
 
 func is_berserk() -> bool:
-	return anger_min >= 100.0
+	return tier == Tier.BERSERK
