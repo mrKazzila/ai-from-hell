@@ -360,18 +360,30 @@ func _leave_sandbox() -> bool:
 	if not _agent.is_in_sandbox():
 		return false
 
-	var exit_position: Vector2 = _house.get_sandbox_exit_point().global_position
-	if _agent.can_occupy_position(exit_position):
-		return _release_agent_from_sandbox(exit_position)
+	for exit_position: Vector2 in [
+		_house.get_sandbox_exit_point().global_position,
+		_house.get_sandbox_fallback_exit_point().global_position
+	]:
+		if _release_agent_from_sandbox(exit_position):
+			return true
+	return false
 
-	var fallback_position: Vector2 = _house.get_sandbox_fallback_exit_point().global_position
-	if not _agent.can_occupy_position(fallback_position):
+
+func _is_safe_sandbox_spawn(world_position: Vector2) -> bool:
+	if not _agent.can_occupy_position(world_position):
 		return false
-	return _release_agent_from_sandbox(fallback_position)
+	if world_position.distance_to(_developer.global_position) <= _developer.difficulty_profile.capture_distance:
+		return false
+	# Spawn clearance is separate from movement collision and perception rules.
+	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+	query.shape = _agent.get_body_collision_shape().shape
+	query.transform = Transform2D(0.0, world_position)
+	query.collision_mask = _developer.collision_layer
+	return _agent.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _release_agent_from_sandbox(exit_position: Vector2) -> bool:
-	if not _agent.release_from_sandbox(exit_position):
+	if not _is_safe_sandbox_spawn(exit_position) or not _agent.release_from_sandbox(exit_position):
 		return false
 	_sandbox.end_visit()
 	agent_location_changed.emit(_agent.location_state, &"")

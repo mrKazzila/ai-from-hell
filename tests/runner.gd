@@ -80,6 +80,8 @@ func _run_tests() -> void:
 	await _run_test("M4 five Mimic devices support entry, exit, and cooldown", Callable(self, "_test_m4_mimic_profiles"))
 	await _run_test("house has baked navigation geometry", Callable(self, "_test_navigation_geometry"))
 	await _run_test("navigation probe traverses Graybox route", Callable(self, "_test_navigation_route"))
+	await _run_test("Sandbox spawn safety blocked by NPC", Callable(self, "_test_sandbox_spawn_blocked_by_npc"))
+	await _run_test("Sandbox spawn safety", Callable(self, "_test_sandbox_spawn_safety"))
 	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
 	await _run_test("sandbox escape uses a safe fallback", Callable(self, "_test_sandbox_escape_fallback"))
 	await _run_test("sandbox remains hidden when exits are blocked", Callable(self, "_test_sandbox_escape_blocked"))
@@ -1063,7 +1065,7 @@ func _test_capture_and_sandbox_entry_same_physics_step() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
-	await _wait_physics_frames(2)
+	_check_bool("simultaneous-entry setup waits for active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
@@ -1520,6 +1522,66 @@ func _test_navigation_route() -> void:
 	_check_vector("unreachable target does not teleport probe", probe.global_position, position_before_unreachable_target, 0.01)
 	round.queue_free()
 	await process_frame
+
+
+func _test_sandbox_spawn_safety() -> void:
+	for forced: bool in [false, true]:
+		for npc_offset: float in [0.0, -16.5]:
+			var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+			root.add_child(round)
+			_check_bool("spawn safety waits for active Round", await _wait_for_round_active(round), true)
+			round.set_physics_process(false)
+			var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+			var house: House = round.get_node("House") as House
+			var developer: Developer = round.get_node("Actors/Developer") as Developer
+			_configure_stationary_developer(developer)
+			developer.global_position = house.get_sandbox_exit_point().global_position + Vector2(npc_offset, 0.0)
+			await _wait_physics_frames(2)
+			agent.global_position = house.get_node("InteractionTargets/SandboxExitTarget").global_position
+			if forced:
+				for device: Device in house.get_devices():
+					device.mimic_available = false
+				house.get_sandbox().begin_visit()
+				round.advance_gameplay(house.balance.sandbox_duration_seconds)
+			else:
+				_check_bool("initial escape succeeds", round.request_interaction(), true)
+			_check_bool("spawn avoids NPC body and capture radius", agent.global_position.distance_to(developer.global_position) > 17.0, true)
+			round.advance_gameplay(0.0)
+			_check_bool("spawn does not immediately capture AI", agent.location_state == AIAgent.LocationState.FREE and round.round_result == null, true)
+			developer.global_position = agent.global_position
+			await _wait_physics_frames(2)
+			round.advance_gameplay(0.0)
+			_check_bool("ordinary contact still captures after spawn", agent.location_state == AIAgent.LocationState.CAPTURED, true)
+			await _round_cleanup(round)
+
+
+func _test_sandbox_spawn_blocked_by_npc() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("blocked spawn waits for active Round", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	_configure_stationary_developer(developer)
+	var profile: DifficultyProfile = developer.difficulty_profile.duplicate(true) as DifficultyProfile
+	profile.capture_distance = 100.0
+	developer.set_difficulty_profile(profile)
+	developer.global_position = house.get_sandbox_fallback_exit_point().global_position
+	agent.global_position = house.get_node("InteractionTargets/SandboxExitTarget").global_position
+	await _wait_physics_frames(2)
+	_check_bool("capture zone blocks voluntary exit even without body overlap", not round.request_interaction(), true)
+	for device: Device in house.get_devices():
+		device.mimic_available = false
+	house.get_sandbox().begin_visit()
+	round.advance_gameplay(house.balance.sandbox_duration_seconds)
+	_check_bool("all unsafe fallback points preserve Sandbox", agent.is_in_sandbox() and round.round_result == null, true)
+	_check_bool("blocked relocation does not start cooldown", house.get_sandbox().is_visit_active(), true)
+	developer.global_position = Vector2(704.0, 384.0)
+	await _wait_physics_frames(2)
+	round.advance_gameplay(0.0)
+	_check_bool("expired relocation retries when NPC clears exits", agent.location_state == AIAgent.LocationState.FREE and round.round_result == null, true)
+	await _round_cleanup(round)
 
 
 func _test_sandbox_start_and_escape() -> void:
