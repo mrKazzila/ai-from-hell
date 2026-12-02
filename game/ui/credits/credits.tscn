@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/ui/credits/credits.gd" id="1_credits"]
+
+[ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
 
 [node name="Credits" type="Control"]
 visible = false
@@ -11,6 +13,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
+texture_filter = 2
+theme = ExtResource("theme")
 script = ExtResource("1_credits")
 
 [node name="Backdrop" type="ColorRect" parent="."]
@@ -44,12 +48,17 @@ alignment = 1
 
 [node name="TitleLabel" type="Label" parent="CenterPanel/Contents"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
+theme_type_variation = &"Title"
 text = "CREDITS"
 horizontal_alignment = 1
 
-[node name="CreditsLabel" type="Label" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(0, 245)
+[node name="Scroll" type="ScrollContainer" parent="CenterPanel/Contents"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CreditsLabel" type="Label" parent="CenterPanel/Contents/Scroll"]
+size_flags_horizontal = 3
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "AI from Hell\nCreated by Ilya Kazakov\nAn original game for the Cloud9 × JetBrains Global Hackathon\n\nOriginal illustration and game artwork\nCreated for this project; no third-party art assets used\n\nOriginal synth music and sound effects (MIT)\nCreated for this project with Codex\n\nTools used: Godot Engine, Junie, Codex\nProject license: MIT"
@@ -58,6 +67,7 @@ vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="CloseButton" type="Button" parent="CenterPanel/Contents"]
+theme_type_variation = &"PrimaryButton"
 custom_minimum_size = Vector2(180, 42)
 layout_mode = 2
 size_flags_horizontal = 4

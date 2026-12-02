@@ -3581,23 +3581,23 @@ func _test_main_menu_navigation() -> void:
 	var play_button: Button = menu.get_node("MenuContent/PlayButton") as Button
 	var play_style: StyleBoxFlat = play_button.get_theme_stylebox("normal") as StyleBoxFlat
 	var play_hover_style: StyleBoxFlat = play_button.get_theme_stylebox("hover") as StyleBoxFlat
-	_check_bool("Play is a high-contrast primary action", play_button.text == "Play" and play_style != null and play_style.bg_color == Color("4fe0ef"), true)
+	_check_bool("Play is a high-contrast primary action", play_button.text == "Play" and play_style != null and play_button.theme_type_variation == &"PrimaryButton", true)
 	_check_bool("Play exposes a separate hover state", play_style != null and play_hover_style != null and play_hover_style.bg_color != play_style.bg_color, true)
 	_check_bool("Audio settings button has a readable label", (menu.get_node("MenuContent/AudioButton") as Button).text == "SOUND", true)
 	var help_button: Button = menu.get_node("MenuContent/HelpButton") as Button
 	var help_modal: HowToPlay = menu.get_node("HowToPlay") as HowToPlay
 	help_button.pressed.emit()
-	_check_bool("How to Play opens as a modal", help_modal.visible and not menu_content.visible, true)
+	_check_bool("How to Play opens as a modal", help_modal.visible and play_button.disabled, true)
 	_check_bool("opening How to Play does not create a Round", screen_container.get_child_count() == 1, true)
 	(help_modal.get_node("CenterPanel/Contents/CloseButton") as Button).pressed.emit()
 	_check_bool("How to Play closes back to the menu", not help_modal.visible and menu_content.visible, true)
 
 	var credits_modal: CreditsScreen = menu.get_node("Credits") as CreditsScreen
 	(menu.get_node("MenuContent/CreditsButton") as Button).pressed.emit()
-	_check_bool("Credits opens as a modal", credits_modal.visible and not menu_content.visible, true)
+	_check_bool("Credits opens as a modal", credits_modal.visible and play_button.disabled, true)
 	_check_bool(
 		"Credits identify the author named in LICENSE",
-		"Ilya Kazakov" in (credits_modal.get_node("CenterPanel/Contents/CreditsLabel") as Label).text,
+		"Ilya Kazakov" in (credits_modal.get_node("CenterPanel/Contents/Scroll/CreditsLabel") as Label).text,
 		true
 	)
 	(credits_modal.get_node("CenterPanel/Contents/CloseButton") as Button).pressed.emit()

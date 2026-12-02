@@ -1,6 +1,7 @@
 extends Control
 class_name PauseMenu
 
+signal main_menu_requested
 signal resume_requested
 signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
@@ -12,6 +13,7 @@ signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
 
 func _ready() -> void:
+	$CenterPanel/Contents/MainMenuButton.pressed.connect(func() -> void: main_menu_requested.emit())
 	_resume_button.pressed.connect(_on_resume_pressed)
 	_audio_button.pressed.connect(open_audio_settings)
 	_audio_settings.close_requested.connect(_close_audio)

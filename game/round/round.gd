@@ -49,6 +49,7 @@ func _ready() -> void:
 	_hud.audio_settings_requested.connect(_on_hud_audio_requested)
 	_hud.fullscreen_requested.connect(_on_hud_fullscreen_requested)
 	_pause_menu.audio_settings_changed.connect(_on_audio_settings_changed)
+	_pause_menu.main_menu_requested.connect(_on_result_main_menu_requested)
 	_pause_menu.resume_requested.connect(_on_pause_menu_resume_requested)
 	_result_screen.restart_requested.connect(_on_result_restart_requested)
 	_result_screen.main_menu_requested.connect(_on_result_main_menu_requested)

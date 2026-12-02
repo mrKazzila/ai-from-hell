@@ -39,6 +39,19 @@ godot --headless --path . --script res://tests/runner.gd -- audio
 
 Runner печатает результат каждой проверки с `actual` и `expected`, суммарный отчёт и возвращает ненулевой код при ошибках.
 
+### Проверка единого UI
+
+```bash
+# Границы и загрузка всех меню, пяти результатов и HUD в трёх разрешениях
+godot --headless --path . --script res://tests/ui_preview.gd
+# Те же сцены с PNG-скриншотами (нужен графический запуск)
+godot --path . --script res://tests/ui_preview.gd -- --capture
+```
+
+Скриншоты сохраняются в `build/ui_review/`: 960×540, 1280×720, 1920×1080.
+Общая тема — `game/ui/theme/menu_theme.tres`; компактные варианты HUD сохраняют его компоновку.
+Preview исключён из Web-экспорта и не меняет настройки звука.
+
 ### Текущий игровой срез: M4-02–M4-07 (REVIEW; ручной playtest автора ожидается)
 
 - Восемь игровых диверсий находятся в Resources: Server (`Drop the Database`, затем `Delete All Logs`), Work PC (`Break the Build`), Coffee Machine (`Brew Endless Coffee`), Smart Speaker (`Max Volume`), Robot Vacuum (`Vacuum Rampage`), Television (`Ghost TV`) и Alarm Clock (`Midnight Alarm`). Параметры гнева, шума и времени соответствуют GDD §7.1 / MVP-04; успешное действие фиксируется один раз.

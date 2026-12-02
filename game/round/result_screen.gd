@@ -1,6 +1,14 @@
 extends Control
 class_name ResultScreen
 
+const PORTRAITS: Array[Texture2D] = [
+	preload("res://assets/ui/result_win.svg"),
+	preload("res://assets/ui/result_perfect.svg"),
+	preload("res://assets/ui/result_captured.svg"),
+	preload("res://assets/ui/result_containment.svg"),
+	preload("res://assets/ui/result_expired.svg"),
+]
+
 signal restart_requested
 signal main_menu_requested
 
@@ -19,6 +27,7 @@ func _ready() -> void:
 
 
 func present(result: RoundResult) -> void:
+	$CenterPanel/Contents/Portrait.texture = PORTRAITS[clampi(int(result.outcome) - 1, 0, PORTRAITS.size() - 1)]
 	_title_label.text = _get_title(result.outcome)
 	_badge_label.text = _get_badge(result.outcome)
 	_message_label.text = _get_message(result.outcome)
@@ -89,21 +98,9 @@ func _get_accent_color(outcome: RoundResult.Outcome) -> Color:
 
 
 func _get_panel_style(accent_color: Color, outcome: RoundResult.Outcome) -> StyleBoxFlat:
-	var panel_style: StyleBoxFlat = StyleBoxFlat.new()
+	var panel_style: StyleBoxFlat = get_theme_stylebox("panel", "PanelContainer").duplicate() as StyleBoxFlat
 	panel_style.bg_color = _get_panel_background(outcome)
-	panel_style.border_width_left = 3
-	panel_style.border_width_top = 3
-	panel_style.border_width_right = 3
-	panel_style.border_width_bottom = 3
 	panel_style.border_color = accent_color
-	panel_style.corner_radius_top_left = 12
-	panel_style.corner_radius_top_right = 12
-	panel_style.corner_radius_bottom_right = 12
-	panel_style.corner_radius_bottom_left = 12
-	panel_style.content_margin_left = 32.0
-	panel_style.content_margin_top = 24.0
-	panel_style.content_margin_right = 32.0
-	panel_style.content_margin_bottom = 24.0
 	return panel_style
 
 

@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/ui/audio_settings/audio_settings.gd" id="1_audio_settings"]
+
+[ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
 
 [node name="AudioSettings" type="Control"]
 visible = false
@@ -11,6 +13,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
+texture_filter = 2
+theme = ExtResource("theme")
 script = ExtResource("1_audio_settings")
 
 [node name="Backdrop" type="ColorRect" parent="."]
@@ -44,26 +48,27 @@ alignment = 1
 
 [node name="TitleLabel" type="Label" parent="CenterPanel/Contents"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_type_variation = &"Title"
 text = "AUDIO SETTINGS"
 horizontal_alignment = 1
 
 [node name="MusicToggle" type="CheckButton" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(240, 42)
+custom_minimum_size = Vector2(310, 42)
 layout_mode = 2
 size_flags_horizontal = 4
 button_pressed = true
 text = "Music"
 
 [node name="EffectsToggle" type="CheckButton" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(240, 42)
+custom_minimum_size = Vector2(310, 42)
 layout_mode = 2
 size_flags_horizontal = 4
 button_pressed = true
 text = "Sound Effects"
 
 [node name="CloseButton" type="Button" parent="CenterPanel/Contents"]
+theme_type_variation = &"PrimaryButton"
 custom_minimum_size = Vector2(180, 42)
 layout_mode = 2
 size_flags_horizontal = 4
-text = "DONE"
+text = "BACK"

@@ -23,7 +23,6 @@ func _ready() -> void:
 	_credits.close_requested.connect(_on_credits_closed)
 	_audio_settings.close_requested.connect(_on_audio_settings_closed)
 	_audio_settings.settings_changed.connect(_on_audio_settings_changed)
-	_style_menu_buttons()
 
 
 func set_audio_settings(music_is_enabled: bool, effects_are_enabled: bool) -> void:
@@ -50,7 +49,8 @@ func _on_audio_pressed() -> void:
 
 
 func _open_modal(modal: Control) -> void:
-	_menu_content.hide()
+	for button: Button in [_play_button, _help_button, _credits_button, _audio_button]:
+		button.disabled = true
 	modal.show()
 
 
@@ -68,80 +68,10 @@ func _on_audio_settings_closed() -> void:
 
 func _close_modal(modal: Control, return_focus: Button) -> void:
 	modal.hide()
-	_menu_content.show()
+	for button: Button in [_play_button, _help_button, _credits_button, _audio_button]:
+		button.disabled = false
 	return_focus.grab_focus()
 
 
 func _on_audio_settings_changed(music_is_enabled: bool, effects_are_enabled: bool) -> void:
 	audio_settings_changed.emit(music_is_enabled, effects_are_enabled)
-
-
-func _style_menu_buttons() -> void:
-	_style_button(
-		_play_button,
-		Color("4fe0ef"),
-		Color("102b3c"),
-		Color("d4ffff"),
-		16,
-		4
-	)
-	var secondary_fill: Color = Color("10253d")
-	var secondary_text: Color = Color("e8f7ff")
-	var secondary_accent: Color = Color("54e0f2")
-	_style_button(_help_button, secondary_fill, secondary_text, secondary_accent, 14, 2)
-	_style_button(_credits_button, secondary_fill, secondary_text, secondary_accent, 12, 2)
-	_style_button(_audio_button, secondary_fill, secondary_text, secondary_accent, 14, 2)
-
-
-func _style_button(
-	button: Button,
-	fill_color: Color,
-	text_color: Color,
-	accent_color: Color,
-	corner_radius: int,
-	border_width: int
-) -> void:
-	button.add_theme_color_override("font_color", text_color)
-	button.add_theme_color_override("font_hover_color", text_color)
-	button.add_theme_color_override("font_pressed_color", text_color)
-	button.add_theme_color_override("font_focus_color", text_color)
-	button.add_theme_stylebox_override(
-		"normal",
-		_make_button_style(fill_color, accent_color, corner_radius, border_width)
-	)
-	button.add_theme_stylebox_override(
-		"hover",
-		_make_button_style(fill_color.lightened(0.16), Color.WHITE, corner_radius, border_width)
-	)
-	button.add_theme_stylebox_override(
-		"pressed",
-		_make_button_style(fill_color.darkened(0.12), accent_color, corner_radius, border_width)
-	)
-	button.add_theme_stylebox_override(
-		"focus",
-		_make_button_style(fill_color, Color.WHITE, corner_radius, border_width + 1)
-	)
-
-
-func _make_button_style(
-	fill_color: Color,
-	accent_color: Color,
-	corner_radius: int,
-	border_width: int
-) -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = fill_color
-	style.border_color = accent_color
-	style.border_width_left = border_width
-	style.border_width_top = border_width
-	style.border_width_right = border_width
-	style.border_width_bottom = border_width
-	style.corner_radius_top_left = corner_radius
-	style.corner_radius_top_right = corner_radius
-	style.corner_radius_bottom_right = corner_radius
-	style.corner_radius_bottom_left = corner_radius
-	style.content_margin_left = 18.0
-	style.content_margin_top = 8.0
-	style.content_margin_right = 18.0
-	style.content_margin_bottom = 8.0
-	return style

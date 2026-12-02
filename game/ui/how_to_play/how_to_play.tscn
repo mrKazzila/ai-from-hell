@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/ui/how_to_play/how_to_play.gd" id="1_how_to_play"]
+
+[ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
 
 [node name="HowToPlay" type="Control"]
 visible = false
@@ -11,6 +13,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
+texture_filter = 2
+theme = ExtResource("theme")
 script = ExtResource("1_how_to_play")
 
 [node name="Backdrop" type="ColorRect" parent="."]
@@ -30,10 +34,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -280.0
-offset_top = -225.0
-offset_right = 280.0
-offset_bottom = 225.0
+offset_left = -340.0
+offset_top = -240.0
+offset_right = 340.0
+offset_bottom = 240.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -43,20 +47,76 @@ theme_override_constants/separation = 12
 
 [node name="TitleLabel" type="Label" parent="CenterPanel/Contents"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
+theme_type_variation = &"Title"
 text = "HOW TO PLAY"
 horizontal_alignment = 1
 
-[node name="ControlsLabel" type="Label" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(0, 170)
+[node name="ControlsGrid" type="GridContainer" parent="CenterPanel/Contents"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "WASD / ARROWS    Move\nE                         Escape or interact\nHold E                 Complete a sabotage\nSPACE                 Enter / leave Mimic\nESC                      Pause"
+columns = 2
+
+[node name="Key0" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+custom_minimum_size = Vector2(200, 30)
+theme_type_variation = &"Keycap"
+text = "WASD / ARROWS"
 horizontal_alignment = 1
-vertical_alignment = 1
+
+[node name="Action0" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Move"
+
+[node name="Key1" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+custom_minimum_size = Vector2(200, 30)
+theme_type_variation = &"Keycap"
+text = "E"
+horizontal_alignment = 1
+
+[node name="Action1" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Escape or interact"
+
+[node name="Key2" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+custom_minimum_size = Vector2(200, 30)
+theme_type_variation = &"Keycap"
+text = "Hold E"
+horizontal_alignment = 1
+
+[node name="Action2" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Complete a sabotage"
+
+[node name="Key3" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+custom_minimum_size = Vector2(200, 30)
+theme_type_variation = &"Keycap"
+text = "SPACE"
+horizontal_alignment = 1
+
+[node name="Action3" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Enter / leave Mimic"
+
+[node name="Key4" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+custom_minimum_size = Vector2(200, 30)
+theme_type_variation = &"Keycap"
+text = "ESC"
+horizontal_alignment = 1
+
+[node name="Action4" type="Label" parent="CenterPanel/Contents/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Pause"
 
 [node name="RulesLabel" type="Label" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(0, 100)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.88, 0.92, 1)
 theme_override_font_sizes/font_size = 15
@@ -66,6 +126,7 @@ vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="CloseButton" type="Button" parent="CenterPanel/Contents"]
+theme_type_variation = &"PrimaryButton"
 custom_minimum_size = Vector2(180, 42)
 layout_mode = 2
 size_flags_horizontal = 4

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://game/ui/tutorial/tutorial.gd" id="1_tutorial"]
 
-[ext_resource type="Theme" path="res://game/round/hud_theme.tres" id="2_theme"]
+[ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="2_theme"]
 
 [node name="Tutorial" type="Control"]
 layout_mode = 3
@@ -16,6 +16,7 @@ script = ExtResource("1_tutorial")
 theme = ExtResource("2_theme")
 
 [node name="HintPanel" type="PanelContainer" parent="."]
+theme_type_variation = &"HudPanel"
 visible = false
 anchors_preset = 1
 anchor_left = 1.0
@@ -45,6 +46,7 @@ autowrap_mode = 2
 vertical_alignment = 1
 
 [node name="DismissButton" type="Button" parent="HintPanel/Contents"]
+theme_type_variation = &"HudButton"
 custom_minimum_size = Vector2(72, 30)
 layout_mode = 2
 size_flags_horizontal = 8
