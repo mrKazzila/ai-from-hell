@@ -361,3 +361,14 @@ func _advance_body_animation(delta: float) -> void:
 			WALK_FRAME_X
 		)
 	_body_sprite.region_rect = Rect2(Vector2(frame_x, 32.0), Vector2(32.0, 32.0))
+
+
+func get_reaction_caption() -> String:
+	match _emotions.reaction:
+		DeveloperEmotions.Reaction.SABOTAGE:
+			return "WHAT?!"
+		DeveloperEmotions.Reaction.MALFUNCTION:
+			return "BROKEN!"
+		DeveloperEmotions.Reaction.LOST_AI:
+			return "WHERE?!"
+	return ""

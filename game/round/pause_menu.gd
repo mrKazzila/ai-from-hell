@@ -13,7 +13,7 @@ signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
 func _ready() -> void:
 	_resume_button.pressed.connect(_on_resume_pressed)
-	_audio_button.pressed.connect(_open_audio)
+	_audio_button.pressed.connect(open_audio_settings)
 	_audio_settings.close_requested.connect(_close_audio)
 	_audio_settings.settings_changed.connect(_on_settings_changed)
 
@@ -38,7 +38,7 @@ func set_audio_settings(music: bool, effects: bool) -> void:
 	_audio_settings.set_settings(music, effects)
 
 
-func _open_audio() -> void:
+func open_audio_settings() -> void:
 	_panel.hide()
 	_audio_settings.show()
 	_audio_settings.grab_initial_focus()

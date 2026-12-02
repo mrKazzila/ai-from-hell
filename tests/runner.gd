@@ -34,6 +34,7 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("HUD layout keeps map clear of the right column", Callable(self, "_test_hud_layout_clearance"))
 	print("Running movement and interaction tests")
 	await _run_test("emotions follow five anger tiers without driving FSM", Callable(self, "_test_developer_emotions"))
 	await _run_test("repair FSM preserves progress and rechecks after interruption", Callable(self, "_test_repair_brain"))
@@ -1077,10 +1078,10 @@ func _test_round_timeouts() -> void:
 	if final_hunt_started:
 		final_hunt_round.final_hunt_started.emit(0.25)
 	final_hunt_round.advance_gameplay(0.0)
-	var final_hunt_display: Label = final_hunt_round.get_node("Interface/HUD/FinalHuntTimerLabel") as Label
+	var final_hunt_display: Label = final_hunt_round.get_node("Interface/HUD/Hunt/Contents/Clock/FinalHuntTimerLabel") as Label
 	_check_bool(
 		"Final Hunt deadline is presented with a Sandbox cue",
-		final_hunt_display.visible and "SANDBOX" in final_hunt_display.text,
+		final_hunt_display.visible and "FINAL HUNT" in final_hunt_display.text,
 		true
 	)
 	final_hunt_round.advance_gameplay(0.25)
@@ -1191,22 +1192,22 @@ func _test_berserk_active_mimic() -> void:
 	)
 	_check_float("Berserk immediately applies the shorter stay limit", berserk_remaining, 3.5, 0.01)
 	var hud: Control = round.get_node("Interface/HUD") as Control
-	_check_bool("Final Hunt countdown is visible without a session countdown", (hud.get_node("FinalHuntTimerLabel") as Label).visible, true)
+	_check_bool("Final Hunt countdown is visible without a session countdown", (hud.get_node("Hunt/Contents/Clock/FinalHuntTimerLabel") as Label).visible, true)
 	_check_bool(
 		"Mimic HUD names the occupied device and shows its stay timer and suspicion",
-		"MIMIC — %s" % device.definition.display_name in (hud.get_node("MimicDeviceLabel") as Label).text
-			and (hud.get_node("MimicTimerLabel") as Label).visible
-			and (hud.get_node("MimicSuspicionLabel") as Label).visible,
+		"MIMIC — %s" % device.definition.display_name in (hud.get_node("Context/Contents/Columns/Shelter/MimicDeviceLabel") as Label).text
+			and (hud.get_node("Context/Contents/Columns/Shelter/MimicTimerLabel") as Label).visible
+			and (hud.get_node("Context/Contents/Columns/Shelter/MimicSuspicionLabel") as Label).visible,
 		true
 	)
 	_check_bool(
 		"Berserk HUD fills the normal meter and activates its empty overdrive segment at 100 percent",
-		(hud.get_node("AngerTierLabel") as Label).text == "BERSERK"
-			and is_equal_approx((hud.get_node("AngerMeter/AngerProgress") as ProgressBar).value, 100.0)
-			and is_zero_approx((hud.get_node("AngerMeter/OverdriveProgress") as ProgressBar).value),
+		(hud.get_node("DeveloperPanel/Contents/AngerTierLabel") as Label).text == "BERSERK"
+			and is_equal_approx((hud.get_node("Anger/Contents/AngerProgress") as ProgressBar).value, 100.0)
+			and is_zero_approx((hud.get_node("Anger/Contents/OverdriveProgress") as ProgressBar).value),
 		true
 	)
-	var final_hunt_icon: Control = round.get_node_or_null("Interface/HUD/FinalHuntSandboxIcon") as Control
+	var final_hunt_icon: Control = round.get_node_or_null("Interface/HUD/Hunt/Contents/Clock/FinalHuntSandboxIcon") as Control
 	_check_bool("Final Hunt countdown displays the Sandbox pictogram", final_hunt_icon != null and final_hunt_icon.visible, true)
 	_check_bool("Session Timer is never displayed in HUD", round.get_node_or_null("Interface/HUD/SessionTimerLabel") == null, true)
 	_check_bool("shortened Mimic limit immediately shows its stay warning", device.is_mimic_warning_active(), true)
@@ -1768,8 +1769,8 @@ func _test_sandbox_start_and_escape() -> void:
 	_check_bool("Sandbox-escape setup waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var house: House = round.get_node("House") as House
-	var interaction_prompt: Label = round.get_node("Interface/HUD/InteractionPrompt") as Label
-	var objective_label: Label = round.get_node("Interface/HUD/ObjectiveLabel") as Label
+	var interaction_prompt: Label = round.get_node("Interface/HUD/Context/Contents/Columns/Actions/InteractionPrompt") as Label
+	var objective_label: Label = round.get_node("Interface/HUD/Progress/Contents/ObjectiveLabel") as Label
 	_check_bool("round begins In Sandbox", agent.is_in_sandbox(), true)
 	_check_bool("initial objective names Sandbox escape", objective_label.text == "Escape the Sandbox", true)
 	_check_bool("E outside exit zone does not escape", not round.request_interaction(), true)
@@ -1877,7 +1878,7 @@ func _test_sandbox_temporary_limit() -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var house: House = round.get_node("House") as House
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
-	var timer_label: Label = round.get_node_or_null("Interface/HUD/SandboxTimerLabel") as Label
+	var timer_label: Label = round.get_node_or_null("Interface/HUD/Context/Contents/Columns/Shelter/SandboxTimerLabel") as Label
 	var warning_player: AudioStreamPlayer2D = house.get_node("Sandbox/WarningPlayer") as AudioStreamPlayer2D
 	var location_events: Array[AIAgent.LocationState] = []
 	var entry_timer_values: Array[float] = []
@@ -1908,7 +1909,7 @@ func _test_sandbox_temporary_limit() -> void:
 	_check_bool(
 		"Sandbox countdown remains the only local safe-zone timer",
 		round.get_node_or_null("Interface/HUD/SessionTimerLabel") == null
-			and round.get_node_or_null("Interface/HUD/SandboxCooldownLabel") != null,
+			and round.get_node_or_null("Interface/HUD/Context/Contents/Columns/Shelter/SandboxCooldownLabel") != null,
 		true
 	)
 	_check_bool("Sandbox warning plays its generated tone", warning_player.stream != null and warning_player.playing, true)
@@ -1926,8 +1927,8 @@ func _test_sandbox_temporary_limit() -> void:
 	var hud: Control = round.get_node("Interface/HUD") as Control
 	_check_bool(
 		"Sandbox deadline relocation immediately switches the HUD to the destination Mimic",
-		(hud.get_node("MimicDeviceLabel") as Label).text == "MIMIC — %s" % device.definition.display_name
-			and (hud.get_node("MimicTimerLabel") as Label).visible,
+		(hud.get_node("Context/Contents/Columns/Shelter/MimicDeviceLabel") as Label).text == "MIMIC — %s" % device.definition.display_name
+			and (hud.get_node("Context/Contents/Columns/Shelter/MimicTimerLabel") as Label).visible,
 		true
 	)
 	_check_bool("relocation does not finish the Round or add anger", round.round_result == null and round.get_anger() == 0, true)
@@ -2260,7 +2261,7 @@ func _test_sandbox_cooldown() -> void:
 	await _wait_physics_frames(2)
 	_check_bool("temporary visit starts after early Sandbox entry", round.request_interaction(), true)
 	round.advance_gameplay(0.0)
-	var cooldown_label: Label = round.get_node("Interface/HUD/SandboxCooldownLabel") as Label
+	var cooldown_label: Label = round.get_node("Interface/HUD/Context/Contents/Columns/Shelter/SandboxCooldownLabel") as Label
 	round.advance_gameplay(5.0)
 	agent.global_position = exit_target.global_position
 	await _wait_physics_frames(2)
@@ -2410,7 +2411,7 @@ func _test_device_interaction() -> void:
 	await _wait_physics_frames(3)
 	_check_bool("leaving alone does not activate Device", device.interaction_count == 0, true)
 	round.advance_gameplay(0.0)
-	_check_bool("device prompt appears when available", round.get_node("Interface/HUD/InteractionPrompt").visible, true)
+	_check_bool("device prompt appears when available", round.get_node("Interface/HUD/Context/Contents/Columns/Actions/InteractionPrompt").visible, true)
 
 	Input.action_press(&"interact")
 	_check_bool("Device is selected before sabotage input", round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == device, true)
@@ -2429,7 +2430,7 @@ func _test_device_interaction() -> void:
 	_check_bool("Space does not activate non-Mimic Device", device.interaction_count == 1, true)
 	_check_bool(
 		"device prompt names the next sabotage and not Mimic",
-		"Delete the Test Logs" in String(round.get_node("Interface/HUD/InteractionPrompt").text),
+		"Delete the Test Logs" in String(round.get_node("Interface/HUD/Context/Contents/Columns/Actions/InteractionPrompt").text),
 		true
 	)
 	round.queue_free()
@@ -2656,7 +2657,7 @@ func _test_mimic_temporal_limits() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(round)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
-	var timer_label: Label = round.get_node("Interface/HUD/MimicTimerLabel") as Label
+	var timer_label: Label = round.get_node("Interface/HUD/Context/Contents/Columns/Shelter/MimicTimerLabel") as Label
 	var anomaly_label: Label = device.get_node_or_null("MimicAnomalyLabel") as Label
 	var warning_player: AudioStreamPlayer2D = device.get_node("WarningPlayer") as AudioStreamPlayer2D
 	var location_events: Array[AIAgent.LocationState] = []
@@ -2785,7 +2786,7 @@ func _test_mimic_suspicion() -> void:
 	var device: Device = await _prepare_round_at_device(round)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var anomaly_label: Label = device.get_node_or_null("MimicAnomalyLabel") as Label
-	var suspicion_label: Label = round.get_node_or_null("Interface/HUD/MimicSuspicionLabel") as Label
+	var suspicion_label: Label = round.get_node_or_null("Interface/HUD/Context/Contents/Columns/Shelter/MimicSuspicionLabel") as Label
 	var inspection_requests: Array[StringName] = []
 	_check_bool("Device publishes full-suspicion inspection requests", device.has_signal("inspection_requested"), true)
 	if device.has_signal("inspection_requested"):
@@ -2933,7 +2934,7 @@ func _run_mimic_inspection_scenario(leave_before_completion: bool) -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var inspection_indicator: Label = developer.get_node("DetectionIndicator") as Label
-	var hud_detection_indicator: Label = round.get_node("Interface/HUD/DetectionIndicator") as Label
+	var hud_detection_indicator: Label = round.get_node("Interface/HUD/Context/Contents/Columns/Actions/DetectionIndicator") as Label
 	var detection_events: Array[bool] = []
 	round.detection_changed.connect(func(detected: bool) -> void: detection_events.append(detected))
 	_check_bool("inspection setup has a ready navigation map", await _wait_for_developer_navigation(developer), true)
@@ -3277,7 +3278,7 @@ func _test_developer_perception() -> void:
 	_check_vector("lost sight preserves the last observed position", developer.brain.current_target_position, last_known_position)
 	_check_vector("hidden movement does not update Perception position", perception.last_known_position, last_known_position)
 	var npc_detection_indicator: Label = developer.get_node("DetectionIndicator") as Label
-	var hud_detection_indicator: Label = round.get_node("Interface/HUD/DetectionIndicator") as Label
+	var hud_detection_indicator: Label = round.get_node("Interface/HUD/Context/Contents/Columns/Actions/DetectionIndicator") as Label
 	_check_bool(
 		"Developer and HUD keep confirmed detection while searching last known position",
 		developer.brain.is_investigating_last_known_position()
@@ -3409,14 +3410,14 @@ func _test_round_restart() -> void:
 			new_round.process_mode == Node.PROCESS_MODE_PAUSABLE
 				and not paused
 				and not (new_round.get_node("Interface/PauseMenu") as Control).visible
-				and (new_hud.get_node("ObjectiveLabel") as Label).text == "Escape the Sandbox"
-				and (new_hud.get_node("AngerTierLabel") as Label).text == "CALM",
+				and (new_hud.get_node("Progress/Contents/ObjectiveLabel") as Label).text == "Escape the Sandbox"
+				and (new_hud.get_node("DeveloperPanel/Contents/AngerTierLabel") as Label).text == "CALM",
 			true
 		)
 		_check_bool(
 			"restarted Round has no stale Final Hunt or detection indicators",
-			not (new_hud.get_node("FinalHuntTimerLabel") as Label).visible
-				and not (new_hud.get_node("DetectionIndicator") as Label).visible
+			not (new_hud.get_node("Hunt/Contents/Clock/FinalHuntTimerLabel") as Label).visible
+				and not (new_hud.get_node("Context/Contents/Columns/Actions/DetectionIndicator") as Label).visible
 				and new_hud.get_node_or_null("SessionTimerLabel") == null,
 			true
 		)
@@ -3748,7 +3749,7 @@ func _test_result_screen_and_restart() -> void:
 
 	var win_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(win_round)
-	var hud_anger_label: Label = win_round.get_node("Interface/HUD/AngerLabel") as Label
+	var hud_anger_label: Label = win_round.get_node("Interface/HUD/Anger/Contents/AngerLabel") as Label
 	_perform_all_sabotages(win_round, device)
 	_check_bool("HUD reflects the completed temporary catalog anger", hud_anger_label.text == "ANGER 100%", true)
 	var agent: AIAgent = win_round.get_node("Actors/AIAgent") as AIAgent
@@ -3838,8 +3839,8 @@ func _test_round_action_hud() -> void:
 	device.mimic_available = false
 	developer.global_position = Vector2(928.0, 464.0)
 	var hud: Control = round.get_node("Interface/HUD") as Control
-	var interact_prompt: Label = hud.get_node("InteractionPrompt") as Label
-	var mimic_prompt: Label = hud.get_node_or_null("MimicPrompt") as Label
+	var interact_prompt: Label = hud.get_node("Context/Contents/Columns/Actions/InteractionPrompt") as Label
+	var mimic_prompt: Label = hud.get_node_or_null("Context/Contents/Columns/Actions/MimicPrompt") as Label
 	_check_bool("Sandbox AI is absent from Player layer", not agent.get_collision_layer_value(2), true)
 	_check_bool("Sandbox exit is on Interaction layer", exit_target.get_collision_layer_value(4), true)
 	_check_bool("device zone is on Interaction layer", device.get_collision_layer_value(4), true)
@@ -3899,13 +3900,13 @@ func _test_round_hud_indicators() -> void:
 	var house: House = round.get_node("House") as House
 	var cage_outline: Line2D = house.get_node("Sandbox/CageOutline") as Line2D
 	var initial_cage_width: float = cage_outline.width
-	var objective_label: Label = hud.get_node("ObjectiveLabel") as Label
-	var anger_label: Label = hud.get_node("AngerLabel") as Label
-	var anger_tier_label: Label = hud.get_node_or_null("AngerTierLabel") as Label
-	var anger_progress: ProgressBar = hud.get_node_or_null("AngerMeter/AngerProgress") as ProgressBar
-	var overdrive_progress: ProgressBar = hud.get_node_or_null("AngerMeter/OverdriveProgress") as ProgressBar
-	var detection_indicator: Label = hud.get_node_or_null("DetectionIndicator") as Label
-	var suspicion_warning_indicator: Label = hud.get_node_or_null("SuspicionWarningIndicator") as Label
+	var objective_label: Label = hud.get_node("Progress/Contents/ObjectiveLabel") as Label
+	var anger_label: Label = hud.get_node("Anger/Contents/AngerLabel") as Label
+	var anger_tier_label: Label = hud.get_node_or_null("DeveloperPanel/Contents/AngerTierLabel") as Label
+	var anger_progress: ProgressBar = hud.get_node_or_null("Anger/Contents/AngerProgress") as ProgressBar
+	var overdrive_progress: ProgressBar = hud.get_node_or_null("Anger/Contents/OverdriveProgress") as ProgressBar
+	var detection_indicator: Label = hud.get_node_or_null("Context/Contents/Columns/Actions/DetectionIndicator") as Label
+	var suspicion_warning_indicator: Label = hud.get_node_or_null("Context/Contents/Columns/Shelter/SuspicionWarningIndicator") as Label
 	_check_bool(
 		"HUD is instanced from its dedicated scene",
 		hud.scene_file_path == "res://game/round/round_hud.tscn",
@@ -3925,7 +3926,7 @@ func _test_round_hud_indicators() -> void:
 	house.get_sandbox().begin_visit()
 	house.get_sandbox().end_visit()
 	round.advance_gameplay(0.0)
-	var cooldown_label: Label = hud.get_node_or_null("SandboxCooldownLabel") as Label
+	var cooldown_label: Label = hud.get_node_or_null("Context/Contents/Columns/Shelter/SandboxCooldownLabel") as Label
 	_check_bool(
 		"temporary Sandbox re-entry cooldown is shown before Final Hunt",
 		cooldown_label != null and cooldown_label.visible and "LOCKED" in cooldown_label.text,
@@ -3938,7 +3939,7 @@ func _test_round_hud_indicators() -> void:
 	if final_hunt_started:
 		round.final_hunt_started.emit(25.0)
 	round.advance_gameplay(0.0)
-	var final_hunt_label: Label = hud.get_node("FinalHuntTimerLabel") as Label
+	var final_hunt_label: Label = hud.get_node("Hunt/Contents/Clock/FinalHuntTimerLabel") as Label
 	_check_bool(
 		"anger display includes the value and Berserk tier",
 		anger_label.text == "ANGER 100%" and anger_tier_label != null and anger_tier_label.text == "BERSERK",
@@ -3957,8 +3958,8 @@ func _test_round_hud_indicators() -> void:
 	_check_bool(
 		"Final Hunt displays a Sandbox icon and visible urgency timer",
 		final_hunt_label.visible
-			and "SANDBOX" in final_hunt_label.text
-			and (hud.get_node("FinalHuntSandboxIcon") as Control).visible,
+			and "FINAL HUNT" in final_hunt_label.text
+			and (hud.get_node("Hunt/Contents/Clock/FinalHuntSandboxIcon") as Control).visible,
 		true
 	)
 	_check_bool(
@@ -3968,7 +3969,7 @@ func _test_round_hud_indicators() -> void:
 			and not final_hunt_label.text.to_lower().contains("return"),
 		true
 	)
-	_check_bool("Berserk announcement is visible independently from the countdown", (hud.get_node("BerserkNotification") as Label).visible, true)
+	_check_bool("Berserk announcement is visible independently from the countdown", (hud.get_node("Hunt/Contents/BerserkNotification") as Label).visible, true)
 	round.anger_meter.value = 115
 	round.advance_gameplay(0.0)
 	_check_bool(
@@ -3994,7 +3995,7 @@ func _test_round_hud_indicators() -> void:
 			and not is_equal_approx(cage_width_after_first_step, cage_width_after_second_step),
 		true
 	)
-	var final_hunt_timer: Label = hud.get_node("FinalHuntTimerLabel") as Label
+	var final_hunt_timer: Label = hud.get_node("Hunt/Contents/Clock/FinalHuntTimerLabel") as Label
 	hud._process(0.25)
 	_check_vector("Final Hunt timer does not pulse above the five-second warning boundary", final_hunt_timer.scale, Vector2.ONE)
 	round.round_clock.advance(20.0)
@@ -4781,3 +4782,28 @@ func _test_audio_events() -> void:
 		var expected: AudioController.Cue = AudioController.Cue.WIN if outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN] else AudioController.Cue.LOSS
 		_check_bool("each result emits exactly one matching cue", cues == [expected], true)
 		await _round_cleanup(round)
+
+
+func _test_hud_layout_clearance() -> void:
+	var viewport: SubViewport = SubViewport.new()
+	viewport.size = Vector2i(960, 540)
+	viewport.world_2d = World2D.new()
+	root.add_child(viewport)
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	viewport.add_child(round)
+	round.set_physics_process(false)
+	var camera: Camera2D = round.get_node("Camera2D") as Camera2D
+	camera.force_update_scroll()
+	await process_frame
+	await process_frame
+	var house: House = round.get_node("House") as House
+	var map_right: float = (house.get_global_transform_with_canvas() * Vector2(960, 0)).x
+	var portrait: Control = round.get_node("Interface/HUD/DeveloperPanel") as Control
+	var tutorial: Control = round.get_node("Interface/Tutorial/HintPanel") as Control
+	var utilities: Control = round.get_node("Interface/HUD/Utilities") as Control
+	for panel: Control in [portrait, tutorial, utilities]:
+		var gap: float = panel.get_global_rect().position.x - map_right
+		_check_bool("map-to-%s gap %.2f px is at least 16 px" % [panel.name, gap], gap >= 16.0, true)
+	_check_float("utilities align with the portrait", utilities.get_global_rect().position.x, portrait.get_global_rect().position.x, 0.1)
+	viewport.queue_free()
+	await process_frame

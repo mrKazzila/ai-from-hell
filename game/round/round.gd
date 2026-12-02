@@ -45,6 +45,9 @@ func _ready() -> void:
 	round_finished.connect(_house.stop_final_hunt_presentation)
 	round_finished.connect(_result_screen.present)
 	_tutorial.configure(tutorial_enabled)
+	_hud.pause_requested.connect(request_pause)
+	_hud.audio_settings_requested.connect(_on_hud_audio_requested)
+	_hud.fullscreen_requested.connect(_on_hud_fullscreen_requested)
 	_pause_menu.audio_settings_changed.connect(_on_audio_settings_changed)
 	_pause_menu.resume_requested.connect(_on_pause_menu_resume_requested)
 	_result_screen.restart_requested.connect(_on_result_restart_requested)
@@ -569,6 +572,11 @@ func _sync_hud() -> void:
 		return
 	var anger_tier: DifficultyProfile.Tier = anger_meter.get_tier(_house.balance)
 	var state: RoundHUDState = RoundHUDState.new()
+	state.completed_sabotages = _get_completed_sabotage_count()
+	for device: Device in _house.get_devices():
+		if device.definition != null:
+			state.total_sabotages += device.definition.sabotages.size()
+	state.developer_reaction = _developer.get_reaction_caption()
 	state.win_threshold = _house.balance.win_threshold
 	state.max_anger = _house.balance.max_anger
 	var interaction_target: InteractionTarget = get_nearest_target(InteractionTarget.INTERACT_ACTION)
@@ -695,3 +703,15 @@ func set_audio_settings(music_enabled: bool, effects_enabled: bool) -> void:
 
 func _on_audio_settings_changed(music_enabled: bool, effects_enabled: bool) -> void:
 	audio_settings_changed.emit(music_enabled, effects_enabled)
+
+
+func _on_hud_audio_requested() -> void:
+	if request_pause():
+		_pause_menu.open_audio_settings()
+
+
+func _on_hud_fullscreen_requested() -> void:
+	var fullscreen: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(
+		DisplayServer.WINDOW_MODE_WINDOWED if fullscreen else DisplayServer.WINDOW_MODE_FULLSCREEN
+	)
