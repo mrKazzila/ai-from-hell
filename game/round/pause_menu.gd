@@ -2,15 +2,25 @@ extends Control
 class_name PauseMenu
 
 signal resume_requested
+signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
+
+@onready var _audio_settings: AudioSettingsPanel = $AudioSettings
+@onready var _panel: Control = $CenterPanel
+@onready var _audio_button: Button = $CenterPanel/Contents/AudioButton
 
 @onready var _resume_button: Button = $CenterPanel/Contents/ResumeButton
 
 
 func _ready() -> void:
 	_resume_button.pressed.connect(_on_resume_pressed)
+	_audio_button.pressed.connect(_open_audio)
+	_audio_settings.close_requested.connect(_close_audio)
+	_audio_settings.settings_changed.connect(_on_settings_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _audio_settings.visible:
+		return
 	if not visible or not event.is_action_pressed(&"pause"):
 		return
 	if event is InputEventKey and (event as InputEventKey).echo:
@@ -22,3 +32,23 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_resume_pressed() -> void:
 	resume_requested.emit()
+
+
+func set_audio_settings(music: bool, effects: bool) -> void:
+	_audio_settings.set_settings(music, effects)
+
+
+func _open_audio() -> void:
+	_panel.hide()
+	_audio_settings.show()
+	_audio_settings.grab_initial_focus()
+
+
+func _close_audio() -> void:
+	_audio_settings.hide()
+	_panel.show()
+	_audio_button.grab_focus()
+
+
+func _on_settings_changed(music: bool, effects: bool) -> void:
+	audio_settings_changed.emit(music, effects)

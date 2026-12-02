@@ -1,9 +1,15 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/app/app.gd" id="1_app"]
+
+[ext_resource type="Script" path="res://game/audio/audio_controller.gd" id="2_audio"]
 
 [node name="App" type="Node"]
 process_mode = 3
 script = ExtResource("1_app")
 
 [node name="ScreenContainer" type="Node" parent="."]
+
+[node name="AudioController" type="Node" parent="."]
+process_mode = 3
+script = ExtResource("2_audio")

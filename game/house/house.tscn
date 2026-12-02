@@ -232,6 +232,7 @@ default_color = Color(0.3, 0.82, 0.91, 1)
 
 [node name="WarningPlayer" type="AudioStreamPlayer2D" parent="Sandbox"]
 volume_db = -12.0
+bus = &"SFX"
 
 [node name="LeftCageBar" type="Line2D" parent="Sandbox" unique_id=2107368824]
 points = PackedVector2Array(-24, -32, -24, 32)

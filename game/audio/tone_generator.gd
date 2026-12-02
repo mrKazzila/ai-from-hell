@@ -23,3 +23,11 @@ static func create_beep(frequency_hz: float) -> AudioStreamWAV:
 	stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	stream.data = audio_data
 	return stream
+
+static func create_phrase(notes: Array[float]) -> AudioStreamWAV:
+	var stream: AudioStreamWAV = create_beep(notes[0])
+	var phrase: PackedByteArray = PackedByteArray()
+	for frequency: float in notes:
+		phrase.append_array(create_beep(frequency).data)
+	stream.data = phrase
+	return stream

@@ -4,14 +4,20 @@ class_name App
 const ROUND_SCENE: PackedScene = preload("res://game/round/round.tscn")
 const MAIN_MENU_SCENE: PackedScene = preload("res://game/ui/main_menu/main_menu.tscn")
 
+@onready var _audio: AudioController = $AudioController
+
 @onready var _screen_container: Node = $ScreenContainer
 
 var _current_round: RoundController
 var _current_menu: MainMenu
 var _restart_pending: bool = false
 var _tutorial_seen: bool = false
-var music_enabled: bool = true
-var sound_effects_enabled: bool = true
+var music_enabled: bool:
+	get:
+		return _audio.settings.music_enabled
+var sound_effects_enabled: bool:
+	get:
+		return _audio.settings.sfx_enabled
 
 
 func _ready() -> void:
@@ -32,12 +38,16 @@ func _create_round() -> void:
 	_tutorial_seen = true
 	_current_round.restart_requested.connect(restart_round)
 	_current_round.main_menu_requested.connect(return_to_main_menu)
+	_current_round.audio_settings_changed.connect(_on_audio_settings_changed)
+	_current_round.audio_cue_requested.connect(_audio.play_cue)
 	_screen_container.add_child(_current_round)
+	_current_round.set_audio_settings(music_enabled, sound_effects_enabled)
 
 
 func start_round() -> void:
 	if _current_menu == null or _restart_pending:
 		return
+	_audio.unlock_playback()
 	_restart_pending = true
 	call_deferred("_replace_with_round")
 
@@ -45,6 +55,7 @@ func start_round() -> void:
 func restart_round() -> void:
 	if _current_round == null or _restart_pending:
 		return
+	_audio.unlock_playback()
 	_restart_pending = true
 	call_deferred("_replace_with_round")
 
@@ -74,6 +85,7 @@ func _replace_with_main_menu() -> void:
 
 func _remove_current_screen() -> void:
 	get_tree().paused = false
+	_audio.stop_round_effects()
 	if _current_round != null:
 		var old_round: RoundController = _current_round
 		old_round.deactivate()
@@ -88,5 +100,4 @@ func _remove_current_screen() -> void:
 
 
 func _on_audio_settings_changed(music_is_enabled: bool, effects_are_enabled: bool) -> void:
-	music_enabled = music_is_enabled
-	sound_effects_enabled = effects_are_enabled
+	_audio.set_settings(music_is_enabled, effects_are_enabled)

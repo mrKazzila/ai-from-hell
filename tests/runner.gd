@@ -38,6 +38,10 @@ func _run_tests() -> void:
 	_player_input = PlayerInput.new()
 	root.add_child(_player_input)
 
+	await _run_test("audio settings load defaults, round-trip and handle invalid storage", Callable(self, "_test_audio_settings_store"))
+	await _run_test("audio settings work in pause and survive Round and App replacement", Callable(self, "_test_audio_lifecycle"))
+	await _run_test("audio cues follow confirmed gameplay events", Callable(self, "_test_audio_events"))
+	await _run_test("audio muted SFX preserve model noise investigations", Callable(self, "_test_muted_noise"))
 	await _run_test("neutral input returns zero", Callable(self, "_test_neutral_input"))
 	await _run_test("cardinal input has unit length", Callable(self, "_test_cardinal_input"))
 	await _run_test("diagonal input is normalized", Callable(self, "_test_diagonal_input"))
@@ -124,12 +128,16 @@ func _run_tests() -> void:
 	await _run_test("sandbox spawn points fit the agent", Callable(self, "_test_spawn_points_fit_agent"))
 
 	_release_input_actions()
+	DirAccess.remove_absolute("user://m4_audio_test.cfg")
 	_player_input.queue_free()
 	print("RESULT | tests=%d | checks=%d | failures=%d" % [_tests_run, _checks_run, _failures])
-	quit(0 if _failures == 0 else 1)
+	quit(0 if _failures == 0 and _tests_run > 0 else 1)
 
 
 func _run_test(test_name: String, test: Callable) -> void:
+	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	if not filters.is_empty() and filters[0].to_lower() not in test_name.to_lower():
+		return
 	_tests_run += 1
 	print("TEST | %s" % test_name)
 	await test.call()
@@ -3114,6 +3122,7 @@ func _test_developer_capture() -> void:
 
 func _test_round_restart() -> void:
 	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
 	root.add_child(app)
 	await _wait_for_app_round(app)
 	var screen_container: Node = app.get_node("ScreenContainer")
@@ -3179,6 +3188,7 @@ func _test_round_restart() -> void:
 
 func _test_tutorial_lifecycle() -> void:
 	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
 	root.add_child(app)
 	await _wait_for_app_round(app)
 	var screen_container: Node = app.get_node("ScreenContainer")
@@ -3306,6 +3316,7 @@ func _test_tutorial_context_cleanup() -> void:
 
 func _test_app_starts_in_main_menu() -> void:
 	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
 	root.add_child(app)
 	await process_frame
 	var screen_container: Node = app.get_node("ScreenContainer")
@@ -3320,6 +3331,7 @@ func _test_app_starts_in_main_menu() -> void:
 
 func _test_main_menu_navigation() -> void:
 	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
 	root.add_child(app)
 	await process_frame
 	var screen_container: Node = app.get_node("ScreenContainer")
@@ -3419,6 +3431,7 @@ func _finish_captured_round(round: RoundController) -> void:
 
 func _test_result_screen_and_restart() -> void:
 	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
 	root.add_child(app)
 	await _wait_for_app_round(app)
 	var screen_container: Node = app.get_node("ScreenContainer")
@@ -3779,6 +3792,7 @@ func _test_round_hud_indicators() -> void:
 func _test_round_pause_controls() -> void:
 	_release_input_actions()
 	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
 	root.add_child(app)
 	await _wait_for_app_round(app)
 	var round: RoundController = app.get_node("ScreenContainer/Round") as RoundController
@@ -4399,3 +4413,131 @@ func _report_check(check_name: String, passed: bool, actual: String, expected: S
 	print("%s | %s | actual=%s | expected=%s" % [status, check_name, actual, expected])
 	if not passed:
 		_failures += 1
+
+func _isolate_app_audio(app: App) -> void:
+	DirAccess.remove_absolute("user://m4_audio_test.cfg")
+	(app.get_node("AudioController") as AudioController).settings = AudioSettingsStore.new("user://m4_audio_test.cfg")
+
+
+func _test_audio_settings_store() -> void:
+	var path: String = "user://m4_audio_store_test.cfg"
+	DirAccess.remove_absolute(path)
+	var store: AudioSettingsStore = AudioSettingsStore.new(path)
+	_check_bool("missing audio config uses both enabled defaults", store.load_settings() == ERR_FILE_NOT_FOUND and store.music_enabled and store.sfx_enabled, true)
+	for music: bool in [true, false]:
+		for effects: bool in [true, false]:
+			_check_bool("audio config writes successfully", store.set_settings(music, effects) == OK, true)
+			var loaded: AudioSettingsStore = AudioSettingsStore.new(path)
+			_check_bool("fresh store reloads independent audio values", loaded.load_settings() == OK and loaded.music_enabled == music and loaded.sfx_enabled == effects, true)
+	var invalid: ConfigFile = ConfigFile.new()
+	invalid.set_value("audio", "music_enabled", "false")
+	invalid.set_value("audio", "sfx_enabled", false)
+	invalid.save(path)
+	store.load_settings()
+	_check_bool("wrong config types fall back independently", store.music_enabled and not store.sfx_enabled, true)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[broken")
+	file.close()
+	_check_bool("corrupt audio config falls back to defaults", store.load_settings() != OK and store.music_enabled and store.sfx_enabled, true)
+	var unavailable: AudioSettingsStore = AudioSettingsStore.new("user://missing_m4_audio_directory/settings.cfg")
+	_check_bool("failed write keeps settings in memory", unavailable.set_settings(false, true) != OK and not unavailable.music_enabled and unavailable.sfx_enabled, true)
+	DirAccess.remove_absolute(path)
+
+
+func _test_audio_lifecycle() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
+	root.add_child(app)
+	await process_frame
+	var audio: AudioController = app.get_node("AudioController") as AudioController
+	_check_bool("music waits for user interaction", not audio._music.playing, true)
+	_check_bool("background music imports with Forward loop", (audio._music.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, true)
+	audio.set_settings(false, true)
+	_check_bool("Music mute leaves SFX audible", AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"SFX")), true)
+	app.start_round()
+	await process_frame
+	await physics_frame
+	await physics_frame
+	var round_controller: RoundController = app.get_node("ScreenContainer").get_child(0) as RoundController
+	await _wait_for_round_active(round_controller)
+	var pause: PauseMenu = round_controller.get_node("Interface/PauseMenu") as PauseMenu
+	audio.play_cue(AudioController.Cue.INTERACTION)
+	var voice: AudioStreamPlayer = audio._effects[0]
+	_check_bool("enabled SFX start a gameplay voice", voice.playing, true)
+	_check_bool("active Round can pause for Audio Settings", round_controller.request_pause(), true)
+	_check_bool("pause freezes gameplay SFX but keeps music active", voice.stream_paused and not audio._music.stream_paused, true)
+	(pause.get_node("CenterPanel/Contents/AudioButton") as Button).pressed.emit()
+	var panel: AudioSettingsPanel = pause.get_node("AudioSettings") as AudioSettingsPanel
+	_check_bool("pause audio panel reflects App settings", panel.visible and not (panel.get_node("CenterPanel/Contents/MusicToggle") as CheckButton).button_pressed, true)
+	var time_before: float = round_controller.round_clock.elapsed_seconds
+	panel.settings_changed.emit(true, false)
+	await process_frame
+	_check_bool("audio changes preserve pause and freeze clock", paused and is_equal_approx(time_before, round_controller.round_clock.elapsed_seconds), true)
+	_check_bool("SFX mute leaves Music audible in pause", not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")) and AudioServer.is_bus_mute(AudioServer.get_bus_index(&"SFX")), true)
+	panel.close_requested.emit()
+	_check_bool("closing Audio Settings returns to paused menu", paused and not panel.visible and (pause.get_node("CenterPanel") as Control).visible, true)
+	_check_bool("Resume explicitly leaves pause", round_controller.request_resume() and not paused, true)
+	_check_bool("Resume unpauses gameplay voices", not voice.stream_paused, true)
+	_check_bool("every mandatory cue has sample data", audio._cues.size() == AudioController.Cue.size(), true)
+	for cue: AudioController.Cue in AudioController.Cue.values():
+		_check_bool("cue has nonempty audio", not audio._cues[cue].data.is_empty(), true)
+	app.restart_round()
+	await process_frame
+	_check_bool("Restart preserves independent mute settings", app.music_enabled and not app.sound_effects_enabled, true)
+	_check_bool("Restart stops old Round SFX", audio._effects.all(func(player: AudioStreamPlayer) -> bool: return not player.playing), true)
+	app.return_to_main_menu()
+	await process_frame
+	_check_bool("Main Menu inherits current audio settings", (app.get_node("ScreenContainer").get_child(0).get_node("AudioSettings/CenterPanel/Contents/MusicToggle") as CheckButton).button_pressed and not (app.get_node("ScreenContainer").get_child(0).get_node("AudioSettings/CenterPanel/Contents/EffectsToggle") as CheckButton).button_pressed, true)
+	app.queue_free()
+	await process_frame
+	app = APP_SCENE.instantiate() as App
+	(app.get_node("AudioController") as AudioController).settings = AudioSettingsStore.new("user://m4_audio_test.cfg")
+	root.add_child(app)
+	await process_frame
+	_check_bool("new App reloads persisted settings", app.music_enabled and not app.sound_effects_enabled, true)
+	(app.get_node("AudioController") as AudioController).set_settings(true, true)
+	app.queue_free()
+	await process_frame
+
+
+func _test_muted_noise() -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Music"), true)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"SFX"), true)
+	await _test_noise_hearing_radius()
+	await _test_noise_selection_is_deferred()
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Music"), false)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"SFX"), false)
+
+
+func _test_audio_events() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var cues: Array[AudioController.Cue] = []
+	round.audio_cue_requested.connect(func(cue: AudioController.Cue) -> void: cues.append(cue))
+	_check_bool("accepted interaction starts SFX", round.request_interaction() and cues == [AudioController.Cue.INTERACTION], true)
+	Input.action_press(&"interact")
+	round.advance_gameplay(1.0)
+	Input.action_release(&"interact")
+	_check_bool("confirmed sabotage emits success SFX", cues.has(AudioController.Cue.SABOTAGE), true)
+	round._on_developer_detection_changed(true)
+	round._on_developer_detection_changed(true)
+	_check_bool("detection warns only once per detection onset", cues.count(AudioController.Cue.DETECTION) == 1, true)
+	round._on_developer_detection_changed(false)
+	_check_bool("Mimic entry emits descending cue", round.request_mimic() and cues.back() == AudioController.Cue.MIMIC_ENTER, true)
+	_check_bool("Mimic exit emits ascending cue", round.request_mimic() and cues.back() == AudioController.Cue.MIMIC_EXIT, true)
+	_check_bool("Mimic warning uses SFX bus", (device.get_node("WarningPlayer") as AudioStreamPlayer2D).bus == &"SFX", true)
+	_check_bool("Sandbox warning uses SFX bus", (round.get_node("House/Sandbox/WarningPlayer") as AudioStreamPlayer2D).bus == &"SFX", true)
+	await _round_cleanup(round)
+	for outcome: RoundResult.Outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.AGENT_CAPTURED, RoundResult.Outcome.EMERGENCY_CONTAINMENT, RoundResult.Outcome.SESSION_EXPIRED]:
+		round = ROUND_SCENE.instantiate() as RoundController
+		root.add_child(round)
+		round.set_physics_process(false)
+		cues.clear()
+		round.audio_cue_requested.connect(func(cue: AudioController.Cue) -> void: cues.append(cue))
+		round.round_result = RoundResult.new(outcome)
+		round.phase = RoundController.Phase.RESOLVING
+		round._complete_result_presentation()
+		round._complete_result_presentation()
+		var expected: AudioController.Cue = AudioController.Cue.WIN if outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN] else AudioController.Cue.LOSS
+		_check_bool("each result emits exactly one matching cue", cues == [expected], true)
+		await _round_cleanup(round)

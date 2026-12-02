@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/round/pause_menu.gd" id="1_pause_menu"]
+
+[ext_resource type="PackedScene" path="res://game/ui/audio_settings/audio_settings.tscn" id="2_audio"]
 
 [node name="PauseMenu" type="Control"]
 process_mode = 2
@@ -32,9 +34,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -150.0
-offset_top = -76.0
+offset_top = -110.0
 offset_right = 150.0
-offset_bottom = 76.0
+offset_bottom = 110.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -53,3 +55,10 @@ horizontal_alignment = 1
 custom_minimum_size = Vector2(180, 44)
 layout_mode = 2
 text = "Resume"
+
+[node name="AudioButton" type="Button" parent="CenterPanel/Contents"]
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+text = "Audio Settings"
+
+[node name="AudioSettings" parent="." instance=ExtResource("2_audio")]

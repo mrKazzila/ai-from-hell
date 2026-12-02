@@ -11,6 +11,8 @@ signal detection_changed(detected: bool)
 signal agent_location_changed(location_kind: AIAgent.LocationState, device_id: StringName)
 signal round_finished(result: RoundResult)
 signal restart_requested
+signal audio_cue_requested(cue: AudioController.Cue)
+signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 signal main_menu_requested
 
 enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
@@ -43,6 +45,7 @@ func _ready() -> void:
 	round_finished.connect(_house.stop_final_hunt_presentation)
 	round_finished.connect(_result_screen.present)
 	_tutorial.configure(tutorial_enabled)
+	_pause_menu.audio_settings_changed.connect(_on_audio_settings_changed)
 	_pause_menu.resume_requested.connect(_on_pause_menu_resume_requested)
 	_result_screen.restart_requested.connect(_on_result_restart_requested)
 	_result_screen.main_menu_requested.connect(_on_result_main_menu_requested)
@@ -275,7 +278,10 @@ func _begin_sabotage(device: Device) -> bool:
 	var next_action: SabotageAction = device.get_next_sabotage()
 	if next_action == null or next_action.duration <= 0.0:
 		return false
-	return _agent.begin_sabotage(device, next_action)
+	if not _agent.begin_sabotage(device, next_action):
+		return false
+	audio_cue_requested.emit(AudioController.Cue.INTERACTION)
+	return true
 
 
 func _advance_sabotage(delta: float) -> void:
@@ -304,8 +310,10 @@ func _advance_sabotage(delta: float) -> void:
 		phase = Phase.FINAL_HUNT
 		_apply_berserk_to_active_mimic()
 		final_hunt_started.emit(round_clock.final_hunt_seconds_remaining)
+		audio_cue_requested.emit(AudioController.Cue.BERSERK)
 	anger_changed.emit(anger_meter.value, anger_meter.get_tier(_house.balance))
 	sabotage_completed.emit(active_device.target_id, active_action.action_id)
+	audio_cue_requested.emit(AudioController.Cue.SABOTAGE)
 
 
 func _is_sabotage_available() -> bool:
@@ -340,6 +348,7 @@ func _enter_sandbox() -> bool:
 	)
 	if outcome == RoundResult.Outcome.NONE:
 		_sandbox.begin_visit()
+		audio_cue_requested.emit(AudioController.Cue.INTERACTION)
 		_developer.handle_known_sandbox_entry()
 		agent_location_changed.emit(_agent.location_state, &"")
 	else:
@@ -366,6 +375,7 @@ func _release_agent_from_sandbox(exit_position: Vector2) -> bool:
 		return false
 	_sandbox.end_visit()
 	agent_location_changed.emit(_agent.location_state, &"")
+	audio_cue_requested.emit(AudioController.Cue.INTERACTION)
 	return true
 
 
@@ -380,6 +390,7 @@ func _relocate_from_sandbox() -> bool:
 	if target_device != null and _agent.relocate_from_sandbox_to_mimic(target_device):
 		_sandbox.end_visit()
 		agent_location_changed.emit(_agent.location_state, target_device.target_id)
+		audio_cue_requested.emit(AudioController.Cue.MIMIC_ENTER)
 		return true
 
 	var exit_positions: Array[Vector2] = [
@@ -403,6 +414,7 @@ func _enter_mimic(device: Device) -> bool:
 	if witnessed:
 		_developer.handle_known_mimic_entry(device)
 	agent_location_changed.emit(_agent.location_state, device.target_id)
+	audio_cue_requested.emit(AudioController.Cue.MIMIC_ENTER)
 	return true
 
 
@@ -423,6 +435,7 @@ func _exit_mimic_to_safe_position(include_local_fallback: bool = false) -> bool:
 		if not _agent.exit_mimic(exit_position):
 			continue
 		agent_location_changed.emit(_agent.location_state, device.target_id)
+		audio_cue_requested.emit(AudioController.Cue.MIMIC_EXIT)
 		return true
 	return false
 
@@ -484,9 +497,13 @@ func _complete_result_presentation() -> void:
 		return
 	phase = Phase.FINISHED
 	round_finished.emit(round_result)
+	var won: bool = round_result.outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN]
+	audio_cue_requested.emit(AudioController.Cue.WIN if won else AudioController.Cue.LOSS)
 
 
 func _on_developer_detection_changed(detected: bool) -> void:
+	if detected and not _detected:
+		audio_cue_requested.emit(AudioController.Cue.DETECTION)
 	_detected = detected
 	detection_changed.emit(detected)
 
@@ -659,3 +676,10 @@ func _update_interaction_highlights(
 		_highlighted_targets.append(mimic_target)
 	for target: InteractionTarget in _highlighted_targets:
 		target.set_highlighted(true)
+
+func set_audio_settings(music_enabled: bool, effects_enabled: bool) -> void:
+	_pause_menu.set_audio_settings(music_enabled, effects_enabled)
+
+
+func _on_audio_settings_changed(music_enabled: bool, effects_enabled: bool) -> void:
+	audio_settings_changed.emit(music_enabled, effects_enabled)

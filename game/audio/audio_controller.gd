@@ -1,0 +1,78 @@
+extends Node
+class_name AudioController
+
+const MUSIC: AudioStream = preload("res://assets/audio/quiet_intrusion.wav")
+
+enum Cue { INTERACTION, SABOTAGE, DETECTION, MIMIC_ENTER, MIMIC_EXIT, BERSERK, WIN, LOSS }
+
+var settings: AudioSettingsStore = AudioSettingsStore.new()
+var _music: AudioStreamPlayer
+var _effects: Array[AudioStreamPlayer] = []
+var _cues: Array[AudioStreamWAV] = []
+var _next_voice: int = 0
+var _unlocked: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	settings.load_settings()
+	apply_settings()
+	_music = AudioStreamPlayer.new()
+	_music.bus = &"Music"
+	_music.stream = MUSIC
+	add_child(_music)
+	for index: int in range(8):
+		var player: AudioStreamPlayer = AudioStreamPlayer.new()
+		player.bus = &"SFX"
+		# Gameplay one-shots freeze with the paused Round; music continues.
+		player.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(player)
+		_effects.append(player)
+	_cues = [
+		ToneGenerator.create_phrase([520.0, 780.0]),
+		ToneGenerator.create_phrase([330.0, 440.0, 660.0]),
+		ToneGenerator.create_phrase([980.0, 490.0, 980.0]),
+		ToneGenerator.create_phrase([880.0, 660.0, 440.0]),
+		ToneGenerator.create_phrase([440.0, 660.0, 880.0]),
+		ToneGenerator.create_phrase([110.0, 165.0, 220.0, 110.0]),
+		ToneGenerator.create_phrase([523.25, 659.25, 783.99, 1046.5]),
+		ToneGenerator.create_phrase([440.0, 349.23, 261.63, 130.81]),
+	]
+
+
+func _input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed) or (event is InputEventScreenTouch and event.pressed):
+		unlock_playback()
+
+
+func unlock_playback() -> void:
+	if _unlocked:
+		return
+	_unlocked = true
+	_music.play()
+
+
+func set_settings(music_enabled: bool, sfx_enabled: bool) -> Error:
+	unlock_playback()
+	var error: Error = settings.set_settings(music_enabled, sfx_enabled)
+	apply_settings()
+	return error
+
+
+func apply_settings() -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Music"), not settings.music_enabled)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"SFX"), not settings.sfx_enabled)
+
+
+func play_cue(cue: Cue) -> void:
+	if not _unlocked or not settings.sfx_enabled:
+		return
+	var player: AudioStreamPlayer = _effects[_next_voice]
+	_next_voice = (_next_voice + 1) % _effects.size()
+	player.stream = _cues[cue]
+	player.play()
+
+
+func stop_round_effects() -> void:
+	for player: AudioStreamPlayer in _effects:
+		player.stop()

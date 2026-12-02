@@ -138,3 +138,4 @@ position = Vector2(0, -32)
 
 [node name="WarningPlayer" type="AudioStreamPlayer2D" parent="."]
 volume_db = -12.0
+bus = &"SFX"
