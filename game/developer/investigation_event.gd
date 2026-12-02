@@ -1,13 +1,15 @@
 extends RefCounted
 class_name InvestigationEvent
 
-enum Kind { LAST_KNOWN_POSITION, NOISE, ANOMALY, WITNESSED_MIMIC_ENTRY }
+enum Kind { LAST_KNOWN_POSITION, NOISE, ANOMALY, WITNESSED_MIMIC_ENTRY, MALFUNCTION }
 
 var kind: Kind
 var source_id: StringName
 var source_position: Vector2
 var sequence: int
 var inspection_elapsed_seconds: float = 0.0
+var repair_elapsed_seconds: float = 0.0
+var repair_revision: int = 0
 
 
 func get_priority() -> int:
@@ -19,4 +21,4 @@ func get_priority() -> int:
 
 
 func requires_inspection() -> bool:
-	return kind == Kind.ANOMALY or kind == Kind.WITNESSED_MIMIC_ENTRY
+	return kind == Kind.ANOMALY or kind == Kind.WITNESSED_MIMIC_ENTRY or kind == Kind.MALFUNCTION

@@ -33,6 +33,7 @@ signal inspection_requested(device_id: StringName)
 
 var interaction_count: int = 0
 var _completed_sabotage_ids: Array[StringName] = []
+var _repaired_sabotage_count: int = 0
 var _balance: GameBalance
 var _anomaly_visual_elapsed: float = 0.0
 var _alarm_digits_elapsed: float = 0.0
@@ -143,6 +144,19 @@ func get_completed_sabotage_count() -> int:
 	return _completed_sabotage_ids.size()
 
 
+func needs_repair() -> bool:
+	return _completed_sabotage_ids.size() > _repaired_sabotage_count
+
+
+func finish_repair() -> void:
+	if not needs_repair():
+		return
+	_repaired_sabotage_count = _completed_sabotage_ids.size()
+	_sabotage_effect.deactivate()
+	_present_status()
+	_present_mimic_anomaly(_mimic_slot.get_suspicion())
+
+
 func enter_mimic() -> bool:
 	if not is_action_available(MIMIC_ACTION) or not _mimic_slot.enter():
 		return false
@@ -249,7 +263,7 @@ func _present_mimic_anomaly(suspicion: float) -> void:
 	_screen_glitch.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.SCREEN_GLITCH
 	_speaker_ring.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.SPEAKER_RING
 	_tv_static.visible = occupied and anomaly == DeviceDefinition.MimicAnomaly.TV_STATIC
-	if _get_last_completed_sabotage() != null:
+	if needs_repair():
 		_visual.modulate = Color("79e9ff")
 	elif occupied and definition != null and definition.supports_mimic:
 		_visual.modulate = Color("ffd166") if warning_active else definition.mimic_anomaly_color
@@ -264,7 +278,7 @@ func _present_mimic_anomaly(suspicion: float) -> void:
 
 func _present_status() -> void:
 	var completed_sabotage: SabotageAction = _get_last_completed_sabotage()
-	if completed_sabotage != null:
+	if completed_sabotage != null and needs_repair():
 		_status_label.text = str(completed_sabotage.effect_id).to_upper()
 	elif _mimic_slot.is_occupied():
 		_status_label.text = "OCCUPIED"

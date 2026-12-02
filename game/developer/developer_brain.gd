@@ -1,7 +1,7 @@
 extends RefCounted
 class_name DeveloperBrain
 
-enum State { WORK, PATROL, INVESTIGATE, INSPECT, CHASE, CAPTURE }
+enum State { WORK, PATROL, INVESTIGATE, INSPECT, CHASE, CAPTURE, REPAIR }
 
 var state: State = State.WORK
 var current_target_position: Vector2
@@ -112,6 +112,7 @@ func submit_event(
 		state = _suspended_state if _has_suspended_behavior else State.WORK
 
 	if _current_event != null and _outranks(event, _current_event):
+		_reset_repair_inspection()
 		_pending_events.append(_current_event)
 		_current_event = null
 		inspection_device_id = &""
@@ -183,7 +184,7 @@ func advance_inspection(delta: float) -> bool:
 	return _current_event.inspection_elapsed_seconds >= _difficulty_profile.inspection_duration
 
 
-func resolve_inspection(device_occupied: bool) -> bool:
+func resolve_inspection(device_occupied: bool, repair_required: bool = false) -> bool:
 	if (
 		state != State.INSPECT
 		or inspection_device_id.is_empty()
@@ -197,9 +198,36 @@ func resolve_inspection(device_occupied: bool) -> bool:
 		_clear_events()
 		state = State.CAPTURE
 		return true
+	if repair_required:
+		state = State.REPAIR
+		return false
 
 	_complete_active_event()
 	return false
+
+
+func has_device_task(device_id: StringName) -> bool:
+	if _current_event != null and _current_event.source_id == device_id:
+		return true
+	for event: InvestigationEvent in _pending_events:
+		if event.source_id == device_id:
+			return true
+	return false
+
+
+func advance_repair(delta: float, duration: float, damage_revision: int) -> bool:
+	if state != State.REPAIR or _current_event == null:
+		return false
+	if _current_event.repair_revision != damage_revision:
+		_current_event.repair_revision = damage_revision
+		_current_event.repair_elapsed_seconds = 0.0
+	_current_event.repair_elapsed_seconds += maxf(delta, 0.0)
+	return _current_event.repair_elapsed_seconds >= duration
+
+
+func finish_repair() -> void:
+	if state == State.REPAIR:
+		_complete_active_event()
 
 
 func begin_capture_return(return_position: Vector2) -> void:
@@ -210,7 +238,7 @@ func begin_capture_return(return_position: Vector2) -> void:
 
 
 func get_move_speed() -> float:
-	if _difficulty_profile == null or state == State.WORK or state == State.INSPECT:
+	if _difficulty_profile == null or state == State.WORK or state == State.INSPECT or state == State.REPAIR:
 		return 0.0
 	var speed_multiplier: float = (
 		_difficulty_profile.chase_speed_multiplier
@@ -257,6 +285,7 @@ func _enter_chase(target_position: Vector2) -> void:
 	if state != State.CHASE:
 		_discard_stale_search_events()
 		if _current_event != null:
+			_reset_repair_inspection()
 			_pending_events.append(_current_event)
 			_current_event = null
 			inspection_device_id = &""
@@ -264,6 +293,11 @@ func _enter_chase(target_position: Vector2) -> void:
 			_remember_behavior()
 	state = State.CHASE
 	current_target_position = target_position
+
+
+func _reset_repair_inspection() -> void:
+	if state == State.REPAIR and _current_event != null:
+		_current_event.inspection_elapsed_seconds = 0.0
 
 
 func _discard_stale_search_events() -> void:

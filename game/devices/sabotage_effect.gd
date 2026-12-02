@@ -10,6 +10,10 @@ func _ready() -> void:
 	_icon.visible = false
 
 
+func deactivate() -> void:
+	_icon.visible = false
+
+
 func activate(effect_id: StringName) -> bool:
 	var frame_position: Vector2
 	match effect_id:

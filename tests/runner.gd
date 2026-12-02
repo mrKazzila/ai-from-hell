@@ -35,6 +35,11 @@ func _initialize() -> void:
 
 func _run_tests() -> void:
 	print("Running movement and interaction tests")
+	await _run_test("emotions follow five anger tiers without driving FSM", Callable(self, "_test_developer_emotions"))
+	await _run_test("repair FSM preserves progress and rechecks after interruption", Callable(self, "_test_repair_brain"))
+	await _run_test("repair restores visuals without resetting sabotage or anger", Callable(self, "_test_repair_integration"))
+	await _run_test("repair discovery respects sight and noise", Callable(self, "_test_repair_discovery"))
+	await _run_test("repair perception interrupts for AI and never captures hidden AI", Callable(self, "_test_repair_perception"))
 	_player_input = PlayerInput.new()
 	root.add_child(_player_input)
 
@@ -298,6 +303,178 @@ func _test_round_waits_for_navigation() -> void:
 	_check_bool("Round becomes Active after navigation is synchronized", round.phase == RoundController.Phase.ACTIVE, true)
 	_check_bool("Session Timer starts with the active round", round.round_clock.is_running, true)
 	await _round_cleanup(round)
+
+
+func _test_repair_brain() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres")
+	brain.start(Vector2.ZERO, [], profile)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"server", Vector2(40, 0))
+	brain.reach_target()
+	_check_bool("repair requires completed inspection", brain.advance_inspection(profile.inspection_duration), true)
+	brain.resolve_inspection(false, true)
+	_check_bool("empty damaged device enters Repair and stops", brain.state == DeveloperBrain.State.REPAIR and is_zero_approx(brain.get_move_speed()), true)
+	_check_bool("repair remains active before deadline", brain.advance_repair(2.0, 3.0, 1), false)
+	_check_bool("zero delta cannot finish repair", brain.advance_repair(0.0, 3.0, 1), false)
+	brain.observe(true, true, Vector2(80, 0))
+	_check_bool("confirmed AI interrupts Repair immediately", brain.state == DeveloperBrain.State.CHASE, true)
+	brain.observe(false, true, Vector2(80, 0))
+	_check_bool("lost AI is investigated before repair resumes", brain.is_investigating_last_known_position(), true)
+	brain.reach_target()
+	_check_bool("repair resumes through Investigate", brain.state == DeveloperBrain.State.INVESTIGATE and brain.inspection_device_id == &"server", true)
+	brain.reach_target()
+	_check_bool("interrupted repair requires fresh Inspect", brain.advance_inspection(0.0), false)
+	brain.advance_inspection(profile.inspection_duration)
+	brain.resolve_inspection(false, true)
+	_check_bool("repair keeps elapsed progress after Chase", brain.advance_repair(1.0, 3.0, 1), true)
+	_check_bool("new sabotage requires a fresh repair duration", brain.advance_repair(0.0, 3.0, 2), false)
+	_check_bool("new sabotage repair completes at its own deadline", brain.advance_repair(3.0, 3.0, 2), true)
+	brain.finish_repair()
+	_check_bool("completed repair consumes its task", not brain.has_device_task(&"server") and brain.state != DeveloperBrain.State.REPAIR, true)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"server", Vector2(40, 0))
+	brain.reach_target()
+	brain.advance_inspection(profile.inspection_duration)
+	_check_bool("occupied inspection captures before repairing", brain.resolve_inspection(true, true) and brain.state == DeveloperBrain.State.CAPTURE, true)
+
+
+func _test_repair_integration() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("repair Round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var device: Device = house.get_node("InteractionTargets/Server") as Device
+	var icon: Sprite2D = device.get_node("SabotageEffect/EffectIcon") as Sprite2D
+	var visual: Sprite2D = device.get_node("Visual") as Sprite2D
+	var first: SabotageAction = device.get_next_sabotage()
+	device.complete_sabotage(first.action_id)
+	round.anger_meter.add_anger(first.anger_gain)
+	var anger_before: int = round.get_anger()
+	developer.global_position = device.get_inspection_position()
+	developer.brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, device.target_id, device.get_inspection_position())
+	round.advance_gameplay(0.0)
+	round.advance_gameplay(developer.difficulty_profile.inspection_duration)
+	_check_bool("Developer reaches Inspect then Repair", developer.brain.state == DeveloperBrain.State.REPAIR, true)
+	var repair_position: Vector2 = developer.global_position
+	round.advance_gameplay(2.0)
+	_check_bool("repair keeps malfunction visible until completion", device.needs_repair() and icon.visible, true)
+	_check_vector("repair holds NPC at device", developer.global_position, repair_position)
+	round.request_pause()
+	round.advance_gameplay(10.0)
+	_check_bool("pause freezes repair", device.needs_repair(), true)
+	round.request_resume()
+	round.advance_gameplay(1.0)
+	_check_bool("repair clears effect and damage", not device.needs_repair() and not icon.visible, true)
+	_check_bool("repair restores device tint", visual.modulate == Color.WHITE, true)
+	_check_bool("repair preserves anger and completion history", round.get_anger() == anger_before and device.get_completed_sabotage_count() == 1, true)
+	_check_bool("repair cannot award first sabotage again", device.complete_sabotage(first.action_id), false)
+	var second: SabotageAction = device.get_next_sabotage()
+	_check_bool("server second action remains available", second != null, true)
+	for step: int in range(5):
+		round.advance_gameplay(0.0)
+	_check_bool("repaired device does not restart repair", developer.brain.state != DeveloperBrain.State.REPAIR and not developer.brain.has_device_task(device.target_id), true)
+	device.complete_sabotage(second.action_id)
+	_check_bool("second server sabotage creates new damage", device.needs_repair() and icon.visible, true)
+	var mimic_device: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	mimic_device.complete_sabotage(mimic_device.get_next_sabotage().action_id)
+	mimic_device.enter_mimic()
+	mimic_device.finish_repair()
+	_check_bool("repair preserves Mimic occupancy and its visible anomaly", mimic_device.is_mimic_occupied() and (mimic_device.get_node("MimicAnomalyLabel") as Label).visible, true)
+	await _round_cleanup(round)
+	var fresh: Device = DEVICE_SCENE.instantiate() as Device
+	fresh.definition = TEST_DEVICE_DEFINITION
+	root.add_child(fresh)
+	_check_bool("fresh instance has clean history and repair state", not fresh.needs_repair() and fresh.get_completed_sabotage_count() == 0, true)
+	fresh.queue_free()
+	await process_frame
+
+
+func _test_repair_perception() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("repair perception Round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var device: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	var emotions: DeveloperEmotions = developer.get_node("Emotions") as DeveloperEmotions
+	for profile: DifficultyProfile in house.balance.difficulty_profiles:
+		developer.set_difficulty_profile(profile)
+		_check_bool("Developer presentation follows profile tier", emotions.tier == profile.tier, true)
+	developer.set_difficulty_profile(house.balance.get_difficulty_profile(0.0))
+	developer.global_position = Vector2(100, 100)
+	device.global_position = Vector2(140, 100)
+	device.complete_sabotage(device.get_next_sabotage().action_id)
+	developer.brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, device.target_id, developer.global_position)
+	developer.brain.reach_target()
+	developer.brain.advance_inspection(developer.difficulty_profile.inspection_duration)
+	developer.brain.resolve_inspection(false, true)
+	round.advance_gameplay(1.0)
+	_check_bool("repair progress does not capture an AI that enters Mimic afterwards", device.enter_mimic(), true)
+	agent.location_state = AIAgent.LocationState.POSSESSED
+	round.advance_gameplay(0.5)
+	_check_bool("Repair is not an implicit repeated inspection", round.round_result == null and developer.brain.state == DeveloperBrain.State.REPAIR, true)
+	device.leave_mimic()
+	agent.location_state = AIAgent.LocationState.FREE
+	agent.global_position = Vector2(128, 100)
+	round.advance_gameplay(developer.difficulty_profile.detection_duration)
+	_check_bool("normal perception detects AI during Repair", developer.brain.state == DeveloperBrain.State.CHASE, true)
+	_check_bool("interrupted repair keeps damage and effect", device.needs_repair() and (device.get_node("SabotageEffect/EffectIcon") as Sprite2D).visible, true)
+	agent.location_state = AIAgent.LocationState.POSSESSED
+	round.advance_gameplay(0.0)
+	_check_bool("loss of AI triggers a short visual reaction", emotions.reaction == DeveloperEmotions.Reaction.LOST_AI, true)
+	await _round_cleanup(round)
+
+
+func _test_repair_discovery() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("discovery Round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var device: Device = house.get_node("InteractionTargets/Server") as Device
+	device.complete_sabotage(device.get_next_sabotage().action_id)
+	developer.global_position = device.get_inspection_position() + Vector2(40, 0)
+	developer.facing_direction = Vector2.RIGHT
+	round.advance_gameplay(0.0)
+	_check_bool("silent damage behind NPC remains unknown", not developer.brain.has_device_task(device.target_id), true)
+	developer.facing_direction = Vector2.LEFT
+	round.advance_gameplay(0.0)
+	_check_bool("visible damage creates an inspection task", developer.brain.has_device_task(device.target_id), true)
+	_check_bool("visible damage shows malfunction reaction", (developer.get_node("Emotions") as DeveloperEmotions).reaction == DeveloperEmotions.Reaction.MALFUNCTION, true)
+	developer.brain.skip_unreachable_target()
+	round.advance_gameplay(0.0)
+	_check_bool("unreachable damage is not enqueued endlessly", not developer.brain.has_device_task(device.target_id), true)
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	developer.global_position = Vector2(432, 80)
+	_check_bool("wall blocks malfunction sight", perception.can_see_position(developer, Vector2(496, 80), Vector2.RIGHT), false)
+	developer.brain.start(Vector2.ZERO, [], developer.difficulty_profile)
+	developer.global_position = device.global_position + Vector2(40, 0)
+	developer.facing_direction = Vector2.RIGHT
+	developer.report_noise(device.target_id, device.global_position, GameBalance.NoiseLevel.LOW)
+	round.advance_gameplay(0.0)
+	_check_bool("heard sabotage creates repair inspection despite facing away", developer.brain.has_device_task(device.target_id), true)
+	_check_bool("heard sabotage shows its short reaction", (developer.get_node("Emotions") as DeveloperEmotions).reaction == DeveloperEmotions.Reaction.SABOTAGE, true)
+	await _round_cleanup(round)
+
+
+func _test_developer_emotions() -> void:
+	var emotions: DeveloperEmotions = DeveloperEmotions.new()
+	root.add_child(emotions)
+	for tier: int in range(5):
+		emotions.set_tier(tier as DifficultyProfile.Tier)
+		_check_bool("emotion follows tier %d" % tier, emotions.tier == tier, true)
+		for reaction: int in [DeveloperEmotions.Reaction.SABOTAGE, DeveloperEmotions.Reaction.MALFUNCTION, DeveloperEmotions.Reaction.LOST_AI]:
+			emotions.react(reaction as DeveloperEmotions.Reaction)
+			emotions.advance(0.0)
+			_check_bool("zero delta preserves reaction", emotions.reaction == reaction, true)
+			emotions.advance(DeveloperEmotions.REACTION_SECONDS)
+			_check_bool("short reaction expires to current tier", emotions.reaction == DeveloperEmotions.Reaction.NONE and emotions.tier == tier, true)
+	emotions.queue_free()
+	await process_frame
 
 
 func _test_developer_work_start() -> void:
@@ -2354,9 +2531,10 @@ func _test_sabotage_cancel_and_complete() -> void:
 	agent.location_state = AIAgent.LocationState.FREE
 	round.advance_gameplay(0.25)
 	_check_bool(
-		"next Developer step investigates the completed sabotage source",
+		"next Developer step investigates the damaged device inspection point",
 		developer.brain.state == DeveloperBrain.State.INVESTIGATE
-			and developer.brain.current_target_position == device.global_position,
+			and developer.brain.current_target_position == device.get_inspection_position()
+			and developer.brain.inspection_device_id == device.target_id,
 		true
 	)
 	_check_bool("holding through completion does not start the next action", device.get_completed_sabotage_count() == 1, true)

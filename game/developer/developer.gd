@@ -17,6 +17,7 @@ enum NavigationStatus { MOVING, REACHED, UNREACHABLE, UNAVAILABLE }
 @onready var _body_sprite: Sprite2D = $Body
 @onready var _direction_marker: Polygon2D = $Direction
 @onready var _detection_indicator: Label = $DetectionIndicator
+@onready var _emotions: DeveloperEmotions = $Emotions
 
 var brain: DeveloperBrain = DeveloperBrain.new()
 var facing_direction: Vector2 = Vector2.LEFT
@@ -29,6 +30,7 @@ var _inspection_device: Device
 var _game_balance: GameBalance
 var _devices_by_id: Dictionary[StringName, Device] = {}
 var _pending_noise_events: Array[InvestigationEvent] = []
+var _observed_damage_revisions: Dictionary[StringName, int] = {}
 var difficulty_profile: DifficultyProfile
 var _visual_animation_elapsed_seconds: float = 0.0
 
@@ -42,6 +44,7 @@ func start_at(
 	global_position = work_position
 	_inspection_device = null
 	_pending_noise_events.clear()
+	_observed_damage_revisions.clear()
 	_game_balance = game_balance
 	brain.base_move_speed = game_balance.agent_speed
 	_devices_by_id.clear()
@@ -53,6 +56,7 @@ func start_at(
 		patrol_positions.append(patrol_point.global_position)
 	brain.start(work_position, patrol_positions, difficulty_profile)
 	_perception.difficulty_profile = difficulty_profile
+	_emotions.set_tier(difficulty_profile.tier)
 	if not patrol_points.is_empty():
 		facing_direction = global_position.direction_to(patrol_points[0].global_position)
 	_update_direction_marker()
@@ -64,6 +68,7 @@ func set_difficulty_profile(profile: DifficultyProfile) -> void:
 	difficulty_profile = profile
 	brain.set_profile(profile)
 	_perception.difficulty_profile = profile
+	_emotions.set_tier(profile.tier)
 	_has_navigation_target = false
 
 
@@ -87,6 +92,7 @@ func report_noise(
 
 
 func advance_step(delta: float, target: AIAgent) -> bool:
+	_emotions.advance(delta)
 	_advance_body_animation(delta)
 	if brain.state == DeveloperBrain.State.CAPTURE:
 		return false
@@ -95,6 +101,12 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 
 	var state_at_step_start: DeveloperBrain.State = brain.state
 	_apply_pending_noise_events()
+	_observe_malfunctions()
+	if brain.state == DeveloperBrain.State.REPAIR:
+		var device: Device = _devices_by_id.get(brain.inspection_device_id) as Device
+		if is_instance_valid(device):
+			facing_direction = global_position.direction_to(device.global_position)
+			_update_direction_marker()
 	var was_detected: bool = _perception.detection_confirmed
 	_perception.observe_target(self, target, facing_direction, delta)
 	brain.observe(
@@ -102,6 +114,8 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 		_perception.detection_confirmed,
 		_perception.last_known_position
 	)
+	if state_at_step_start == DeveloperBrain.State.CHASE and brain.is_investigating_last_known_position():
+		_emotions.react(DeveloperEmotions.Reaction.LOST_AI)
 	_sync_inspection_device()
 	if was_detected != _perception.detection_confirmed:
 		_present_detection(_perception.detection_confirmed)
@@ -126,9 +140,18 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 		var device_occupied: bool = (
 			is_instance_valid(_inspection_device) and _inspection_device.is_mimic_occupied()
 		)
-		_inspection_device = null
-		if brain.resolve_inspection(device_occupied):
+		var repair_required: bool = is_instance_valid(_inspection_device) and _inspection_device.needs_repair()
+		if brain.resolve_inspection(device_occupied, repair_required):
 			return true
+		if brain.state == DeveloperBrain.State.REPAIR:
+			_emotions.react(DeveloperEmotions.Reaction.MALFUNCTION)
+	if previous_state == DeveloperBrain.State.REPAIR:
+		if not is_instance_valid(_inspection_device) or not _inspection_device.needs_repair():
+			brain.finish_repair()
+		elif brain.advance_repair(delta, _game_balance.repair_duration_seconds, _inspection_device.get_completed_sabotage_count()):
+			_inspection_device.finish_repair()
+			brain.finish_repair()
+	_sync_inspection_device()
 	_refresh_detection_indicator(_perception.detection_confirmed)
 
 	return _perception.can_capture(self, target)
@@ -206,14 +229,38 @@ func _apply_pending_noise_events() -> void:
 		return
 
 	for event: InvestigationEvent in _pending_noise_events:
+		var device: Device = _devices_by_id.get(event.source_id) as Device
+		if is_instance_valid(device) and device.needs_repair():
+			event.kind = InvestigationEvent.Kind.MALFUNCTION
+			event.source_position = device.get_inspection_position()
+			_observed_damage_revisions[device.target_id] = device.get_completed_sabotage_count()
+			_emotions.react(DeveloperEmotions.Reaction.SABOTAGE)
 		brain.submit_event(event.kind, event.source_id, event.source_position, event.sequence)
 	_pending_noise_events.clear()
 	_has_navigation_target = false
 
 
+func _observe_malfunctions() -> void:
+	for device: Device in _devices_by_id.values():
+		if not device.needs_repair() or brain.has_device_task(device.target_id):
+			continue
+		var revision: int = device.get_completed_sabotage_count()
+		if _observed_damage_revisions.get(device.target_id, 0) == revision:
+			continue
+		if not _perception.can_see_position(self, device.get_inspection_position(), facing_direction):
+			continue
+		if brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, device.target_id, device.get_inspection_position()):
+			_observed_damage_revisions[device.target_id] = revision
+			_emotions.react(DeveloperEmotions.Reaction.MALFUNCTION)
+			_has_navigation_target = false
+
+
 func _advance_navigation(
 	target_position: Vector2, move_speed: float, force_target_refresh: bool = false
 ) -> NavigationStatus:
+	if brain.state == DeveloperBrain.State.INSPECT or brain.state == DeveloperBrain.State.REPAIR:
+		velocity = Vector2.ZERO
+		return NavigationStatus.REACHED
 	if global_position.distance_to(target_position) <= _navigation_agent.target_desired_distance:
 		velocity = Vector2.ZERO
 		_has_navigation_target = false
@@ -283,8 +330,9 @@ func _present_detection(detected: bool) -> void:
 
 func _refresh_detection_indicator(detected: bool) -> void:
 	var inspecting: bool = brain.state == DeveloperBrain.State.INSPECT
-	_detection_indicator.text = "INSPECTING" if inspecting else "!"
-	_detection_indicator.visible = detected or inspecting
+	var repairing: bool = brain.state == DeveloperBrain.State.REPAIR
+	_detection_indicator.text = "INSPECTING" if inspecting else "REPAIRING" if repairing else "!"
+	_detection_indicator.visible = detected or inspecting or repairing
 
 
 func _update_direction_marker() -> void:
@@ -299,6 +347,7 @@ func _advance_body_animation(delta: float) -> void:
 	var is_alert_state: bool = (
 		brain.state == DeveloperBrain.State.INVESTIGATE
 		or brain.state == DeveloperBrain.State.INSPECT
+		or brain.state == DeveloperBrain.State.REPAIR
 		or brain.state == DeveloperBrain.State.CHASE
 	)
 	var is_walk_phase: bool = (
