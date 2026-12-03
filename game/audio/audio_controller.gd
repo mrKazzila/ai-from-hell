@@ -3,13 +3,14 @@ class_name AudioController
 
 const MUSIC: AudioStream = preload("res://assets/audio/quiet_intrusion.wav")
 
-enum Cue { INTERACTION, SABOTAGE, DETECTION, MIMIC_ENTER, MIMIC_EXIT, BERSERK, WIN, LOSS }
+enum Cue { INTERACTION, SABOTAGE, DETECTION, MIMIC_ENTER, MIMIC_EXIT, BERSERK, WIN, LOSS, SECRET }
 
 var settings: AudioSettingsStore = AudioSettingsStore.new()
 var _music: AudioStreamPlayer
 var _effects: Array[AudioStreamPlayer] = []
 var _cues: Array[AudioStreamWAV] = []
 var _next_voice: int = 0
+var _secret_player: AudioStreamPlayer
 var _unlocked: bool = false
 
 
@@ -28,6 +29,10 @@ func _ready() -> void:
 		player.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(player)
 		_effects.append(player)
+	_secret_player = AudioStreamPlayer.new()
+	_secret_player.bus = &"SFX"
+	_secret_player.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_secret_player)
 	_cues = [
 		ToneGenerator.create_phrase([520.0, 780.0]),
 		ToneGenerator.create_phrase([330.0, 440.0, 660.0]),
@@ -37,7 +42,10 @@ func _ready() -> void:
 		ToneGenerator.create_phrase([110.0, 165.0, 220.0, 110.0]),
 		ToneGenerator.create_phrase([523.25, 659.25, 783.99, 1046.5]),
 		ToneGenerator.create_phrase([440.0, 349.23, 261.63, 130.81]),
+		ToneGenerator.create_dial_up(),
 	]
+
+	_secret_player.stream = _cues[Cue.SECRET]
 
 
 func _input(event: InputEvent) -> void:
@@ -67,12 +75,20 @@ func apply_settings() -> void:
 func play_cue(cue: Cue) -> void:
 	if not _unlocked or not settings.sfx_enabled:
 		return
+	if cue == Cue.SECRET:
+		_secret_player.play()
+		return
 	var player: AudioStreamPlayer = _effects[_next_voice]
 	_next_voice = (_next_voice + 1) % _effects.size()
 	player.stream = _cues[cue]
 	player.play()
 
 
+func stop_secret_cue() -> void:
+	_secret_player.stop()
+
+
 func stop_round_effects() -> void:
+	stop_secret_cue()
 	for player: AudioStreamPlayer in _effects:
 		player.stop()

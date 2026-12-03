@@ -10,6 +10,7 @@ const DEVICE_ART_COLUMNS: Dictionary[StringName, int] = {
 	&"television": 5,
 	&"robot_vacuum": 6,
 	&"alarm_clock": 8,
+	&"smart_light": 7,
 }
 
 signal inspection_requested(device_id: StringName)
@@ -30,6 +31,9 @@ signal inspection_requested(device_id: StringName)
 @onready var _mimic_slot: MimicSlot = $MimicSlot
 @onready var _sabotage_effect: SabotageEffect = $SabotageEffect
 @onready var _warning_player: AudioStreamPlayer2D = $WarningPlayer
+
+var secret_unlocked: bool = false
+var _secret_visual_elapsed: float = 0.0
 
 var interaction_count: int = 0
 var _completed_sabotage_ids: Array[StringName] = []
@@ -57,6 +61,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_secret_visual_elapsed += delta
+	queue_redraw()
 	if not _mimic_slot.is_occupied() or definition == null:
 		_visual.position = Vector2.ZERO
 		_visual.rotation = 0.0
@@ -123,8 +129,36 @@ func get_next_sabotage() -> SabotageAction:
 
 	for sabotage: SabotageAction in definition.sabotages:
 		if not _completed_sabotage_ids.has(sabotage.action_id):
+			if sabotage.kind == SabotageAction.Kind.SECRET and not secret_unlocked:
+				return null
 			return sabotage
 	return null
+
+
+func is_secret_available() -> bool:
+	var action: SabotageAction = get_next_sabotage()
+	return action != null and action.kind == SabotageAction.Kind.SECRET
+
+
+func _draw() -> void:
+	super._draw()
+	if not is_secret_available():
+		return
+	# Three expanding brackets distinguish the secret from occupied Mimic LEDs.
+	var pulse: float = fmod(_secret_visual_elapsed, 1.5) / 1.5
+	var color: Color = Color(1.0, 0.4, 0.85, 1.0 - pulse * 0.7)
+	for index: int in range(3):
+		var radius: float = 18.0 + float(index) * 4.0 + pulse * 3.0
+		draw_arc(Vector2.ZERO, radius, -2.7, -0.45, 16, color, 2.0)
+
+
+func get_ordinary_sabotage_count(completed_only: bool = false) -> int:
+	var count: int = 0
+	if definition != null:
+		for action: SabotageAction in definition.sabotages:
+			if action.kind == SabotageAction.Kind.ORDINARY and (not completed_only or _completed_sabotage_ids.has(action.action_id)):
+				count += 1
+	return count
 
 
 func complete_sabotage(action_id: StringName) -> bool:

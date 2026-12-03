@@ -19,6 +19,8 @@
 [ext_resource type="Resource" path="res://game/content/devices/alarm_clock.tres" id="17_alarm_clock"]
 [ext_resource type="Texture2D" path="res://assets/sprites/gameplay_atlas.svg" id="18_gameplay_art"]
 
+[ext_resource type="Resource" path="res://game/content/devices/smart_light.tres" id="20_smart_light"]
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gnnhm"]
 size = Vector2(960, 32)
 
@@ -370,6 +372,13 @@ mimic_prompt = "[Space] Hide in Alarm Clock"
 [node name="DeveloperStart" type="Marker2D" parent="SpawnPoints" unique_id=2057751168]
 position = Vector2(320, 160)
 
+[node name="SmartLight" parent="InteractionTargets" instance=ExtResource("6_device")]
+position = Vector2(320, 320)
+definition = ExtResource("20_smart_light")
+
+[node name="InspectPoint" parent="InteractionTargets/SmartLight"]
+position = Vector2(0, 32)
+
 [node name="PatrolPoints" type="Node2D" parent="."]
 
 [node name="StudyExit" type="Marker2D" parent="PatrolPoints"]
@@ -487,11 +496,6 @@ horizontal_alignment = 1
 
 [node name="SmartLight" type="Node2D" parent="DeviceLocations"]
 position = Vector2(320, 320)
-
-[node name="Icon" type="Sprite2D" parent="DeviceLocations/SmartLight"]
-texture = ExtResource("18_gameplay_art")
-region_enabled = true
-region_rect = Rect2(224, 0, 32, 32)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/SmartLight"]
 offset_left = -48.0

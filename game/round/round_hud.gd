@@ -39,7 +39,7 @@ func _ready() -> void:
 
 
 func present_state(state: RoundHUDState) -> void:
-	$Progress/Contents/SabotageCount.text = "SABOTAGE  %d / %d" % [state.completed_sabotages, state.total_sabotages]
+	$Progress/Contents/SabotageCount.text = "SABOTAGE  %d / %d" % [state.completed_sabotages, state.total_sabotages] + ("  ◆" if state.secret_completed else "")
 	$Progress/Contents/SabotageProgress.max_value = maxi(state.total_sabotages, 1)
 	$Progress/Contents/SabotageProgress.value = state.completed_sabotages
 	$DeveloperPanel/Contents/Portrait.present(state.anger_tier)

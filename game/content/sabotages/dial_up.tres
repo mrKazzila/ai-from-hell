@@ -4,9 +4,10 @@
 
 [resource]
 script = ExtResource("1_action")
-action_id = &"delete_all_logs"
-display_name = "Delete All Logs"
+kind = 1
+action_id = &"dial_up"
+display_name = "Dial Up"
 anger_gain = 15
 noise_level = 0
 duration = 1.5
-effect_id = &"logs_deleted"
+effect_id = &"dial_up"

@@ -31,3 +31,24 @@ static func create_phrase(notes: Array[float]) -> AudioStreamWAV:
 		phrase.append_array(create_beep(frequency).data)
 	stream.data = phrase
 	return stream
+
+
+static func create_dial_up() -> AudioStreamWAV:
+	var stream: AudioStreamWAV = create_beep(1200.0)
+	var count: int = SAMPLE_RATE
+	var data: PackedByteArray = PackedByteArray()
+	data.resize(count * 2)
+	for index: int in range(count):
+		var time: float = float(index) / SAMPLE_RATE
+		var envelope: float = minf(time * 40.0, 1.0) * minf((1.0 - time) * 20.0, 1.0)
+		var carrier: float
+		if time < 0.3:
+			carrier = sin(TAU * (650.0 * time + 900.0 * time * time))
+		elif time < 0.65:
+			var frequency: float = 1200.0 if int(time * 32.0) % 2 == 0 else 2100.0
+			carrier = sin(TAU * frequency * time)
+		else:
+			carrier = sin(TAU * 1700.0 * time + sin(TAU * 73.0 * time) * 3.0)
+		data.encode_s16(index * 2, roundi(carrier * envelope * AMPLITUDE * 32767.0))
+	stream.data = data
+	return stream

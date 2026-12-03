@@ -1,6 +1,9 @@
 extends Resource
 class_name SabotageAction
 
+enum Kind { ORDINARY, SECRET }
+
+@export var kind: Kind = Kind.ORDINARY
 @export var action_id: StringName
 @export var display_name: String = "Sabotage"
 @export_range(0, 115, 1) var anger_gain: int = 0

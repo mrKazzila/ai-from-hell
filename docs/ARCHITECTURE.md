@@ -239,7 +239,7 @@ flowchart TD
 | RoundController | `start_round()`, `request_pause()`, `request_resume()` | Управление жизненным циклом |
 | RoundController | `request_interaction()`, `request_mimic()` | Обработка намерения с учётом текущего состояния |
 | RoundClock | `advance(delta: float)`, `start_final_hunt()` | Изменение игрового времени; Final Hunt запускается однократно |
-| AngerMeter | `add_anger(amount: int) -> bool` | Начисление; возвращает признак первого пересечения 100% |
+| AngerMeter | `add_anger(amount: int) -> bool`, `add_secret_bonus(amount: int) -> bool` | Обычное начисление ограничено win_threshold, возвращает признак первого достижения. Секрет проверяет порог/однократность, сохраняет secret_completed и ограничивает итог max_anger |
 | RoundRules | `resolve_outcome(...)` | Выбор взаимоисключающего исхода по снимку состояния и событиям кадра |
 | Sandbox | `can_enter(final_hunt: bool) -> bool`, `begin_visit()`, `end_visit()` | Проверка cooldown и учёт визита |
 | DeviceRegistry (`House` в M3) | `find_relocation_target(origin: Vector2, excluded_device_id: StringName, agent: AIAgent) -> Device` | Ближайшее допустимое укрытие либо `null`. Пустой ID означает отсутствие исключения; агент предоставляет проверку геометрии выхода. |
@@ -402,9 +402,9 @@ stateDiagram-v2
 | GameBalance | `player_speed`, `anger_win_threshold`, `anger_max`, `session_duration`, `final_hunt_duration`, `sandbox_duration`, `sandbox_cooldown`, `sandbox_warning`, `mimic_duration`, `mimic_berserk_duration`, `mimic_cooldown`, `mimic_warning`, `suspicion_decay_per_second`, `berserk_suspicion_multiplier`, `noise_radii`, `difficulty_profiles` |
 | DifficultyProfile | `anger_min`, `move_speed_multiplier`, `chase_speed_multiplier`, `patrol_interval`, `vision_distance`, `vision_angle`, `detection_duration`, `capture_distance`, `inspection_duration` |
 | DeviceDefinition | `device_type`, `display_name`, `supports_mimic`, `seconds_to_full_suspicion`, `sabotages: Array[SabotageAction]`, ссылки на визуальные/звуковые ресурсы |
-| SabotageAction | `action_id`, `display_name`, `anger_gain`, `noise_level`, `duration`, `effect_id` |
+| SabotageAction | `kind: Kind { ORDINARY, SECRET }`, `action_id`, `display_name`, `anger_gain`, `noise_level`, `duration`, `effect_id` |
 
-Каталог P0 содержит восемь SabotageAction и пять устройств с включённым Mimic согласно GDD. `default_balance.tres` содержит утверждённые стартовые значения. Тестовые сценарии используют отдельные Resources из `tests/fixtures/`, не меняя релизную конфигурацию.
+Каталог P0 содержит восемь обычных SabotageAction, одну секретную и пять устройств с включённым Mimic согласно GDD. `default_balance.tres` содержит утверждённые стартовые значения. Тестовые сценарии используют отдельные Resources из `tests/fixtures/`, не меняя релизную конфигурацию.
 
 Проверка контента перед запуском тестов выявляет повторяющиеся ID, отрицательные значения, отсутствующие сцены/точки подхода, некорректные пороги, несоответствующую GDD сумму гнева и отсутствующие обязательные устройства.
 
@@ -423,7 +423,11 @@ Device (Node2D)
 
 Каждый Device имеет уникальный `device_id` (StringName), назначаемый в House, ссылку на DeviceDefinition, набор выполненных ID и индекс следующей диверсии. Одноразовое завершение проверяет ID и доступность, фиксирует действие до публикации событий, затем RoundController начисляет гнев и передаёт игровой шум NPC. Визуальный эффект вызывается по `effect_id` и не содержит правил начисления гнева.
 
-Одна базовая сцена Device переиспользуется для роутера, ПК, колонки, телевизора, будильника и прочих устройств. Варианты сцены нужны только при различной геометрии, анимации или точках подхода. Сервер имеет упорядоченный список из двух диверсий; вторая разблокируется после первой. Робот-пылесос в P0 является источником диверсии, но не мобильным укрытием.
+Одна базовая сцена Device переиспользуется для роутера, ПК, колонки, телевизора, будильника и прочих устройств. Варианты сцены нужны только при различной геометрии, анимации или точках подхода. Сервер содержит только Drop the Database; Smart Light — Disco Lights без Mimic; Router — секрет Dial Up и прежний Mimic. Робот-пылесос в P0 является источником диверсии, но не мобильным укрытием.
+
+RoundController при старте Final Hunt передаёт `secret_unlocked` экземплярам Device; Resources остаются неизменными. Device проверяет блокировку в `get_next_sabotage()` и `complete_sabotage()`, включая прямые вызовы. `AngerMeter.secret_completed` хранит подтверждённый бонус текущего раунда; RoundRules получает этот bool вместо количества действий. Количество обычных действий больше не определяет PERFECT_WIN.
+
+RoundController обновляет счётчик повторения подсказки из игрового шага, используя `DeviceDefinition.secret_cue_interval` (4 с). Сигнал `audio_cue_requested(SECRET)` воспроизводит оригинальный синтез через SFX; `stop_secret_cue_requested` останавливает его после выполнения или результата. App подключает сигналы к AudioController; отдельный Pausable player не вытесняет важные SFX. Подсказка не вызывает `report_noise`/inspection. Device рисует сигнал отдельно от Mimic; ремонт действует только на выполненные диверсии.
 
 ### 10.3. MimicSlot
 
@@ -472,8 +476,8 @@ RoundController — единственная точка запуска gameplay 
 | 1 | Session Timer достиг нуля | SESSION_EXPIRED |
 | 2 | Final Hunt достиг нуля | EMERGENCY_CONTAINMENT |
 | 3 | Подтверждённая поимка агента вне Sandbox | AGENT_CAPTURED |
-| 4 | Добровольный вход до дедлайнов, гнев 115% | PERFECT_WIN |
-| 5 | Добровольный вход до дедлайнов, гнев 100–114% | AI_WINS |
+| 4 | Добровольный вход до дедлайнов, гнев 115%, secret_completed | PERFECT_WIN |
+| 5 | Добровольный вход до дедлайнов, гнев не ниже 100%, условие PERFECT_WIN не выполнено | AI_WINS |
 
 Порядок воспроизводит правила GDD о дедлайнах и входе в безопасное состояние. Для не оговорённого в GDD совпадения истечения дедлайна и поимки в одном физическом кадре применяется приоритет дедлайна; это техническое правило разрешения гонки. Уже зафиксированный результат имеет приоритет перед любым последующим событием. До подтверждения добровольного входа защита Sandbox не применяется.
 
@@ -485,7 +489,7 @@ RoundController — единственная точка запуска gameplay 
 
 Интерфейс строится на `Control`, `Container`, `CanvasLayer`, `Theme` и Signals. MainMenu, PauseMenu, AudioSettings, HowToPlay, Credits, HUD, Tutorial и ResultScreen — отдельные сцены. ResultScreen переиспользует общую композицию и выбирает одно из пяти визуальных оформлений по RoundResult. Пять отдельных копий игровой сцены не создаются.
 
-HUD читает снимок только отображаемых данных. Шкала 0–115% выделяет сегмент после 100%; Final Hunt заменяет обычную цель обратным отсчётом с клеткой, без стрелок и прямого текстового указания вернуться. Подсветка доступного объекта соответствует реально выбранному действию. Tutorial показывает контекстные подсказки и не раскрывает напрямую финальную цель.
+HUD читает снимок только отображаемых данных: completed_sabotages/total_sabotages относятся к обычным действиям, secret_completed отображается отдельным значком только после выполнения. RoundResult сохраняет число обычных действий и secret_completed отдельно. Шкала 0–115% выделяет сегмент после 100%; Final Hunt заменяет обычную цель обратным отсчётом с клеткой, без стрелок и прямого текстового указания вернуться. Подсветка доступного объекта соответствует реально выбранному действию. Tutorial показывает контекстные подсказки и не раскрывает напрямую финальную цель.
 
 ### 12.2. Pause
 
@@ -533,6 +537,7 @@ Runner наследует SceneTree, запускает unit-тесты напр
 
 Обязательные автоматизированные регрессии:
 
+- Регрессии согласованного расширения PERFECT WIN: обычный overshoot 95+15→100; все обычные действия→100; ранний/повторный секрет отклоняется; обычное действие после секрета сохраняет 115; секрет не меняет дедлайны и Berserk; победа требует самостоятельного входа. Проверить отмену, Mimic, ремонт, паузу, Restart, отключённый SFX и отсутствие NPC-событий от подсказки. При одновременных событиях сохраняется §11.3.
 - Набор 100% и превышение порога одним действием запускают Final Hunt один раз; 115% не сбрасывает отсчёт.
 - Завершённая диверсия не начисляет гнев повторно; отменённая не начисляет ничего.
 - Выход из Mimic до осмотра не приводит к захвату через пустое устройство; заполненное укрытие захватывается по завершении осмотра.

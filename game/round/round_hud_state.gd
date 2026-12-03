@@ -21,6 +21,7 @@ var suspicion_warning_active: bool = false
 var final_hunt_seconds_remaining: float = -1.0
 var detected: bool = false
 var inspected_device_name: String = ""
+var secret_completed: bool = false
 var completed_sabotages: int = 0
 var total_sabotages: int = 0
 var developer_reaction: String = ""

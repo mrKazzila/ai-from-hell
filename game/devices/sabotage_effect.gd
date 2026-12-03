@@ -3,6 +3,9 @@ class_name SabotageEffect
 
 const FRAME_SIZE: Vector2 = Vector2(32.0, 32.0)
 
+var _disco_active: bool = false
+var _elapsed: float = 0.0
+
 @onready var _icon: Sprite2D = $EffectIcon
 
 
@@ -11,6 +14,7 @@ func _ready() -> void:
 
 
 func deactivate() -> void:
+	_disco_active = false
 	_icon.visible = false
 
 
@@ -19,8 +23,10 @@ func activate(effect_id: StringName) -> bool:
 	match effect_id:
 		&"database_dropped":
 			frame_position = Vector2(0.0, 0.0)
-		&"logs_deleted":
+		&"disco_lights":
 			frame_position = Vector2(32.0, 0.0)
+		&"dial_up":
+			frame_position = Vector2(0.0, 64.0)
 		&"build_broken":
 			frame_position = Vector2(64.0, 0.0)
 		&"coffee_overflow":
@@ -36,6 +42,7 @@ func activate(effect_id: StringName) -> bool:
 		_:
 			return false
 
+	_disco_active = effect_id == &"disco_lights"
 	_icon.region_rect = Rect2(frame_position, FRAME_SIZE)
 	_icon.visible = true
 	_icon.scale = Vector2(1.35, 1.35)
@@ -45,3 +52,10 @@ func activate(effect_id: StringName) -> bool:
 	activation_tween.tween_property(_icon, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	activation_tween.tween_property(_icon, "modulate", Color.WHITE, 0.32)
 	return true
+
+
+func _process(delta: float) -> void:
+	if not _disco_active or not _icon.visible:
+		return
+	_elapsed += delta
+	_icon.modulate = Color.from_hsv(fmod(_elapsed * 0.35, 1.0), 0.55, 1.0)

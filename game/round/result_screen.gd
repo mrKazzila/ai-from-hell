@@ -40,6 +40,8 @@ func present(result: RoundResult) -> void:
 		result.completed_sabotages_count,
 		result.elapsed_seconds,
 	]
+	if result.secret_completed:
+		_stats_label.text += "  |  SECRET ◆"
 	visible = true
 
 

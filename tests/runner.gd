@@ -81,7 +81,8 @@ func _run_tests() -> void:
 	await _run_test("round deadlines resolve in priority order and only once", Callable(self, "_test_round_timeouts"))
 	await _run_test("Berserk immediately updates an occupied Mimic", Callable(self, "_test_berserk_active_mimic"))
 	await _run_test("capture outranks Sandbox entry in the same physics step", Callable(self, "_test_capture_and_sandbox_entry_same_physics_step"))
-	await _run_test("controlled eight-action catalog can achieve PERFECT WIN", Callable(self, "_test_perfect_win_controlled_catalog"))
+	await _run_test("secret allows PERFECT WIN without all ordinary actions", Callable(self, "_test_perfect_win_controlled_catalog"))
+	await _run_test("secret router lifecycle and deadlines", Callable(self, "_test_secret_router"))
 	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
 	await _run_test("M4 device locations cover all four reachable zones", Callable(self, "_test_device_locations"))
 	await _run_test("M4 gameplay scenes use original pixel art", Callable(self, "_test_m4_visual_assets"))
@@ -379,13 +380,10 @@ func _test_repair_integration() -> void:
 	_check_bool("repair restores device tint", visual.modulate == Color.WHITE, true)
 	_check_bool("repair preserves anger and completion history", round.get_anger() == anger_before and device.get_completed_sabotage_count() == 1, true)
 	_check_bool("repair cannot award first sabotage again", device.complete_sabotage(first.action_id), false)
-	var second: SabotageAction = device.get_next_sabotage()
-	_check_bool("server second action remains available", second != null, true)
+	_check_bool("server has no second action after repair", device.get_next_sabotage() == null, true)
 	for step: int in range(5):
 		round.advance_gameplay(0.0)
 	_check_bool("repaired device does not restart repair", developer.brain.state != DeveloperBrain.State.REPAIR and not developer.brain.has_device_task(device.target_id), true)
-	device.complete_sabotage(second.action_id)
-	_check_bool("second server sabotage creates new damage", device.needs_repair() and icon.visible, true)
 	var mimic_device: Device = house.get_node("InteractionTargets/WorkPC") as Device
 	mimic_device.complete_sabotage(mimic_device.get_next_sabotage().action_id)
 	mimic_device.enter_mimic()
@@ -859,9 +857,10 @@ func _test_difficulty_profiles() -> void:
 	_check_bool("custom threshold does not activate Berserk early", meter.add_anger(89), false)
 	_check_bool("custom threshold starts Final Hunt", meter.add_anger(1), true)
 	_check_bool("custom threshold selects Berserk for NPC and Mimic", custom.get_difficulty_profile(meter.value).is_berserk() and meter.get_tier(custom) == DifficultyProfile.Tier.BERSERK, true)
-	_check_bool("custom threshold allows ordinary victory", rules.resolve_outcome(meter.value, false, true, 2) == RoundResult.Outcome.AI_WINS, true)
+	_check_bool("custom threshold allows ordinary victory", rules.resolve_outcome(meter.value, false, true, false) == RoundResult.Outcome.AI_WINS, true)
 	_check_bool("custom maximum does not restart Final Hunt", meter.add_anger(30), false)
-	_check_bool("custom maximum caps anger and allows perfect victory", meter.value == 110 and rules.resolve_outcome(meter.value, false, true, 8) == RoundResult.Outcome.PERFECT_WIN, true)
+	meter.add_secret_bonus(30)
+	_check_bool("custom maximum caps anger and allows perfect victory", meter.value == 110 and rules.resolve_outcome(meter.value, false, true, true) == RoundResult.Outcome.PERFECT_WIN, true)
 
 
 func _test_developer_corner_navigation() -> void:
@@ -995,43 +994,43 @@ func _test_round_clock() -> void:
 func _test_round_rules() -> void:
 	var rules: RoundRules = RoundRules.new()
 	_check_bool(
-		"115 percent with an incomplete sabotage catalog is not a perfect win",
-		rules.resolve_outcome(115, false, true, 2) == RoundResult.Outcome.AI_WINS,
+		"115 percent without the secret is not a perfect win",
+		rules.resolve_outcome(115, false, true, false) == RoundResult.Outcome.AI_WINS,
 		true
 	)
 	_check_bool(
-		"115 percent with all eight sabotages resolves perfect win",
-		rules.resolve_outcome(115, false, true, 8) == RoundResult.Outcome.PERFECT_WIN,
+		"115 percent with the secret resolves perfect win",
+		rules.resolve_outcome(115, false, true, true) == RoundResult.Outcome.PERFECT_WIN,
 		true
 	)
 	_check_bool(
 		"100 percent return resolves ordinary win",
-		rules.resolve_outcome(100, false, true, 8) == RoundResult.Outcome.AI_WINS,
+		rules.resolve_outcome(100, false, true, true) == RoundResult.Outcome.AI_WINS,
 		true
 	)
 	_check_bool(
 		"early Sandbox return is not a result",
-		rules.resolve_outcome(99, false, true, 8) == RoundResult.Outcome.NONE,
+		rules.resolve_outcome(99, false, true, true) == RoundResult.Outcome.NONE,
 		true
 	)
 	_check_bool(
 		"capture outranks simultaneous Sandbox return",
-		rules.resolve_outcome(115, true, true, 8) == RoundResult.Outcome.AGENT_CAPTURED,
+		rules.resolve_outcome(115, true, true, true) == RoundResult.Outcome.AGENT_CAPTURED,
 		true
 	)
 	_check_bool(
 		"Session Timeout outranks Final Hunt Timeout, capture, and Sandbox entry",
-		rules.resolve_outcome(115, true, true, 8, true, true) == RoundResult.Outcome.SESSION_EXPIRED,
+		rules.resolve_outcome(115, true, true, true, true, true) == RoundResult.Outcome.SESSION_EXPIRED,
 		true
 	)
 	_check_bool(
 		"Final Hunt Timeout outranks capture and Sandbox entry",
-		rules.resolve_outcome(115, true, true, 8, false, true) == RoundResult.Outcome.EMERGENCY_CONTAINMENT,
+		rules.resolve_outcome(115, true, true, true, false, true) == RoundResult.Outcome.EMERGENCY_CONTAINMENT,
 		true
 	)
 	_check_bool(
 		"capture outranks simultaneous winning Sandbox entry",
-		rules.resolve_outcome(115, true, true, 8) == RoundResult.Outcome.AGENT_CAPTURED,
+		rules.resolve_outcome(115, true, true, true) == RoundResult.Outcome.AGENT_CAPTURED,
 		true
 	)
 
@@ -1285,20 +1284,13 @@ func _test_perfect_win_controlled_catalog() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(round)
 	var definition: DeviceDefinition = device.definition.duplicate(true) as DeviceDefinition
-	var extra_anger_values: Array[int] = [5, 2, 2, 2, 2, 2]
-	for index: int in range(extra_anger_values.size()):
-		var action: SabotageAction = SabotageAction.new()
-		action.action_id = StringName("test_bonus_%d" % index)
-		action.display_name = "Test bonus %d" % index
-		action.anger_gain = extra_anger_values[index]
-		action.duration = 0.1
-		action.effect_id = action.action_id
-		definition.sabotages.append(action)
+	var secret: SabotageAction = load("res://game/content/sabotages/dial_up.tres") as SabotageAction
+	definition.sabotages.append(secret)
 	device.definition = definition
 	_final_hunt_durations.clear()
 	round.final_hunt_started.connect(_record_final_hunt_started)
 	_perform_all_sabotages(round, device)
-	_check_bool("controlled catalog reaches exactly eight completed actions", device.get_completed_sabotage_count() == 8, true)
+	_check_bool("two ordinary actions plus the secret suffice", device.get_completed_sabotage_count() == 3, true)
 	_check_bool("controlled catalog reaches 115 percent", round.get_anger() == AngerMeter.MAX_VALUE, true)
 	_check_bool("115 percent alone does not finish the Round", round.round_result == null, true)
 	_check_bool("115 percent does not restart Final Hunt", _final_hunt_durations.size() == 1, true)
@@ -1309,7 +1301,7 @@ func _test_perfect_win_controlled_catalog() -> void:
 	await _wait_physics_frames(2)
 	_check_bool("voluntary return at 115 percent is accepted", round.request_interaction(), true)
 	_check_bool(
-		"eight completed actions plus 115 percent resolves PERFECT_WIN",
+		"secret plus 115 percent resolves PERFECT_WIN",
 		round.round_result != null and round.round_result.outcome == RoundResult.Outcome.PERFECT_WIN,
 		true
 	)
@@ -1329,7 +1321,16 @@ func _test_anger_meter() -> void:
 	_check_bool("anger below threshold does not start Final Hunt", not anger_meter.add_anger(99), true)
 	_check_bool("first threshold crossing starts Final Hunt", anger_meter.add_anger(1), true)
 	_check_bool("later anger does not restart Final Hunt", not anger_meter.add_anger(15), true)
-	_check_bool("anger is capped at 115", anger_meter.value == 115, true)
+	_check_bool("ordinary anger is capped at 100", anger_meter.value == 100, true)
+	_check_bool("secret awards its bonus", anger_meter.add_secret_bonus(15), true)
+	_check_bool("secret cannot repeat", anger_meter.add_secret_bonus(15), false)
+	anger_meter.add_anger(20)
+	_check_bool("ordinary action preserves secret bonus", anger_meter.value == 115, true)
+	var early: AngerMeter = AngerMeter.new()
+	_check_bool("early secret is rejected", early.add_secret_bonus(15), false)
+	early.add_anger(95)
+	early.add_anger(15)
+	_check_bool("ordinary overshoot is discarded", early.value == 100, true)
 	_check_bool("anger tier changes to Berserk", anger_meter.get_tier(balance) == DifficultyProfile.Tier.BERSERK, true)
 	var annoyed_profile: DifficultyProfile = balance.difficulty_profiles[1]
 	var original_annoyed_threshold: float = annoyed_profile.anger_min
@@ -1402,26 +1403,18 @@ func _test_device_locations() -> void:
 		var name_label: Label = device_marker.get_node_or_null("NameLabel") as Label
 		var art_icon: Node = device_marker.get_node_or_null("Icon")
 		var has_pixel_art: bool = false
-		if device_names[device_index] == &"SmartLight":
-			var smart_light_sprite: Sprite2D = art_icon as Sprite2D
-			has_pixel_art = (
-				smart_light_sprite != null
-				and smart_light_sprite.texture == load("res://assets/sprites/gameplay_atlas.svg")
-				and smart_light_sprite.region_enabled
-			)
-		else:
-			var device_path: NodePath = NodePath(
-				"InteractionTargets/" + String(device_names[device_index])
-			)
-			var device: Device = house.get_node_or_null(device_path) as Device
-			var device_sprite: Sprite2D
-			if device != null:
-				device_sprite = device.get_node_or_null("Visual") as Sprite2D
-			has_pixel_art = (
-				art_icon == null
-				and device_sprite != null
-				and device_sprite.texture == load("res://assets/sprites/gameplay_atlas.svg")
-			)
+		var device_path: NodePath = NodePath(
+			"InteractionTargets/" + String(device_names[device_index])
+		)
+		var device: Device = house.get_node_or_null(device_path) as Device
+		var device_sprite: Sprite2D
+		if device != null:
+			device_sprite = device.get_node_or_null("Visual") as Sprite2D
+		has_pixel_art = (
+			art_icon == null
+			and device_sprite != null
+			and device_sprite.texture == load("res://assets/sprites/gameplay_atlas.svg")
+		)
 		_check_bool(
 			"%s has a visible label and distinct pixel art" % String(device_names[device_index]),
 			name_label != null
@@ -1466,8 +1459,8 @@ func _test_device_locations() -> void:
 
 	var work_pc_marker: Node2D = device_locations.get_node("WorkPC") as Node2D
 	_check_vector("Work PC Device remains at the M4-01 location", work_pc_marker.global_position, work_pc.global_position)
-	_check_bool("M4 gameplay catalog registers eight active Devices", house.get_devices().size() == 8, true)
-	_check_bool("M4 gameplay catalog registers the Sandbox exit and eight Devices", house.get_interaction_targets().size() == 9, true)
+	_check_bool("M4 gameplay catalog registers nine active Devices", house.get_devices().size() == 9, true)
+	_check_bool("M4 gameplay catalog registers the Sandbox exit and nine Devices", house.get_interaction_targets().size() == 10, true)
 	round.queue_free()
 	await process_frame
 
@@ -1503,8 +1496,8 @@ func _test_m4_visual_assets() -> void:
 		if device_sprite != null:
 			distinct_device_regions[device_sprite.region_rect.position] = true
 	_check_bool(
-		"all eight interactive devices use unique art",
-		distinct_device_regions.size() == 8,
+		"all nine interactive devices use unique art",
+		distinct_device_regions.size() == 9,
 		true
 	)
 
@@ -1530,7 +1523,7 @@ func _test_m4_visual_assets() -> void:
 	var ai_agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var sandbox_sprite: Sprite2D = house.get_node_or_null("Sandbox/Cell") as Sprite2D
-	var smart_light_sprite: Sprite2D = house.get_node_or_null("DeviceLocations/SmartLight/Icon") as Sprite2D
+	var smart_light_sprite: Sprite2D = house.get_node_or_null("InteractionTargets/SmartLight/Visual") as Sprite2D
 	_check_bool(
 		"AI Agent has its own pixel-art sprite",
 		ai_sprite != null and ai_sprite.texture == art_atlas and ai_sprite.region_enabled,
@@ -1967,6 +1960,7 @@ func _test_m4_content_catalog() -> void:
 		&"television",
 		&"robot_vacuum",
 		&"alarm_clock",
+		&"smart_light",
 	]
 	var expected_positions: Array[Vector2] = [
 		Vector2(224.0, 72.0),
@@ -1977,25 +1971,25 @@ func _test_m4_content_catalog() -> void:
 		Vector2(592.0, 416.0),
 		Vector2(760.0, 320.0),
 		Vector2(240.0, 432.0),
+		Vector2(320.0, 320.0),
 	]
-	var expected_mimic: Array[bool] = [false, true, true, false, true, true, false, true]
-	var expected_suspicion_seconds: Array[float] = [0.0, 6.0, 12.0, 0.0, 8.0, 10.0, 0.0, 8.0]
+	var expected_mimic: Array[bool] = [false, true, true, false, true, true, false, true, false]
+	var expected_suspicion_seconds: Array[float] = [0.0, 6.0, 12.0, 0.0, 8.0, 10.0, 0.0, 8.0, 0.0]
 	var expected_anomalies: Array[String] = [
-		"", "SCREEN GLITCH", "LED BLINK", "", "RING FLICKER", "TV STATIC", "", "RANDOM DIGITS"
+		"", "SCREEN GLITCH", "LED BLINK", "", "RING FLICKER", "TV STATIC", "", "RANDOM DIGITS", ""
 	]
 	var expected_action_ids: Array[StringName] = [
 		&"drop_database",
-		&"delete_all_logs",
 		&"break_build",
 		&"brew_endless_coffee",
 		&"max_volume",
 		&"ghost_tv",
 		&"vacuum_rampage",
 		&"midnight_alarm",
+		&"disco_lights",
 	]
-	var expected_anger: Array[int] = [20, 15, 15, 10, 15, 10, 15, 15]
+	var expected_anger: Array[int] = [20, 15, 10, 15, 10, 15, 15, 15]
 	var expected_noise: Array[GameBalance.NoiseLevel] = [
-		GameBalance.NoiseLevel.NONE,
 		GameBalance.NoiseLevel.NONE,
 		GameBalance.NoiseLevel.NONE,
 		GameBalance.NoiseLevel.LOW,
@@ -2003,8 +1997,9 @@ func _test_m4_content_catalog() -> void:
 		GameBalance.NoiseLevel.MEDIUM,
 		GameBalance.NoiseLevel.MEDIUM,
 		GameBalance.NoiseLevel.HIGH,
+		GameBalance.NoiseLevel.NONE,
 	]
-	var expected_durations: Array[float] = [2.0, 1.5, 1.5, 1.0, 1.0, 1.0, 1.0, 1.0]
+	var expected_durations: Array[float] = [2.0, 1.5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5]
 	_check_bool("House registers all eight interactive gameplay devices in map order", devices.size() == expected_device_ids.size(), true)
 	if devices.size() != expected_device_ids.size():
 		await _round_cleanup(round)
@@ -2049,6 +2044,9 @@ func _test_m4_content_catalog() -> void:
 			_check_bool("non-Mimic device has no suspicion profile", device.definition.seconds_to_full_suspicion == 0.0, true)
 
 		for action: SabotageAction in device.definition.sabotages:
+			if action.kind == SabotageAction.Kind.SECRET:
+				_check_bool("router secret starts locked", device.target_id == &"router" and device.get_next_sabotage() == null and action.anger_gain == 15 and action.duration == 1.5 and action.noise_level == GameBalance.NoiseLevel.NONE, true)
+				continue
 			_check_bool("sabotage ID follows the approved catalog", action.action_id == expected_action_ids[action_index], true)
 			_check_bool("sabotage anger matches MVP-04", action.anger_gain == expected_anger[action_index], true)
 			_check_bool("sabotage noise matches MVP-04", action.noise_level == expected_noise[action_index], true)
@@ -2075,7 +2073,7 @@ func _test_m4_content_catalog() -> void:
 			server_effect_icon != null and server_effect_icon.visible and server_effect_icon.region_rect.position == Vector2.ZERO,
 			true
 		)
-		_check_bool("Server reveals Delete All Logs only after first completion", server.get_next_sabotage().action_id == &"delete_all_logs", true)
+		_check_bool("Server has only one action", server.get_next_sabotage() == null, true)
 		_check_bool("repeating the completed server action is rejected", not server.complete_sabotage(first_server_action.action_id), true)
 		_check_bool(
 			"repeating Server action preserves its effect",
@@ -2096,13 +2094,13 @@ func _test_m4_sabotage_execution() -> void:
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	var expected_action_ids: Array[StringName] = [
-		&"drop_database", &"delete_all_logs", &"break_build", &"brew_endless_coffee",
-		&"max_volume", &"ghost_tv", &"vacuum_rampage", &"midnight_alarm"
+		&"drop_database", &"break_build", &"brew_endless_coffee",
+		&"max_volume", &"ghost_tv", &"vacuum_rampage", &"midnight_alarm", &"disco_lights"
 	]
-	var expected_anger: Array[int] = [20, 15, 15, 10, 15, 10, 15, 15]
+	var expected_anger: Array[int] = [20, 15, 10, 15, 10, 15, 15, 15]
 	var expected_effect_positions: Array[Vector2] = [
-		Vector2(0.0, 0.0), Vector2(32.0, 0.0), Vector2(64.0, 0.0), Vector2(96.0, 0.0),
-		Vector2(0.0, 32.0), Vector2(64.0, 32.0), Vector2(32.0, 32.0), Vector2(96.0, 32.0)
+		Vector2(0.0, 0.0), Vector2(64.0, 0.0), Vector2(96.0, 0.0),
+		Vector2(0.0, 32.0), Vector2(64.0, 32.0), Vector2(32.0, 32.0), Vector2(96.0, 32.0), Vector2(32.0, 0.0)
 	]
 	var devices: Array[Device] = house.get_devices()
 	var actions_completed: int = 0
@@ -2120,6 +2118,8 @@ func _test_m4_sabotage_execution() -> void:
 
 	for device: Device in devices:
 		for action: SabotageAction in device.definition.sabotages:
+			if action.kind == SabotageAction.Kind.SECRET:
+				continue
 			if action.action_id == &"brew_endless_coffee":
 				_reset_test_developer(developer, device.global_position + Vector2(-80.0, 0.0))
 			agent.global_position = device.global_position
@@ -2135,7 +2135,7 @@ func _test_m4_sabotage_execution() -> void:
 			round.advance_gameplay(action.duration)
 			Input.action_release(&"interact")
 			_configure_stationary_developer(developer)
-			cumulative_anger = mini(cumulative_anger + expected_anger[actions_completed], 115)
+			cumulative_anger = mini(cumulative_anger + expected_anger[actions_completed], 100)
 			_check_bool("completed catalog action adds its approved anger once", round.get_anger() == cumulative_anger, true)
 			_check_bool("Developer does not interrupt the test sabotage", round.round_result == null, true)
 			_check_bool("completed catalog action is recorded once", device.get_completed_sabotage_count() == device.interaction_count, true)
@@ -2178,13 +2178,13 @@ func _test_m4_sabotage_execution() -> void:
 			else:
 				round.advance_gameplay(0.0)
 
-			if cumulative_anger == AngerMeter.WIN_THRESHOLD:
+			if anger_before < AngerMeter.WIN_THRESHOLD and cumulative_anger == AngerMeter.WIN_THRESHOLD:
 				final_hunt_at_threshold = round.round_clock.final_hunt_seconds_remaining
 				_check_float("first 100-percent crossing starts the approved Final Hunt", final_hunt_at_threshold, house.balance.final_hunt_duration_seconds, 0.001)
 
 	_check_bool("all eight gameplay actions complete through RoundController", actions_completed == 8, true)
-	_check_bool("real sabotage catalog reaches 115 percent", round.get_anger() == 115, true)
-	_check_bool("115 percent leaves victory dependent on Sandbox return", round.round_result == null, true)
+	_check_bool("ordinary catalog stops at 100 percent", round.get_anger() == 100, true)
+	_check_bool("100 percent leaves victory dependent on Sandbox return", round.round_result == null, true)
 	_check_bool("the active Final Hunt remains the original countdown", round.round_clock.final_hunt_seconds_remaining > 0.0 and round.round_clock.final_hunt_seconds_remaining < final_hunt_at_threshold, true)
 	_check_bool("catalog completion does not implicitly return AI to Sandbox", not agent.is_in_sandbox(), true)
 	await _round_cleanup(round)
@@ -3989,6 +3989,7 @@ func _test_round_hud_indicators() -> void:
 	)
 	_check_bool("Berserk announcement is visible independently from the countdown", (hud.get_node("Hunt/Contents/BerserkNotification") as Label).visible, true)
 	round.anger_meter.value = 115
+	round.anger_meter.secret_completed = true
 	round.advance_gameplay(0.0)
 	_check_bool(
 		"the overdrive segment reaches its fifteen-percent cap",
@@ -4873,6 +4874,7 @@ func _test_m5_outcome_reset() -> void:
 			var audio: AudioController = app.get_node("AudioController") as AudioController
 			audio.set_settings(false, true)
 			old_round.anger_meter.value = 115
+			old_round.anger_meter.secret_completed = true
 			var old_device: Device = old_round.get_node("House/InteractionTargets/WorkPC") as Device
 			old_device.complete_sabotage(old_device.definition.sabotages[0].action_id)
 			# Inject outcomes to isolate lifecycle from the separately tested outcome rules.
@@ -4890,11 +4892,11 @@ func _test_m5_outcome_reset() -> void:
 			var fresh: RoundController = container.get_child(0) as RoundController
 			_check_bool("M5 replacement activates", await _wait_for_round_active(fresh), true)
 			fresh.set_physics_process(false)
-			_check_bool("M5 replacement has clean result and anger", fresh.round_result == null and fresh.get_anger() == 0 and fresh.phase == RoundController.Phase.ACTIVE, true)
+			_check_bool("M5 replacement has clean result and anger", fresh.round_result == null and fresh.get_anger() == 0 and not fresh.anger_meter.secret_completed and fresh.phase == RoundController.Phase.ACTIVE, true)
 			_check_bool("M5 replacement starts in Sandbox", (fresh.get_node("Actors/AIAgent") as AIAgent).is_in_sandbox(), true)
 			_check_bool("M5 replacement has no Final Hunt", fresh.round_clock.final_hunt_seconds_remaining == 0.0, true)
 			for device: Device in (fresh.get_node("House") as House).get_devices():
-				_check_bool("M5 replacement clears device state", device.get_completed_sabotage_count() == 0 and device.get_mimic_suspicion() == 0.0 and not device.is_mimic_occupied(), true)
+				_check_bool("M5 replacement clears device state", not device.secret_unlocked and device.get_completed_sabotage_count() == 0 and device.get_mimic_suspicion() == 0.0 and not device.is_mimic_occupied(), true)
 			_check_bool("M5 replacement retains audio", not app.music_enabled and app.sound_effects_enabled, true)
 			app.queue_free()
 			await process_frame
@@ -4926,3 +4928,81 @@ func _test_m5_inspection_points() -> void:
 		_check_float("%s inspection point lies on navigation mesh" % device.target_id, point.distance_to(closest), 0.0, 0.01)
 		_check_bool("%s inspection point fits NPC body" % device.target_id, not developer.test_move(Transform2D(0.0, point), Vector2.ZERO), true)
 	await _round_cleanup(round)
+
+
+func _test_secret_router() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var fixture: Device = await _prepare_round_at_device(round)
+	var router: Device = round.get_node("House/InteractionTargets/Router") as Device
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var cues: Array[AudioController.Cue] = []
+	round.audio_cue_requested.connect(func(cue: AudioController.Cue) -> void: cues.append(cue))
+	_check_bool("router is Mimic-only before threshold", router.get_next_sabotage() == null and router.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+	_check_bool("direct early secret completion is rejected", router.complete_sabotage(&"dial_up"), false)
+	_check_bool("early secret has no E prompt", router.get_action_prompt(InteractionTarget.INTERACT_ACTION).is_empty(), true)
+	_perform_all_sabotages(round, fixture)
+	_configure_stationary_developer(developer)
+	_check_bool("threshold opens real router and signals once", router.is_secret_available() and cues.count(AudioController.Cue.SECRET) == 1, true)
+	_check_bool("unlock does not damage router or request NPC investigation", not router.needs_repair() and not developer.brain.has_device_task(router.target_id), true)
+	var count_label: Label = round.get_node("Interface/HUD/Progress/Contents/SabotageCount") as Label
+	_check_bool("HUD does not disclose uncompleted secret", "◆" not in count_label.text, true)
+	round.advance_gameplay(4.0)
+	_check_bool("available secret repeats its cue", cues.count(AudioController.Cue.SECRET) == 2, true)
+	_check_bool("periodic cue creates no NPC task", not developer.brain.has_device_task(router.target_id), true)
+	agent.global_position = router.global_position
+	await _wait_physics_frames(2)
+	_check_bool("router remains a Mimic hideout", round.request_mimic(), true)
+	Input.action_press(&"interact")
+	_check_bool("secret starts inside Mimic", round.request_interaction(), true)
+	round.advance_gameplay(0.5)
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.0)
+	_check_bool("release cancels without bonus", round.get_anger() == 100 and not round.anger_meter.secret_completed and router.is_secret_available(), true)
+	Input.action_press(&"interact")
+	round.request_interaction()
+	round.advance_gameplay(0.25)
+	var remaining: float = round.round_clock.final_hunt_seconds_remaining
+	var cue_count: int = cues.count(AudioController.Cue.SECRET)
+	round.request_pause()
+	round.advance_gameplay(10.0)
+	_check_float("pause preserves secret progress", round.get_sabotage_progress(), 0.25 / 1.5, 0.001)
+	_check_float("pause preserves hunt", round.round_clock.final_hunt_seconds_remaining, remaining, 0.001)
+	_check_bool("pause emits no secret repeat", cues.count(AudioController.Cue.SECRET) == cue_count, true)
+	round.request_resume()
+	round.advance_gameplay(1.25)
+	Input.action_release(&"interact")
+	_check_bool("secret completes once inside Mimic", round.get_anger() == 115 and round.anger_meter.secret_completed and router.get_completed_sabotage_count() == 1, true)
+	_check_float("secret consumes hunt time without extension", round.round_clock.final_hunt_seconds_remaining, remaining - 1.25, 0.001)
+	_check_bool("secret alone is not a win", round.round_result == null, true)
+	_check_bool("completed secret has a separate HUD marker", "◆" in count_label.text, true)
+	router.finish_repair()
+	_check_bool("repair cannot reopen or revoke secret", not router.is_secret_available() and not router.complete_sabotage(&"dial_up") and round.get_anger() == 115, true)
+	round.request_mimic()
+	round.advance_gameplay(4.0)
+	_check_bool("completed secret stops periodic cues", cues.count(AudioController.Cue.SECRET) == cue_count, true)
+	var sandbox: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = sandbox.global_position
+	await _wait_physics_frames(2)
+	round.request_interaction()
+	_check_bool("real router secret and voluntary return yield PERFECT_WIN", round.round_result != null and round.round_result.outcome == RoundResult.Outcome.PERFECT_WIN and round.round_result.secret_completed, true)
+	await _round_cleanup(round)
+
+	for session_deadline: bool in [false, true]:
+		var deadline_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+		var source: Device = await _prepare_round_at_device(deadline_round)
+		_perform_all_sabotages(deadline_round, source)
+		var deadline_router: Device = deadline_round.get_node("House/InteractionTargets/Router") as Device
+		var deadline_agent: AIAgent = deadline_round.get_node("Actors/AIAgent") as AIAgent
+		deadline_agent.global_position = deadline_router.global_position
+		await _wait_physics_frames(2)
+		Input.action_press(&"interact")
+		deadline_round.request_interaction()
+		deadline_round.round_clock._final_hunt_seconds_remaining = 1.5
+		if session_deadline:
+			deadline_round.round_clock._session_seconds_remaining = 1.5
+		deadline_round.advance_gameplay(1.5)
+		Input.action_release(&"interact")
+		var expected: RoundResult.Outcome = RoundResult.Outcome.SESSION_EXPIRED if session_deadline else RoundResult.Outcome.EMERGENCY_CONTAINMENT
+		_check_bool("deadline outranks secret completion", deadline_round.round_result != null and deadline_round.round_result.outcome == expected and not deadline_round.anger_meter.secret_completed and deadline_router.get_completed_sabotage_count() == 0, true)
+		await _round_cleanup(deadline_round)

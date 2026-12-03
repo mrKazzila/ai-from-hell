@@ -40,6 +40,7 @@ func _create_round() -> void:
 	_current_round.main_menu_requested.connect(return_to_main_menu)
 	_current_round.audio_settings_changed.connect(_on_audio_settings_changed)
 	_current_round.audio_cue_requested.connect(_audio.play_cue)
+	_current_round.stop_secret_cue_requested.connect(_audio.stop_secret_cue)
 	_screen_container.add_child(_current_round)
 	_current_round.set_audio_settings(music_enabled, sound_effects_enabled)
 

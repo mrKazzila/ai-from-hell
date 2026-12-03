@@ -11,6 +11,7 @@ signal detection_changed(detected: bool)
 signal agent_location_changed(location_kind: AIAgent.LocationState, device_id: StringName)
 signal round_finished(result: RoundResult)
 signal restart_requested
+signal stop_secret_cue_requested
 signal audio_cue_requested(cue: AudioController.Cue)
 signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 signal main_menu_requested
@@ -33,6 +34,7 @@ var round_clock: RoundClock = RoundClock.new()
 var anger_meter: AngerMeter = AngerMeter.new()
 var round_rules: RoundRules = RoundRules.new()
 var round_result: RoundResult
+var _secret_cue_remaining: float = 0.0
 var _capture_return_elapsed_seconds: float = 0.0
 var _owns_pause: bool = false
 var _detected: bool = false
@@ -86,6 +88,9 @@ func deactivate() -> void:
 	set_process(false)
 	set_physics_process(false)
 	round_clock.stop()
+	stop_secret_cue_requested.emit()
+	for device: Device in _house.get_devices():
+		device.secret_unlocked = false
 
 
 func _physics_process(delta: float) -> void:
@@ -156,6 +161,7 @@ func advance_gameplay(delta: float) -> void:
 		_finish_round(expired_deadline_outcome)
 		return
 
+	_advance_secret_cue(delta)
 	var sandbox_expired: bool = _sandbox.advance(delta)
 	var mimic_expired: bool = false
 	var berserk_active: bool = anger_meter.get_tier(_house.balance) == DifficultyProfile.Tier.BERSERK
@@ -273,7 +279,7 @@ func notify_agent_captured() -> void:
 			anger_meter.value,
 			true,
 			false,
-			_get_completed_sabotage_count(),
+			anger_meter.secret_completed,
 			round_clock.is_session_expired(),
 			round_clock.is_final_hunt_expired()
 		)
@@ -307,13 +313,21 @@ func _advance_sabotage(delta: float) -> void:
 		return
 
 	_agent.finish_current_action()
-	var started_final_hunt: bool = anger_meter.add_anger(active_action.anger_gain)
+	var started_final_hunt: bool = false
+	if active_action.kind == SabotageAction.Kind.SECRET:
+		anger_meter.add_secret_bonus(active_action.anger_gain)
+		stop_secret_cue_requested.emit()
+	else:
+		started_final_hunt = anger_meter.add_anger(active_action.anger_gain)
 	_developer.set_difficulty_profile(_house.balance.get_difficulty_profile(anger_meter.value))
 	_developer.report_noise(
 		active_device.target_id, active_device.global_position, active_action.noise_level
 	)
 	if started_final_hunt and round_clock.start_final_hunt():
 		phase = Phase.FINAL_HUNT
+		for device: Device in _house.get_devices():
+			device.secret_unlocked = true
+		_advance_secret_cue(0.0)
 		_apply_berserk_to_active_mimic()
 		final_hunt_started.emit(round_clock.final_hunt_seconds_remaining)
 		audio_cue_requested.emit(AudioController.Cue.BERSERK)
@@ -348,7 +362,7 @@ func _enter_sandbox() -> bool:
 		anger_meter.value,
 		false,
 		true,
-		_get_completed_sabotage_count(),
+		anger_meter.secret_completed,
 		round_clock.is_session_expired(),
 		round_clock.is_final_hunt_expired()
 	)
@@ -465,12 +479,16 @@ func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = fa
 	phase = Phase.RESOLVING
 	_cancel_sabotage()
 	round_clock.stop()
+	stop_secret_cue_requested.emit()
+	for device: Device in _house.get_devices():
+		device.secret_unlocked = false
 	_agent.velocity = Vector2.ZERO
 	round_result = RoundResult.new(
 		outcome,
 		anger_meter.value,
 		_get_completed_sabotage_count(),
-		round_clock.elapsed_seconds
+		round_clock.elapsed_seconds,
+		anger_meter.secret_completed
 	)
 	_hud.hide()
 	_tutorial.hide_hint()
@@ -544,7 +562,7 @@ func _get_completed_sabotage_count() -> int:
 	var completed_count: int = 0
 	for target: InteractionTarget in _house.get_interaction_targets():
 		if target is Device:
-			completed_count += (target as Device).get_completed_sabotage_count()
+			completed_count += (target as Device).get_ordinary_sabotage_count(true)
 	return completed_count
 
 
@@ -554,7 +572,7 @@ func _get_expired_deadline_outcome() -> RoundResult.Outcome:
 	if not session_expired and not final_hunt_expired:
 		return RoundResult.Outcome.NONE
 	return round_rules.resolve_outcome(
-		anger_meter.value, false, false, 0, session_expired, final_hunt_expired
+		anger_meter.value, false, false, anger_meter.secret_completed, session_expired, final_hunt_expired
 	)
 
 
@@ -575,10 +593,11 @@ func _sync_hud() -> void:
 		return
 	var anger_tier: DifficultyProfile.Tier = anger_meter.get_tier(_house.balance)
 	var state: RoundHUDState = RoundHUDState.new()
+	state.secret_completed = anger_meter.secret_completed
 	state.completed_sabotages = _get_completed_sabotage_count()
 	for device: Device in _house.get_devices():
 		if device.definition != null:
-			state.total_sabotages += device.definition.sabotages.size()
+			state.total_sabotages += device.get_ordinary_sabotage_count()
 	state.developer_reaction = _developer.get_reaction_caption()
 	state.win_threshold = _house.balance.win_threshold
 	state.max_anger = _house.balance.max_anger
@@ -718,3 +737,16 @@ func _on_hud_fullscreen_requested() -> void:
 	DisplayServer.window_set_mode(
 		DisplayServer.WINDOW_MODE_WINDOWED if fullscreen else DisplayServer.WINDOW_MODE_FULLSCREEN
 	)
+
+
+func _advance_secret_cue(delta: float) -> void:
+	if phase != Phase.FINAL_HUNT or anger_meter.secret_completed:
+		return
+	_secret_cue_remaining -= delta
+	if _secret_cue_remaining > 0.0:
+		return
+	for device: Device in _house.get_devices():
+		if device.is_secret_available():
+			audio_cue_requested.emit(AudioController.Cue.SECRET)
+			_secret_cue_remaining = device.definition.secret_cue_interval
+			return
