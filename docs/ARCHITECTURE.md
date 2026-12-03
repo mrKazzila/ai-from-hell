@@ -169,13 +169,15 @@ Round (Node, RoundController)
 ├── Actors (Node2D)
 │   ├── AIAgent (CharacterBody2D)
 │   └── Developer (CharacterBody2D)
-├── Camera2D                          # Фиксированная
+├── Camera2D                          # RoomCamera: экспериментальное следование / фиксированный fallback
 └── Interface (CanvasLayer)
     ├── HUD (Control)
     ├── Tutorial (Control)
     ├── PauseMenu (Control)
     └── ResultScreen (Control)
 ```
+
+Эксперимент камеры (2026-12-03, REVIEW): `RoomCamera` получает AI прямой ссылкой от Round после установки spawn. `RoomCameraConfig` хранит zoom, скорость сглаживания, границы дома, игровую рамку и порог мгновенного переноса при переселении. `CameraOverlay` в Interface закрывает мир под HUD непрозрачными полями и рисует предупреждение о Developer вне рамки; читает его положение, но не отправляет команды NPC. Существующий CanvasLayer сохраняет масштаб интерфейса. Геометрия House и NavigationRegion2D не меняются.
 
 `RoundController` получает ссылки на узлы при сборке сцены, регистрирует устройства House, создаёт состояние RoundClock / AngerMeter / RoundRules, связывает сигналы и запускает раунд только после готовности карты и навигации. Вход в клетку первоначально задаётся здесь; Session Timer начинает отсчёт с первого активного игрового кадра раунда.
 

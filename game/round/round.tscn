@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://game/round/round.gd" id="1_round"]
 [ext_resource type="PackedScene" path="res://game/house/house.tscn" id="2_house"]
@@ -8,6 +8,10 @@
 [ext_resource type="PackedScene" path="res://game/round/result_screen.tscn" id="6_result_screen"]
 [ext_resource type="PackedScene" path="res://game/round/pause_menu.tscn" id="7_pause_menu"]
 [ext_resource type="PackedScene" path="res://game/ui/tutorial/tutorial.tscn" id="8_tutorial"]
+
+[ext_resource type="Script" path="res://game/camera/room_camera.gd" id="9_camera"]
+[ext_resource type="Resource" path="res://game/config/experimental_camera.tres" id="10_camera_config"]
+[ext_resource type="Script" path="res://game/camera/camera_overlay.gd" id="11_overlay"]
 
 [node name="Round" type="Node2D"]
 process_mode = 1
@@ -25,8 +29,14 @@ script = ExtResource("1_round")
 position = Vector2(512, 270)
 zoom = Vector2(0.68, 0.68)
 enabled = true
+script = ExtResource("9_camera")
+config = ExtResource("10_camera_config")
 
 [node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="CameraOverlay" type="Control" parent="Interface"]
+mouse_filter = 2
+script = ExtResource("11_overlay")
 
 [node name="HUD" parent="Interface" instance=ExtResource("4_round_hud")]
 

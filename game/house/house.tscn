@@ -325,6 +325,9 @@ shape = SubResource("CircleShape2D_sandbox_interaction")
 position = Vector2(224, 72)
 definition = ExtResource("10_server")
 
+[node name="InspectPoint" parent="InteractionTargets/Server"]
+position = Vector2(0, 32)
+
 [node name="WorkPC" parent="InteractionTargets" instance=ExtResource("6_device")]
 position = Vector2(320, 160)
 definition = ExtResource("11_work_pc")
@@ -339,6 +342,9 @@ mimic_prompt = "[Space] Hide in Router"
 position = Vector2(768, 120)
 definition = ExtResource("13_coffee_machine")
 
+[node name="InspectPoint" parent="InteractionTargets/CoffeeMachine"]
+position = Vector2(0, 32)
+
 [node name="SmartSpeaker" parent="InteractionTargets" instance=ExtResource("6_device")]
 position = Vector2(880, 192)
 definition = ExtResource("14_smart_speaker")
@@ -352,6 +358,9 @@ mimic_prompt = "[Space] Hide in Television"
 [node name="RobotVacuum" parent="InteractionTargets" instance=ExtResource("6_device")]
 position = Vector2(760, 320)
 definition = ExtResource("16_robot_vacuum")
+
+[node name="InspectPoint" parent="InteractionTargets/RobotVacuum"]
+position = Vector2(-32, 0)
 
 [node name="AlarmClock" parent="InteractionTargets" instance=ExtResource("6_device")]
 position = Vector2(240, 432)

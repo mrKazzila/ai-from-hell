@@ -35,6 +35,10 @@ func _initialize() -> void:
 
 func _run_tests() -> void:
 	await _run_test("HUD layout keeps map clear of the right column", Callable(self, "_test_hud_layout_clearance"))
+	await _run_test("M5 restart and menu reset after every outcome", Callable(self, "_test_m5_outcome_reset"))
+	await _run_test("M5 Final Hunt pause preserves both deadlines", Callable(self, "_test_m5_final_hunt_pause"))
+	await _run_test("M5 inspection markers are reachable", Callable(self, "_test_m5_inspection_points"))
+	await _run_test("M5 all production scenes and resources load", Callable(self, "_test_m5_resources"))
 	print("Running movement and interaction tests")
 	await _run_test("emotions follow five anger tiers without driving FSM", Callable(self, "_test_developer_emotions"))
 	await _run_test("repair FSM preserves progress and rechecks after interruption", Callable(self, "_test_repair_brain"))
@@ -277,6 +281,10 @@ func _test_interaction_selection() -> void:
 
 func _test_round_contains_house() -> void:
 	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
+	# Retain coverage of the original full-map presentation as a fallback.
+	var room_camera: RoomCamera = round.get_node("Camera2D") as RoomCamera
+	room_camera.config = room_camera.config.duplicate() as RoomCameraConfig
+	room_camera.config.follow_enabled = false
 	root.add_child(round)
 	await physics_frame
 	var house: House = round.get_node("House") as House
@@ -285,7 +293,8 @@ func _test_round_contains_house() -> void:
 	_check_bool("House has interaction targets", not house.get_interaction_targets().is_empty(), true)
 	_check_bool("reusable Device scene exists", ResourceLoader.exists("res://game/devices/device.tscn"), true)
 	_check_vector("agent starts inside Sandbox", agent.global_position, house.get_sandbox_entry_point().global_position)
-	_check_vector("fixed camera is centered on map", round.get_node("Camera2D").position, Vector2(480.0, 270.0))
+	var camera: Camera2D = round.get_node("Camera2D") as Camera2D
+	_check_bool("fixed camera is owned by Round rather than the moving agent", camera.get_parent() == round and camera.enabled and not camera.position_smoothing_enabled, true)
 	round.queue_free()
 	await process_frame
 
@@ -1244,6 +1253,7 @@ func _test_capture_and_sandbox_entry_same_physics_step() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
 	_check_bool("simultaneous-entry setup waits for active Round", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
@@ -1256,8 +1266,11 @@ func _test_capture_and_sandbox_entry_same_physics_step() -> void:
 	round.anger_meter.value = AngerMeter.WIN_THRESHOLD
 	round.phase = RoundController.Phase.FINAL_HUNT
 	_check_bool("simultaneous-entry setup starts Final Hunt", round.round_clock.start_final_hunt(), true)
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	_check_bool("contact setup is capturable through clear space", perception.can_capture(developer, agent), true)
 	Input.action_press(&"interact")
-	await physics_frame
+	# Step explicitly: physics_frame resumes before Node physics callbacks.
+	round.advance_gameplay(1.0 / 60.0)
 	Input.action_release(&"interact")
 	_check_bool(
 		"same-step Developer contact resolves capture before E entry",
@@ -1629,6 +1642,10 @@ func _test_navigation_geometry() -> void:
 
 func _test_navigation_route() -> void:
 	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
+	# This route also verifies visibility in the retained full-map mode.
+	var room_camera: RoomCamera = round.get_node("Camera2D") as RoomCamera
+	room_camera.config = room_camera.config.duplicate() as RoomCameraConfig
+	room_camera.config.follow_enabled = false
 	root.add_child(round)
 	await _wait_physics_frames(2)
 	var house: House = round.get_node("House") as House
@@ -2104,7 +2121,7 @@ func _test_m4_sabotage_execution() -> void:
 	for device: Device in devices:
 		for action: SabotageAction in device.definition.sabotages:
 			if action.action_id == &"brew_endless_coffee":
-				_reset_test_developer(developer, device.global_position + Vector2(0.0, 80.0))
+				_reset_test_developer(developer, device.global_position + Vector2(-80.0, 0.0))
 			agent.global_position = device.global_position
 			await _wait_physics_frames(2)
 			_check_bool(
@@ -2156,7 +2173,8 @@ func _test_m4_sabotage_execution() -> void:
 				_check_bool("coffee noise is deferred until the next Developer step", developer.brain.state == DeveloperBrain.State.WORK, true)
 				round.advance_gameplay(0.0)
 				_check_bool("Developer investigates the audible Coffee Machine source", developer.brain.state == DeveloperBrain.State.INVESTIGATE, true)
-				_check_vector("Developer investigates the device noise position", developer.brain.current_target_position, device.global_position)
+				_check_vector("Developer investigates the damaged device inspection point", developer.brain.current_target_position, device.get_inspection_position())
+				_check_bool("coffee task identifies the damaged device", developer.brain.inspection_device_id == device.target_id, true)
 			else:
 				round.advance_gameplay(0.0)
 
@@ -4293,6 +4311,10 @@ func _test_house_routes_and_blockers() -> void:
 
 func _test_spawn_points_fit_agent() -> void:
 	var round: Node2D = ROUND_SCENE.instantiate() as Node2D
+	# Retain coverage of the original full-map presentation as a fallback.
+	var room_camera: RoomCamera = round.get_node("Camera2D") as RoomCamera
+	room_camera.config = room_camera.config.duplicate() as RoomCameraConfig
+	room_camera.config.follow_enabled = false
 	root.add_child(round)
 	await _wait_physics_frames(2)
 	var house: House = round.get_node("House") as House
@@ -4304,7 +4326,10 @@ func _test_spawn_points_fit_agent() -> void:
 		_house_visuals_fit_viewport(house, viewport, true),
 		true
 	)
-	_check_vector("fixed camera centers the map", camera.position, Vector2(480.0, 270.0))
+	var fixed_camera_position: Vector2 = camera.global_position
+	agent.global_position += Vector2(64.0, 0.0)
+	await _wait_physics_frames(2)
+	_check_vector("fixed camera does not track agent movement", camera.global_position, fixed_camera_position)
 	var patrol_points: Node = house.get_node_or_null("PatrolPoints")
 	_check_bool("PatrolPoints is present for viewport validation", patrol_points != null, true)
 	var route_in_viewport: bool = patrol_points != null
@@ -4790,6 +4815,10 @@ func _test_hud_layout_clearance() -> void:
 	viewport.world_2d = World2D.new()
 	root.add_child(viewport)
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	# Retain coverage of the original full-map presentation as a fallback.
+	var room_camera: RoomCamera = round.get_node("Camera2D") as RoomCamera
+	room_camera.config = room_camera.config.duplicate() as RoomCameraConfig
+	room_camera.config.follow_enabled = false
 	viewport.add_child(round)
 	round.set_physics_process(false)
 	var camera: Camera2D = round.get_node("Camera2D") as Camera2D
@@ -4807,3 +4836,93 @@ func _test_hud_layout_clearance() -> void:
 	_check_float("utilities align with the portrait", utilities.get_global_rect().position.x, portrait.get_global_rect().position.x, 0.1)
 	viewport.queue_free()
 	await process_frame
+
+
+func _test_m5_final_hunt_pause() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("M5 pause setup activates", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	round.phase = RoundController.Phase.FINAL_HUNT
+	round.anger_meter.value = 100
+	round.round_clock.start_final_hunt()
+	var session_before: float = round.round_clock.session_seconds_remaining
+	var hunt_before: float = round.round_clock.final_hunt_seconds_remaining
+	_check_bool("M5 Final Hunt pauses", round.request_pause(), true)
+	round.advance_gameplay(30.0)
+	_check_float("M5 pause freezes Session", round.round_clock.session_seconds_remaining, session_before, 0.0001)
+	_check_float("M5 pause freezes Final Hunt", round.round_clock.final_hunt_seconds_remaining, hunt_before, 0.0001)
+	_check_bool("M5 paused hunt cannot finish", round.round_result == null, true)
+	_check_bool("M5 Final Hunt resumes", round.request_resume(), true)
+	round.advance_gameplay(0.5)
+	_check_float("M5 resumed hunt continues", round.round_clock.final_hunt_seconds_remaining, hunt_before - 0.5, 0.0001)
+	await _round_cleanup(round)
+
+
+func _test_m5_outcome_reset() -> void:
+	for outcome: RoundResult.Outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.AGENT_CAPTURED, RoundResult.Outcome.EMERGENCY_CONTAINMENT, RoundResult.Outcome.SESSION_EXPIRED]:
+		for through_menu: bool in [false, true]:
+			var app: App = APP_SCENE.instantiate() as App
+			_isolate_app_audio(app)
+			root.add_child(app)
+			await _wait_for_app_round(app)
+			var container: Node = app.get_node("ScreenContainer")
+			var old_round: RoundController = container.get_child(0) as RoundController
+			_check_bool("M5 old Round activates", await _wait_for_round_active(old_round), true)
+			old_round.set_physics_process(false)
+			var audio: AudioController = app.get_node("AudioController") as AudioController
+			audio.set_settings(false, true)
+			old_round.anger_meter.value = 115
+			var old_device: Device = old_round.get_node("House/InteractionTargets/WorkPC") as Device
+			old_device.complete_sabotage(old_device.definition.sabotages[0].action_id)
+			# Inject outcomes to isolate lifecycle from the separately tested outcome rules.
+			old_round._finish_round(outcome)
+			old_round.advance_gameplay(10.0)
+			_check_bool("M5 selected outcome reaches result", old_round.round_result.outcome == outcome and old_round.phase == RoundController.Phase.FINISHED, true)
+			if through_menu:
+				old_round.main_menu_requested.emit()
+				await process_frame
+				_check_bool("M5 outcome can return to menu", container.get_child(0) is MainMenu, true)
+				app.start_round()
+			else:
+				old_round.restart_requested.emit()
+			await process_frame
+			var fresh: RoundController = container.get_child(0) as RoundController
+			_check_bool("M5 replacement activates", await _wait_for_round_active(fresh), true)
+			fresh.set_physics_process(false)
+			_check_bool("M5 replacement has clean result and anger", fresh.round_result == null and fresh.get_anger() == 0 and fresh.phase == RoundController.Phase.ACTIVE, true)
+			_check_bool("M5 replacement starts in Sandbox", (fresh.get_node("Actors/AIAgent") as AIAgent).is_in_sandbox(), true)
+			_check_bool("M5 replacement has no Final Hunt", fresh.round_clock.final_hunt_seconds_remaining == 0.0, true)
+			for device: Device in (fresh.get_node("House") as House).get_devices():
+				_check_bool("M5 replacement clears device state", device.get_completed_sabotage_count() == 0 and device.get_mimic_suspicion() == 0.0 and not device.is_mimic_occupied(), true)
+			_check_bool("M5 replacement retains audio", not app.music_enabled and app.sound_effects_enabled, true)
+			app.queue_free()
+			await process_frame
+
+
+func _test_m5_resources() -> void:
+	_check_m5_resource_directory("res://game")
+
+
+func _check_m5_resource_directory(path: String) -> void:
+	for file: String in DirAccess.get_files_at(path):
+		if file.get_extension() in ["tscn", "tres"]:
+			_check_bool("M5 resource loads: " + path.path_join(file), ResourceLoader.load(path.path_join(file)) != null, true)
+	for directory: String in DirAccess.get_directories_at(path):
+		_check_m5_resource_directory(path.path_join(directory))
+
+
+func _test_m5_inspection_points() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("inspection map activates", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var navigation: NavigationAgent2D = developer.get_node("NavigationAgent2D") as NavigationAgent2D
+	for device: Device in house.get_devices():
+		var point: Vector2 = device.get_inspection_position()
+		var closest: Vector2 = NavigationServer2D.map_get_closest_point(navigation.get_navigation_map(), point)
+		_check_float("%s inspection point lies on navigation mesh" % device.target_id, point.distance_to(closest), 0.0, 0.01)
+		_check_bool("%s inspection point fits NPC body" % device.target_id, not developer.test_move(Transform2D(0.0, point), Vector2.ZERO), true)
+	await _round_cleanup(round)

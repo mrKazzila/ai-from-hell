@@ -57,6 +57,8 @@ func _ready() -> void:
 	for device: Device in _house.get_devices():
 		device.inspection_requested.connect(_on_device_inspection_requested.bind(device))
 	start_round()
+	($Camera2D as RoomCamera).configure(_agent)
+	($Interface/CameraOverlay as CameraOverlay).configure($Camera2D as RoomCamera, _developer)
 
 
 func start_round() -> void:
