@@ -52,6 +52,24 @@ godot --path . --script res://tests/ui_preview.gd -- --capture
 Общая тема — `game/ui/theme/menu_theme.tres`; компактные варианты HUD сохраняют его компоновку.
 Preview исключён из Web-экспорта и не меняет настройки звука.
 
+### Зимнее оформление Main Menu
+
+В `game/ui/main_menu/main_menu.tscn` выберите узел `WinterDecor`:
+- `winter_enabled = false` — вернуть исходную заставку и полностью остановить снег.
+- `snowfall_enabled = false` — оставить зимнюю иллюстрацию без анимации.
+
+Оба свойства доступны в Inspector и во время выполнения; после изменения сцены пересоберите Web.
+Снег: фиксированные 64 позиции, квадраты 1–3 px, обновление до 30 раз/с, без физики, коллизий, отдельных узлов частиц или шейдеров. Часть частиц скрыта домом и зоной заголовка; UI рисуется поверх. Один дополнительный SVG-слой 960×540 сохраняет тёплый интерьер. При скрытии меню обновления останавливаются, при Play узел удаляется вместе с меню. Снизить плотность можно через `FLAKE_COUNT` в `winter_decor.gd`.
+
+```bash
+# Только проверки главного меню и его переходов
+godot --headless --path . --script res://tests/runner.gd -- 'Main Menu'
+# Отдельная сезонная Web-сборка для REVIEW
+mkdir -p build/winter-web
+godot --headless --path . --export-release Web build/winter-web/index.html
+python3 -m http.server 8017 --bind 127.0.0.1 --directory build/winter-web
+```
+
 ### Текущий игровой срез: M4-02–M4-07 (REVIEW; ручной playtest автора ожидается)
 
 - Восемь обычных диверсий: Server (`Drop the Database`), Work PC (`Break the Build`), Coffee Machine (`Brew Endless Coffee`), Smart Speaker (`Max Volume`), Robot Vacuum (`Vacuum Rampage`), Television (`Ghost TV`), Alarm Clock (`Midnight Alarm`) и Smart Light (`Disco Lights`). Их потенциал 115%, фактический гнев ограничен 100%. После порога Router открывает одноразовый `Dial Up` (+15%, 1,5 с), доступный рядом и из Mimic.

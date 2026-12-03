@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/ui/main_menu/main_menu.gd" id="1_main_menu"]
 [ext_resource type="Texture2D" path="res://assets/ui/main_menu_splash.svg" id="2_splash"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://game/ui/audio_settings/audio_settings.tscn" id="5_audio_settings"]
 
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
+[ext_resource type="Script" path="res://game/ui/main_menu/winter_decor.gd" id="winter"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -30,6 +31,17 @@ mouse_filter = 2
 texture = ExtResource("2_splash")
 expand_mode = 1
 stretch_mode = 6
+
+[node name="WinterDecor" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+clip_contents = true
+script = ExtResource("winter")
 
 [node name="MenuContent" type="Control" parent="."]
 layout_mode = 1

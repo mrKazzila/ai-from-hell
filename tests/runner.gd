@@ -8,6 +8,7 @@ const TEST_DEVICE_DEFINITION: DeviceDefinition = preload("res://tests/fixtures/t
 const NAVIGATION_PROBE_SCENE: PackedScene = preload("res://tests/fixtures/navigation_probe.tscn")
 const NavigationProbeScript = preload("res://tests/fixtures/navigation_probe.gd")
 const NavigationGeometryValidator = preload("res://tests/navigation_geometry_validator.gd")
+const WinterDecorScript = preload("res://game/ui/main_menu/winter_decor.gd")
 const PLAYER_INPUT_ACTIONS: Array[StringName] = [
 	&"move_left",
 	&"move_right",
@@ -3596,6 +3597,20 @@ func _test_main_menu_navigation() -> void:
 	var screen_container: Node = app.get_node("ScreenContainer")
 	var menu: MainMenu = screen_container.get_child(0) as MainMenu
 	var menu_content: Control = menu.get_node("MenuContent") as Control
+	var winter: WinterDecorScript = menu.get_node("WinterDecor") as WinterDecorScript
+	_check_bool("winter decoration ignores pointer input", winter.mouse_filter == Control.MOUSE_FILTER_IGNORE, true)
+	_check_bool("winter decoration renders behind menu controls", winter.get_index() < menu_content.get_index(), true)
+	_check_bool("snow processes while the main menu is visible", winter.is_processing(), true)
+	winter.snowfall_enabled = false
+	_check_bool("snow can stop while winter artwork stays visible", winter.visible and not winter.is_processing(), true)
+	winter.snowfall_enabled = true
+	winter.winter_enabled = false
+	_check_bool("winter switch restores original art and stops snow", not winter.visible and not winter.is_processing(), true)
+	winter.winter_enabled = true
+	menu.hide()
+	_check_bool("hidden menu stops snow updates", not winter.is_processing(), true)
+	menu.show()
+	_check_bool("returning to visible winter menu resumes snow", winter.visible and winter.is_processing(), true)
 	var play_button: Button = menu.get_node("MenuContent/PlayButton") as Button
 	var play_style: StyleBoxFlat = play_button.get_theme_stylebox("normal") as StyleBoxFlat
 	var play_hover_style: StyleBoxFlat = play_button.get_theme_stylebox("hover") as StyleBoxFlat
@@ -3648,6 +3663,7 @@ func _test_main_menu_navigation() -> void:
 	_check_bool("Play transition is deferred until the current callback ends", screen_container.get_child_count() == 1 and screen_container.get_child(0) == menu, true)
 	await process_frame
 	_check_bool("Play replaces Main Menu with one new Round", screen_container.get_child_count() == 1 and screen_container.get_child(0) is RoundController, true)
+	_check_bool("Play removes the seasonal effect from the scene tree", not is_instance_valid(winter) or not winter.is_inside_tree(), true)
 	if screen_container.get_child_count() == 1 and screen_container.get_child(0) is RoundController:
 		var round: RoundController = screen_container.get_child(0) as RoundController
 		_check_bool("Play starts a clean Round in Sandbox", (round.get_node("Actors/AIAgent") as AIAgent).is_in_sandbox() and round.get_anger() == 0, true)
