@@ -367,7 +367,7 @@ definition = ExtResource("10_server")
 position = Vector2(0, 32)
 
 [node name="WorkPC" parent="InteractionTargets" instance=ExtResource("6_device")]
-position = Vector2(320, 160)
+position = Vector2(400, 160)
 definition = ExtResource("11_work_pc")
 mimic_prompt = "[Space] Hide in Work PC"
 
@@ -406,7 +406,7 @@ definition = ExtResource("17_alarm_clock")
 mimic_prompt = "[Space] Hide in Alarm Clock"
 
 [node name="DeveloperStart" type="Marker2D" parent="SpawnPoints" unique_id=2057751168]
-position = Vector2(320, 160)
+position = Vector2(400, 160)
 
 [node name="SmartLight" parent="InteractionTargets" instance=ExtResource("6_device")]
 position = Vector2(320, 320)

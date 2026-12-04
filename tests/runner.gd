@@ -99,6 +99,7 @@ func _run_tests() -> void:
 	await _run_test("navigation probe traverses Graybox route", Callable(self, "_test_navigation_route"))
 	await _run_test("Sandbox spawn safety blocked by NPC", Callable(self, "_test_sandbox_spawn_blocked_by_npc"))
 	await _run_test("Sandbox spawn safety", Callable(self, "_test_sandbox_spawn_safety"))
+	await _run_test("Sandbox escape is outside vision without immunity near Work PC", Callable(self, "_test_sandbox_escape_workstation_spacing"))
 	await _run_test("sandbox start is bounded and needs E", Callable(self, "_test_sandbox_start_and_escape"))
 	await _run_test("sandbox escape uses a safe fallback", Callable(self, "_test_sandbox_escape_fallback"))
 	await _run_test("sandbox remains hidden when exits are blocked", Callable(self, "_test_sandbox_escape_blocked"))
@@ -1751,6 +1752,43 @@ func _test_sandbox_spawn_safety() -> void:
 			await _round_cleanup(round)
 
 
+func _test_sandbox_escape_workstation_spacing() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("workstation-spacing setup waits for active Round", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var pc: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	var profile: DifficultyProfile = developer.difficulty_profile.duplicate(true) as DifficultyProfile
+	profile.move_speed_multiplier = 0.0
+	profile.chase_speed_multiplier = 0.0
+	developer.set_difficulty_profile(profile)
+	_check_vector("Developer starts at relocated Work PC", developer.global_position, pc.global_position)
+	agent.global_position = exit_target.global_position
+	_check_bool("workstation-spacing setup releases AI", round.request_interaction(), true)
+	_check_bool("initial escape is outside Calm vision distance", agent.global_position.distance_to(developer.global_position) > profile.vision_distance, true)
+	round.advance_gameplay(profile.detection_duration)
+	_check_bool("waiting at the initial exit does not trigger Chase", developer.brain.state != DeveloperBrain.State.CHASE and round.round_result == null, true)
+	agent.global_position = pc.global_position + Vector2(-24.0, 0.0)
+	await physics_frame
+	_check_bool("relocated Work PC remains interactable", round.request_interaction(), true)
+	round.advance_gameplay(profile.detection_duration * 0.5)
+	_check_bool("approaching Work PC is visible immediately after escape", perception.target_visible, true)
+	_check_bool("normal detection still needs continuous exposure", not perception.detection_confirmed, true)
+	round.advance_gameplay(profile.detection_duration * 0.5)
+	_check_bool("Developer chases near Work PC without contact", developer.brain.state == DeveloperBrain.State.CHASE and round.round_result == null, true)
+	agent.global_position = developer.global_position + Vector2(15.0, 0.0)
+	await physics_frame
+	round.advance_gameplay(0.0)
+	_check_bool("direct contact still captures after escape", agent.location_state == AIAgent.LocationState.CAPTURED, true)
+	await _round_cleanup(round)
+
+
 func _test_sandbox_spawn_blocked_by_npc() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
@@ -3086,7 +3124,7 @@ func _test_capture_return_presentation() -> void:
 				capture_event_reentered_presentation.append(true)
 				round.advance_gameplay(0.0)
 	)
-	_check_bool("capture setup releases AI from Sandbox", agent.release_from_sandbox(Vector2(336.0, 160.0)), true)
+	_check_bool("capture setup releases AI from Sandbox", agent.release_from_sandbox(developer.global_position + Vector2(16.0, 0.0)), true)
 	round.advance_gameplay(0.0)
 	var fixed_result: RoundResult = round.round_result
 	var elapsed_at_capture: float = round.round_clock.elapsed_seconds
@@ -3156,7 +3194,7 @@ func _test_capture_return_fallback() -> void:
 	var finished_events: Array[RoundResult] = []
 	round.round_finished.connect(func(result: RoundResult) -> void: finished_events.append(result))
 	exit_point.global_position = Vector2(10000.0, 10000.0)
-	_check_bool("fallback setup releases AI from Sandbox", agent.release_from_sandbox(Vector2(336.0, 160.0)), true)
+	_check_bool("fallback setup releases AI from Sandbox", agent.release_from_sandbox(developer.global_position + Vector2(16.0, 0.0)), true)
 	round.advance_gameplay(0.0)
 	var fixed_result: RoundResult = round.round_result
 	round.advance_gameplay(RoundController.CAPTURE_RETURN_PRESENTATION_TIMEOUT_SECONDS)
@@ -3281,6 +3319,7 @@ func _test_developer_perception() -> void:
 	var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
 	_check_bool("perception test exits Sandbox", agent.release_from_sandbox(exit_target.global_position), true)
 	agent.global_position = Vector2(224.0, 112.0)
+	developer.global_position = Vector2(320.0, 160.0)
 	developer.facing_direction = Vector2.RIGHT
 	await physics_frame
 	round.advance_gameplay(0.2)
@@ -3362,7 +3401,7 @@ func _test_developer_capture() -> void:
 		clear_agent.release_from_sandbox(clear_house.get_sandbox_exit_point().global_position),
 		true
 	)
-	clear_agent.global_position = Vector2(336.0, 160.0)
+	clear_agent.global_position = clear_developer.global_position + Vector2(16.0, 0.0)
 	await physics_frame
 	clear_round.advance_gameplay(0.0)
 	var clear_result: RoundResult = clear_round.round_result
@@ -3387,6 +3426,8 @@ func _test_developer_capture() -> void:
 			blocked_agent.release_from_sandbox(blocked_house.get_sandbox_exit_point().global_position),
 			true
 		)
+		var blocked_developer: Developer = blocked_round.get_node("Actors/Developer") as Developer
+		blocked_developer.global_position = Vector2(320.0, 160.0)
 		blocked_agent.global_position = Vector2(336.0, 160.0)
 		_make_world_blocker(
 			blocked_house, Vector2(328.0, 160.0), Vector2(2.0, 32.0), blocker_layer
