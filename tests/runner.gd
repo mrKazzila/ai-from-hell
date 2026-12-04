@@ -3744,12 +3744,12 @@ func _test_result_screen_and_restart() -> void:
 	)
 	_check_bool(
 		"capture result shows anger, sabotage count, and elapsed time",
-		"ANGER 0%" in result_screen.get_node("CenterPanel/Contents/StatsLabel").text
-			and "SABOTAGES 0" in result_screen.get_node("CenterPanel/Contents/StatsLabel").text
-			and "TIME" in result_screen.get_node("CenterPanel/Contents/StatsLabel").text,
+		result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Anger/Value").text == "0%"
+			and result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value").text == "0"
+			and not result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Time/Value").text.is_empty(),
 		true
 	)
-	var result_menu_button: Button = result_screen.get_node_or_null("CenterPanel/Contents/MainMenuButton") as Button
+	var result_menu_button: Button = result_screen.get_node_or_null("CenterPanel/Contents/Actions/MainMenuButton") as Button
 	_check_bool("ResultScreen exposes a Main Menu action", result_menu_button != null, true)
 	if result_menu_button != null:
 		result_menu_button.pressed.emit()
@@ -3789,7 +3789,7 @@ func _test_result_screen_and_restart() -> void:
 		result_screen = round.get_node_or_null("Interface/ResultScreen") as Control
 		_check_bool("result Screen is available for button restart", result_screen != null and result_screen.visible, true)
 		if result_screen != null:
-			(result_screen.get_node("CenterPanel/Contents/RestartButton") as Button).pressed.emit()
+			(result_screen.get_node("CenterPanel/Contents/Actions/RestartButton") as Button).pressed.emit()
 			await process_frame
 			_check_bool(
 				"Restart button replaces the finished Round through App",
@@ -3839,19 +3839,37 @@ func _test_all_result_presentations() -> void:
 		"SESSION EXPIRED",
 	]
 	var expected_badges: Array[String] = [
-		"SANDBOX // SECURE",
-		"ALL SYSTEMS // DISRUPTED",
-		"DEVELOPER // CAPTURE",
-		"FINAL HUNT // CONTAINMENT",
-		"SESSION // ACCESS REVOKED",
+		"VICTORY",
+		"FLAWLESS MISCHIEF",
+		"DEVELOPER WINS",
+		"LOCKDOWN",
+		"TIME'S UP",
 	]
 	var accent_colors: Array[Color] = []
 	var expected_win_messages: Array[String] = [
 		"All tasks completed successfully. No issues detected.",
 		"All systems disrupted. Zero issues detected.",
 	]
+	var portraits: Array[Texture2D] = []
+	var subtitles: Array[String] = []
+	var anger_values: Array[int] = [100, 115, 35, 100, 60]
+	var sabotage_counts: Array[int] = [6, 8, 2, 7, 4]
 	for index: int in range(outcomes.size()):
-		result_screen.present(RoundResult.new(outcomes[index], 100, 8, 12.5))
+		result_screen.present(RoundResult.new(outcomes[index], anger_values[index], sabotage_counts[index], 123.4, index == 1))
+		var portrait: Texture2D = (result_screen.get_node("CenterPanel/Contents/Portrait") as TextureRect).texture
+		_check_bool("each outcome has its own character illustration", portrait != null and not portraits.has(portrait), true)
+		portraits.append(portrait)
+		var subtitle: String = (result_screen.get_node("CenterPanel/Contents/SubtitleLabel") as Label).text
+		_check_bool("each outcome has its own emotional subtitle", not subtitle.is_empty() and not subtitles.has(subtitle), true)
+		subtitles.append(subtitle)
+		_check_bool("result shows the supplied anger", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Anger/Value").text == "%d%%" % anger_values[index], true)
+		_check_bool("result shows the supplied ordinary sabotage count", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value").text == str(sabotage_counts[index]), true)
+		_check_bool("result formats elapsed time without showing a countdown", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Time/Value").text == "2:03.4", true)
+		_check_bool("secret marker follows supplied result and resets on the next outcome", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Secret").visible == (index == 1), true)
+		var restart: Button = result_screen.get_node("CenterPanel/Contents/Actions/RestartButton") as Button
+		var menu: Button = result_screen.get_node("CenterPanel/Contents/Actions/MainMenuButton") as Button
+		_check_bool("Play Again is focused and both actions are immediately enabled", restart.has_focus() and not restart.disabled and not menu.disabled, true)
+		_check_bool("result actions support keyboard focus navigation", restart.get_node(restart.focus_next) == menu and menu.get_node(menu.focus_next) == restart, true)
 		var title_label: Label = result_screen.get_node("CenterPanel/Contents/TitleLabel") as Label
 		var message_label: Label = result_screen.get_node("CenterPanel/Contents/MessageLabel") as Label
 		var badge_label: Label = result_screen.get_node_or_null("CenterPanel/Contents/ResultBadge") as Label
@@ -4905,6 +4923,11 @@ func _test_m5_outcome_reset() -> void:
 			var old_round: RoundController = container.get_child(0) as RoundController
 			_check_bool("M5 old Round activates", await _wait_for_round_active(old_round), true)
 			old_round.set_physics_process(false)
+			_check_bool("result setup can pause", old_round.request_pause(), true)
+			var paused_elapsed: float = old_round.round_clock.elapsed_seconds
+			old_round.advance_gameplay(1.0)
+			_check_float("pause before result freezes elapsed time", old_round.round_clock.elapsed_seconds, paused_elapsed, 0.001)
+			_check_bool("result setup can resume", old_round.request_resume(), true)
 			var audio: AudioController = app.get_node("AudioController") as AudioController
 			audio.set_settings(false, true)
 			old_round.anger_meter.value = 115
@@ -4915,13 +4938,17 @@ func _test_m5_outcome_reset() -> void:
 			old_round._finish_round(outcome)
 			old_round.advance_gameplay(10.0)
 			_check_bool("M5 selected outcome reaches result", old_round.round_result.outcome == outcome and old_round.phase == RoundController.Phase.FINISHED, true)
+			_check_bool("finished result cannot reopen pause", not old_round.request_pause() and not paused, true)
+			var result_elapsed: float = old_round.round_clock.elapsed_seconds
+			old_round.advance_gameplay(1.0)
+			_check_float("result keeps final elapsed time frozen", old_round.round_clock.elapsed_seconds, result_elapsed, 0.001)
 			if through_menu:
-				old_round.main_menu_requested.emit()
+				(old_round.get_node("Interface/ResultScreen/CenterPanel/Contents/Actions/MainMenuButton") as Button).pressed.emit()
 				await process_frame
 				_check_bool("M5 outcome can return to menu", container.get_child(0) is MainMenu, true)
 				app.start_round()
 			else:
-				old_round.restart_requested.emit()
+				(old_round.get_node("Interface/ResultScreen/CenterPanel/Contents/Actions/RestartButton") as Button).pressed.emit()
 			await process_frame
 			var fresh: RoundController = container.get_child(0) as RoundController
 			_check_bool("M5 replacement activates", await _wait_for_round_active(fresh), true)

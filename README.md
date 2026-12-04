@@ -52,6 +52,26 @@ godot --path . --script res://tests/ui_preview.gd -- --capture
 Общая тема — `game/ui/theme/menu_theme.tres`; компактные варианты HUD сохраняют его компоновку.
 Preview исключён из Web-экспорта и не меняет настройки звука.
 
+### POL-C — экраны результатов (REVIEW)
+
+Пять вариантов используют общую карточку с крупными иллюстрациями AI и Developer в стиле главного меню, отдельными эмоциями, утверждёнными сообщениями GDD и реальной статистикой `RoundResult`. `Play Again` сразу получает клавиатурный фокус; доступны R, Tab/стрелки и Enter, а также мышь. PERFECT WIN выделен золотом, короной и отметкой выполненного секрета. Новые иллюстрации статичны, без задержек кнопок и дополнительных покадровых эффектов.
+
+```bash
+# Только результаты: загрузка и границы в трёх разрешениях
+godot --headless --path . --script res://tests/ui_preview.gd -- --results
+# Пять исходов × три разрешения, со скриншотами
+godot --path . --script res://tests/ui_preview.gd -- --results --capture
+# Представление результатов и реальный Restart / Main Menu
+godot --headless --path . --script res://tests/runner.gd -- result
+godot --headless --path . --script res://tests/runner.gd -- 'M5 restart'
+# Сборка для REVIEW
+mkdir -p build/pol-c-web
+godot --headless --path . --export-release Web build/pol-c-web/index.html
+python3 -m http.server 8026 --bind 127.0.0.1 --directory build/pol-c-web
+```
+
+Снимки: `build/pol-c-review/screenshots/result_<outcome>_<width>x<height>.png`. Preview использует подготовленные значения и не является прохождением раунда. В обычной игре показатели приходят только из финального результата; скрытый Session Timer не добавлен в игровой HUD. [Отчёт, сценарий приёмки и список файлов](docs/qa/POL_C_RESULTS_REVIEW.md); [происхождение и prompts иллюстраций](assets/ui/result_art.md).
+
 ### Main Menu — зимний key art (REVIEW)
 
 Крупный AI против разработчика, тёплый интерьер с саботажем и холодный снежный передний план. Иллюстрация `assets/ui/main_menu_hero.webp` — 1280×720; название, слоган, Play / `?` / Credits / Sound и диалоги остаются нативными Godot Control. Происхождение, лицензия и prompt — [assets/ui/LICENSES.md](assets/ui/LICENSES.md) и [описание key art](assets/ui/main_menu_hero_art.md).

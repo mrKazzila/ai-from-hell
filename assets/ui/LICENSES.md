@@ -1,5 +1,7 @@
 # UI artwork
 
+`result_win.webp`, `result_perfect.webp`, `result_captured.webp`, `result_containment.webp` and `result_expired.webp` are original AI-assisted artwork generated for AI from Hell with OpenAI image generation through Codex on 2026-12-04. The sole visual reference is this project's own `main_menu_hero.webp`; no third-party game artwork was used. They are distributed under the project MIT license. Final textures are 1400 × 500, WebP quality 88. Exact prompts and integration notes: `result_art.md`. Result text, statistics and buttons remain native Godot Controls.
+
 `main_menu_splash.svg`, `main_menu_winter.svg`, `result_*.svg` and `toggle_*.svg` are original vector artwork created for AI from Hell with Codex. They are distributed under the project MIT license; see ../../LICENSE for the full license and copyright notice.
 
 The images in `assets/references/` serve as visual direction only. They are not embedded into the interactive UI. All buttons, labels, panels and switches are native Godot Controls.

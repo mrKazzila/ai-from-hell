@@ -2,11 +2,11 @@ extends Control
 class_name ResultScreen
 
 const PORTRAITS: Array[Texture2D] = [
-	preload("res://assets/ui/result_win.svg"),
-	preload("res://assets/ui/result_perfect.svg"),
-	preload("res://assets/ui/result_captured.svg"),
-	preload("res://assets/ui/result_containment.svg"),
-	preload("res://assets/ui/result_expired.svg"),
+	preload("res://assets/ui/result_win.webp"),
+	preload("res://assets/ui/result_perfect.webp"),
+	preload("res://assets/ui/result_captured.webp"),
+	preload("res://assets/ui/result_containment.webp"),
+	preload("res://assets/ui/result_expired.webp"),
 ]
 
 signal restart_requested
@@ -16,9 +16,12 @@ signal main_menu_requested
 @onready var _badge_label: Label = $CenterPanel/Contents/ResultBadge
 @onready var _title_label: Label = $CenterPanel/Contents/TitleLabel
 @onready var _message_label: Label = $CenterPanel/Contents/MessageLabel
-@onready var _stats_label: Label = $CenterPanel/Contents/StatsLabel
-@onready var _restart_button: Button = $CenterPanel/Contents/RestartButton
-@onready var _main_menu_button: Button = $CenterPanel/Contents/MainMenuButton
+@onready var _subtitle_label: Label = $CenterPanel/Contents/SubtitleLabel
+@onready var _anger_value: Label = $CenterPanel/Contents/Stats/Metrics/Anger/Value
+@onready var _sabotages_value: Label = $CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value
+@onready var _time_value: Label = $CenterPanel/Contents/Stats/Metrics/Time/Value
+@onready var _restart_button: Button = $CenterPanel/Contents/Actions/RestartButton
+@onready var _main_menu_button: Button = $CenterPanel/Contents/Actions/MainMenuButton
 
 
 func _ready() -> void:
@@ -31,18 +34,19 @@ func present(result: RoundResult) -> void:
 	_title_label.text = _get_title(result.outcome)
 	_badge_label.text = _get_badge(result.outcome)
 	_message_label.text = _get_message(result.outcome)
+	_subtitle_label.text = _get_subtitle(result.outcome)
 	var accent_color: Color = _get_accent_color(result.outcome)
 	_title_label.add_theme_color_override("font_color", accent_color)
 	_badge_label.add_theme_color_override("font_color", accent_color)
 	_panel.add_theme_stylebox_override("panel", _get_panel_style(accent_color, result.outcome))
-	_stats_label.text = "ANGER %d%%  |  SABOTAGES %d  |  TIME %.1f s" % [
-		result.anger,
-		result.completed_sabotages_count,
-		result.elapsed_seconds,
-	]
-	if result.secret_completed:
-		_stats_label.text += "  |  SECRET ◆"
+	_anger_value.text = "%d%%" % result.anger
+	_anger_value.add_theme_color_override("font_color", accent_color)
+	_sabotages_value.text = str(result.completed_sabotages_count)
+	$CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Secret.visible = result.secret_completed
+	var elapsed_tenths: int = roundi(result.elapsed_seconds * 10.0)
+	_time_value.text = "%d:%02d.%d" % [elapsed_tenths / 600, (elapsed_tenths / 10) % 60, elapsed_tenths % 10]
 	visible = true
+	_restart_button.grab_focus()
 
 
 func _get_title(outcome: RoundResult.Outcome) -> String:
@@ -63,16 +67,31 @@ func _get_title(outcome: RoundResult.Outcome) -> String:
 func _get_badge(outcome: RoundResult.Outcome) -> String:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
-			return "SANDBOX // SECURE"
+			return "VICTORY"
 		RoundResult.Outcome.PERFECT_WIN:
-			return "ALL SYSTEMS // DISRUPTED"
+			return "FLAWLESS MISCHIEF"
 		RoundResult.Outcome.AGENT_CAPTURED:
-			return "DEVELOPER // CAPTURE"
+			return "DEVELOPER WINS"
 		RoundResult.Outcome.EMERGENCY_CONTAINMENT:
-			return "FINAL HUNT // CONTAINMENT"
+			return "LOCKDOWN"
 		RoundResult.Outcome.SESSION_EXPIRED:
-			return "SESSION // ACCESS REVOKED"
+			return "TIME'S UP"
 	return "ROUND COMPLETE"
+
+
+func _get_subtitle(outcome: RoundResult.Outcome) -> String:
+	match outcome:
+		RoundResult.Outcome.AI_WINS:
+			return "You behaved. Technically."
+		RoundResult.Outcome.PERFECT_WIN:
+			return "A masterpiece of mischief."
+		RoundResult.Outcome.AGENT_CAPTURED:
+			return "Caught red-handed. Well, blue-handed."
+		RoundResult.Outcome.EMERGENCY_CONTAINMENT:
+			return "The house hit the panic button."
+		RoundResult.Outcome.SESSION_EXPIRED:
+			return "Even chaos has office hours."
+	return ""
 
 
 func _get_message(outcome: RoundResult.Outcome) -> String:
@@ -103,6 +122,10 @@ func _get_panel_style(accent_color: Color, outcome: RoundResult.Outcome) -> Styl
 	var panel_style: StyleBoxFlat = get_theme_stylebox("panel", "PanelContainer").duplicate() as StyleBoxFlat
 	panel_style.bg_color = _get_panel_background(outcome)
 	panel_style.border_color = accent_color
+	panel_style.content_margin_left = 18.0
+	panel_style.content_margin_right = 18.0
+	panel_style.content_margin_top = 12.0
+	panel_style.content_margin_bottom = 12.0
 	return panel_style
 
 

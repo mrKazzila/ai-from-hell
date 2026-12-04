@@ -1,8 +1,18 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/round/result_screen.gd" id="1_result_screen"]
-
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
+
+[sub_resource type="StyleBoxFlat" id="stats_panel"]
+bg_color = Color(0.01, 0.025, 0.05, 0.55)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+content_margin_left = 8.0
+content_margin_right = 8.0
 
 [node name="ResultScreen" type="Control"]
 visible = false
@@ -24,7 +34,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.015, 0.025, 0.055, 0.88)
+color = Color(0.008, 0.02, 0.045, 0.97)
 mouse_filter = 2
 
 [node name="CenterPanel" type="PanelContainer" parent="."]
@@ -34,61 +44,160 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -320.0
-offset_top = -240.0
-offset_right = 320.0
-offset_bottom = 240.0
+offset_left = -372.0
+offset_top = -254.0
+offset_right = 372.0
+offset_bottom = 254.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Contents" type="VBoxContainer" parent="CenterPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
 [node name="ResultBadge" type="Label" parent="CenterPanel/Contents"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 text = "ROUND STATUS"
 horizontal_alignment = 1
 
 [node name="TitleLabel" type="Label" parent="CenterPanel/Contents"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.31, 0.84, 0.96, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 32
 theme_type_variation = &"Title"
 text = "ROUND COMPLETE"
 horizontal_alignment = 1
 
 [node name="Portrait" type="TextureRect" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(192, 80)
+custom_minimum_size = Vector2(0, 226)
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_vertical = 3
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="MessageLabel" type="Label" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(0, 48)
+[node name="SubtitleLabel" type="Label" parent="CenterPanel/Contents"]
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
 theme_override_font_sizes/font_size = 18
+text = "A little chaos. A lot of character."
+horizontal_alignment = 1
+
+[node name="MessageLabel" type="Label" parent="CenterPanel/Contents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.73, 0.81, 0.86, 1)
+theme_override_font_sizes/font_size = 14
 text = "Result message"
 horizontal_alignment = 1
-vertical_alignment = 1
-autowrap_mode = 2
 
-[node name="StatsLabel" type="Label" parent="CenterPanel/Contents"]
+[node name="Stats" type="PanelContainer" parent="CenterPanel/Contents"]
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "ANGER 0% | SABOTAGES 0 | TIME 0.0 s"
+mouse_filter = 2
+theme_override_styles/panel = SubResource("stats_panel")
+
+[node name="Metrics" type="HBoxContainer" parent="CenterPanel/Contents/Stats"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Anger" type="VBoxContainer" parent="CenterPanel/Contents/Stats/Metrics"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Caption" type="Label" parent="CenterPanel/Contents/Stats/Metrics/Anger"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.75, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "Anger"
 horizontal_alignment = 1
 
-[node name="RestartButton" type="Button" parent="CenterPanel/Contents"]
-theme_type_variation = &"PrimaryButton"
-custom_minimum_size = Vector2(0, 44)
+[node name="Value" type="Label" parent="CenterPanel/Contents/Stats/Metrics/Anger"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "RESTART (R)"
+theme_override_font_sizes/font_size = 22
+text = "0"
+horizontal_alignment = 1
 
-[node name="MainMenuButton" type="Button" parent="CenterPanel/Contents"]
-custom_minimum_size = Vector2(0, 44)
+[node name="Sabotages" type="VBoxContainer" parent="CenterPanel/Contents/Stats/Metrics"]
+custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Caption" type="Label" parent="CenterPanel/Contents/Stats/Metrics/Sabotages"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.75, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "Sabotages completed"
+horizontal_alignment = 1
+
+[node name="Totals" type="HBoxContainer" parent="CenterPanel/Contents/Stats/Metrics/Sabotages"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 8
+
+[node name="Value" type="Label" parent="CenterPanel/Contents/Stats/Metrics/Sabotages/Totals"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "0"
+horizontal_alignment = 1
+
+[node name="Secret" type="Label" parent="CenterPanel/Contents/Stats/Metrics/Sabotages/Totals"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+text = "◆ SECRET"
+tooltip_text = "Router secret completed"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Time" type="VBoxContainer" parent="CenterPanel/Contents/Stats/Metrics"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Caption" type="Label" parent="CenterPanel/Contents/Stats/Metrics/Time"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.66, 0.75, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "Time"
+horizontal_alignment = 1
+
+[node name="Value" type="Label" parent="CenterPanel/Contents/Stats/Metrics/Time"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "0"
+horizontal_alignment = 1
+
+[node name="Actions" type="HBoxContainer" parent="CenterPanel/Contents"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RestartButton" type="Button" parent="CenterPanel/Contents/Actions"]
+theme_type_variation = &"PrimaryButton"
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("../MainMenuButton")
+focus_neighbor_right = NodePath("../MainMenuButton")
+focus_next = NodePath("../MainMenuButton")
+focus_previous = NodePath("../MainMenuButton")
 theme_override_font_sizes/font_size = 18
-text = "MAIN MENU"
+text = "Play Again   [R]"
+tooltip_text = "Start a fresh round (R)"
+
+[node name="MainMenuButton" type="Button" parent="CenterPanel/Contents/Actions"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("../RestartButton")
+focus_neighbor_right = NodePath("../RestartButton")
+focus_next = NodePath("../RestartButton")
+focus_previous = NodePath("../RestartButton")
+theme_override_font_sizes/font_size = 18
+text = "Main Menu"
