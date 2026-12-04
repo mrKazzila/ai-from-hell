@@ -10,6 +10,7 @@ signal settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
 
 func _ready() -> void:
+	MicroTransition.install(self, $CenterPanel, true)
 	_music_toggle.toggled.connect(_on_setting_toggled)
 	_effects_toggle.toggled.connect(_on_setting_toggled)
 	_close_button.pressed.connect(_on_close_pressed)

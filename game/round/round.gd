@@ -41,6 +41,7 @@ var _owns_pause: bool = false
 var _detected: bool = false
 var _highlighted_targets: Array[InteractionTarget] = []
 var _round_initialized: bool = false
+var _last_audio_reaction: DeveloperEmotions.Reaction = DeveloperEmotions.Reaction.NONE
 
 func _ready() -> void:
 	_device_caption.camera = $Camera2D
@@ -207,7 +208,26 @@ func advance_gameplay(delta: float) -> void:
 			_advance_sabotage(delta)
 	elif interaction_intent == InteractionTarget.MIMIC_ACTION:
 		request_mimic()
+	_present_developer_audio()
 	_sync_hud()
+
+
+func _present_developer_audio() -> void:
+	var reaction: DeveloperEmotions.Reaction = _developer.get_emotion_reaction()
+	var changed: bool = reaction != _last_audio_reaction
+	_last_audio_reaction = reaction
+	if phase != Phase.ACTIVE or _detected or _sandbox.is_warning_active():
+		return
+	# Shelter entry already preempts the voice; keep local warnings unobscured.
+	if _agent.location_state != AIAgent.LocationState.FREE:
+		return
+	if not changed:
+		return
+	match reaction:
+		DeveloperEmotions.Reaction.LOST_AI:
+			audio_cue_requested.emit(AudioController.Cue.PUZZLED)
+		DeveloperEmotions.Reaction.MALFUNCTION, DeveloperEmotions.Reaction.SABOTAGE, DeveloperEmotions.Reaction.TIER_UP:
+			audio_cue_requested.emit(AudioController.Cue.GRUMBLE)
 
 
 func request_interaction() -> bool:

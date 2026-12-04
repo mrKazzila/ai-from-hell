@@ -25,6 +25,7 @@ signal main_menu_requested
 
 
 func _ready() -> void:
+	MicroTransition.install(self, _panel, false)
 	_restart_button.pressed.connect(_on_restart_pressed)
 	_main_menu_button.pressed.connect(_on_main_menu_pressed)
 

@@ -52,7 +52,22 @@ godot --path . --script res://tests/ui_preview.gd -- --capture
 Общая тема — `game/ui/theme/menu_theme.tres`; компактные варианты HUD сохраняют его компоновку.
 Preview исключён из Web-экспорта и не меняет настройки звука.
 
-### POL-C — Character & HUD (POL-07/08, REVIEW)
+### POL-D — Optional Polish (POL-09–12, принято автором)
+
+Свечение Sandbox следует состоянию клетки; четыре небольших световых пятна и 12 частиц пыли рисуются под объектами комнат с частотой до 12 Гц. Микропереходы панелей и уведомлений занимают 0,14 с. Закрытие сразу возвращает ввод и фокус, оставляя только затухающую неинтерактивную рамку. Restart не ждёт анимацию. Две оригинальные синтезированные реакции NPC по 0,32 с работают через SFX, с ограничением частоты и приоритетом обязательных предупреждений. FSM, баланс, коллизии и навигация не менялись.
+
+```bash
+godot --headless --path . --script res://tests/runner.gd -- POL-D
+mkdir -p build/pol-d-review build/pol-d-web
+# Графические снимки и сравнение стоимости двух новых мировых эффектов on/off
+godot --path . --disable-vsync --max-fps 120 --script res://tools/polish_preview.gd -- --capture
+godot --headless --path . --export-release Web build/pol-d-web/index.html
+python3 -m http.server 8028 --bind 127.0.0.1 --directory build/pol-d-web
+```
+
+Сборка: `build/pol-d-web/`; снимки и логи: `build/pol-d-review/`. Preview исключён из Web через существующий фильтр `tools/`; подготовленные состояния на снимках не являются прохождением. Результаты, ограничения и ручной сценарий — в записи POL-D в [DEVLOG](docs/DEVLOG.md). POL-B/POL-C и POL-D приняты автором 2026-12-04; Gate M5 ожидает отдельной приёмки.
+
+### POL-C — Character & HUD (POL-07/08, принято автором)
 
 Общая мимика мирового NPC и портрета, короткие реакции на обнаружение/потерю следа/диверсию/рост уровня/Berserk; цветная шкала с порогами и отдельным бонусным сегментом. [Отчёт и ручной чеклист](docs/qa/POL_C_CHARACTER_HUD_REVIEW.md).
 

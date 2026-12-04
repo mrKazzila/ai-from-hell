@@ -7,6 +7,7 @@ signal close_requested
 
 
 func _ready() -> void:
+	MicroTransition.install(self, $CenterPanel, true)
 	_close_button.pressed.connect(_on_close_pressed)
 
 

@@ -39,9 +39,12 @@ var _berserk_notification_seconds_remaining: float = 0.0
 
 
 func _ready() -> void:
+	MicroTransition.install(self, self, false)
 	$Utilities/PauseButton.pressed.connect(pause_requested.emit)
 	$Utilities/AudioButton.pressed.connect(audio_settings_requested.emit)
 	$Utilities/FullscreenButton.pressed.connect(fullscreen_requested.emit)
+	MicroTransition.install(_berserk_notification, _berserk_notification, false)
+	MicroTransition.install(_detection_indicator, _detection_indicator, false)
 	$Hunt.hide()
 	_anger_background = StyleBoxFlat.new()
 	_anger_background.bg_color = Color("152330")

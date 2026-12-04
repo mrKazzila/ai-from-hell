@@ -12,6 +12,7 @@ var _current_hint_id: StringName = &""
 
 func _ready() -> void:
 	_hint_panel.hide()
+	MicroTransition.install(_hint_panel, _hint_panel, false)
 	_dismiss_button.pressed.connect(hide_hint)
 
 

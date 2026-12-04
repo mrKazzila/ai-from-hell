@@ -13,6 +13,7 @@ signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
 
 func _ready() -> void:
+	MicroTransition.install(self, _panel, true)
 	$CenterPanel/Contents/MainMenuButton.pressed.connect(func() -> void: main_menu_requested.emit())
 	_resume_button.pressed.connect(_on_resume_pressed)
 	_audio_button.pressed.connect(open_audio_settings)

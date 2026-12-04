@@ -15,6 +15,7 @@ signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
 
 func _ready() -> void:
+	MicroTransition.install(self, _menu_content, false)
 	_play_button.pressed.connect(_on_play_pressed)
 	_help_button.pressed.connect(_on_help_pressed)
 	_credits_button.pressed.connect(_on_credits_pressed)

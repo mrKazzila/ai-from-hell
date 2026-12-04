@@ -35,6 +35,7 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("POL-D transitions, optional audio and pause lifecycle", Callable(self, "_test_pol_d_presentation"))
 	await _run_test("POL-C emotions and gauge boundaries", Callable(self, "_test_pol_c_presentation"))
 	await _run_test("POL-B contextual labels and floor presentation", Callable(self, "_test_pol_b_context"))
 	await _run_test("POL-B feedback follows confirmed state and pauses", Callable(self, "_test_pol_b_feedback"))
@@ -5237,4 +5238,107 @@ func _test_pol_c_presentation() -> void:
 	_check_bool("POL-C fresh reaction reset", (fresh.get_node("Actors/Developer/Emotions") as DeveloperEmotions).reaction == DeveloperEmotions.Reaction.NONE, true)
 	_check_float("POL-C fresh gauge reset", fresh.get_node("Interface/HUD/Anger/Contents/AngerProgress").value, 0.0, 0.001)
 	fresh.queue_free()
+	await process_frame
+
+
+func _test_pol_d_presentation() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
+	root.add_child(app)
+	await process_frame
+	var menu: MainMenu = app.get_node("ScreenContainer").get_child(0) as MainMenu
+	var help: HowToPlay = menu.get_node("HowToPlay") as HowToPlay
+	var help_button: Button = menu.get_node("MenuContent/HelpButton") as Button
+	help_button.pressed.emit()
+	_check_bool("POL-D opening modal is immediately interactive", help.visible and help.get_node("CenterPanel/Contents/CloseButton").has_focus(), true)
+	help.close_requested.emit()
+	_check_bool("POL-D closing immediately restores focus and buttons", not help.visible and help_button.has_focus() and not help_button.disabled, true)
+	var echo_count: int = 0
+	for child: Node in menu.get_children():
+		if child is Panel:
+			echo_count += 1
+			_check_bool("POL-D closing echo cannot intercept input", child.mouse_filter == Control.MOUSE_FILTER_IGNORE and child.focus_mode == Control.FOCUS_NONE, true)
+	_check_bool("POL-D closing has a decorative echo", echo_count == 1, true)
+	for child: Node in help.get_children():
+		if child is MicroTransition:
+			var transition: MicroTransition = child as MicroTransition
+			_check_bool("POL-D echo fade starts", transition._tween != null and transition._tween.is_valid(), true)
+			transition._tween.custom_step(0.2)
+	await process_frame
+	_check_bool("POL-D echo is removed after fade", not menu.get_children().any(func(child: Node) -> bool: return child is Panel), true)
+	help_button.pressed.emit()
+	_check_bool("POL-D immediate reopen keeps modal usable", help.visible and help.get_node("CenterPanel/Contents/CloseButton").has_focus(), true)
+	help.close_requested.emit()
+	app.start_round()
+	await _wait_for_app_round(app)
+	var round: RoundController = app.get_node("ScreenContainer").get_child(0) as RoundController
+	_check_bool("POL-D round activated", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var ambience: Node2D = round.get_node("House/RoomAmbience") as Node2D
+	var glow: Node2D = round.get_node("House/Sandbox/Glow") as Node2D
+	var sandbox: Sandbox = round.get_node("House/Sandbox") as Sandbox
+	_check_bool("POL-D floor decoration is below walls and furniture", ambience.get_index() < round.get_node("House/Walls").get_index(), true)
+	_check_bool("POL-D glow is below cage", glow.get_index() < sandbox.get_node("Cell").get_index(), true)
+	var audio: AudioController = app.get_node("AudioController") as AudioController
+	audio.set_settings(false, true)
+	audio.stop_round_effects()
+	audio.play_cue(AudioController.Cue.PUZZLED)
+	_check_bool("POL-D optional voice is quiet, short and on SFX", audio._reaction_player.playing and audio._reaction_player.bus == &"SFX" and audio._reaction_player.volume_db <= -14.0 and audio._reaction_player.stream.get_length() <= 0.33, true)
+	audio.play_cue(AudioController.Cue.GRUMBLE)
+	_check_bool("POL-D reactions are rate limited", audio._reaction_player.stream == audio._cues[AudioController.Cue.PUZZLED], true)
+	_check_bool("POL-D pause starts immediately", round.request_pause(), true)
+	var ambience_time: float = ambience._elapsed
+	var glow_time: float = glow._redraw_elapsed
+	var cooldown: float = audio._reaction_cooldown
+	_check_bool("POL-D reaction audio pauses", audio._reaction_player.stream_paused, true)
+	var pause: PauseMenu = round.get_node("Interface/PauseMenu") as PauseMenu
+	pause.open_audio_settings()
+	for frame: int in range(20):
+		await process_frame
+	_check_float("POL-D ambience freezes in pause", ambience._elapsed, ambience_time, 0.001)
+	_check_float("POL-D glow freezes in pause", glow._redraw_elapsed, glow_time, 0.001)
+	_check_float("POL-D audio cooldown freezes in pause", audio._reaction_cooldown, cooldown, 0.001)
+	_check_bool("POL-D paused modal keeps keyboard focus", pause.get_node("AudioSettings/CenterPanel/Contents/MusicToggle").has_focus(), true)
+	pause.get_node("AudioSettings").close_requested.emit()
+	_check_bool("POL-D closing audio preserves pause", paused and pause.get_node("CenterPanel/Contents/AudioButton").has_focus(), true)
+	round.request_resume()
+	audio.play_cue(AudioController.Cue.DETECTION)
+	_check_bool("POL-D detection preempts optional audio", not audio._reaction_player.playing, true)
+	audio.play_cue(AudioController.Cue.GRUMBLE)
+	_check_bool("POL-D reactions cannot mask recent mandatory cues", not audio._reaction_player.playing, true)
+	audio.stop_round_effects()
+	audio.play_cue(AudioController.Cue.GRUMBLE)
+	audio.set_settings(true, false)
+	_check_bool("POL-D SFX mute stops optional voice independently", not audio._reaction_player.playing and not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")), true)
+	var received: Array[AudioController.Cue] = []
+	round.audio_cue_requested.connect(func(cue: AudioController.Cue) -> void: received.append(cue))
+	var emotions: DeveloperEmotions = round.get_node("Actors/Developer/Emotions") as DeveloperEmotions
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	emotions.react(DeveloperEmotions.Reaction.MALFUNCTION)
+	round._present_developer_audio()
+	_check_bool("POL-D shelter keeps warning channel clear", received.is_empty(), true)
+	agent.location_state = AIAgent.LocationState.FREE
+	emotions.react(DeveloperEmotions.Reaction.LOST_AI)
+	round._present_developer_audio()
+	round._present_developer_audio()
+	_check_bool("POL-D loss of contact requests exactly one reaction", received == [AudioController.Cue.PUZZLED], true)
+	emotions.react(DeveloperEmotions.Reaction.MALFUNCTION)
+	round._present_developer_audio()
+	_check_bool("POL-D observed malfunction requests grumble", received == [AudioController.Cue.PUZZLED, AudioController.Cue.GRUMBLE], true)
+	round.phase = RoundController.Phase.FINAL_HUNT
+	emotions.react(DeveloperEmotions.Reaction.LOST_AI)
+	round._present_developer_audio()
+	_check_bool("POL-D Final Hunt suppresses optional reactions", received.size() == 2, true)
+	audio.set_settings(false, true)
+	audio.stop_round_effects()
+	audio.play_cue(AudioController.Cue.GRUMBLE)
+	var previous_id: int = round.get_instance_id()
+	app.restart_round()
+	await process_frame
+	await _wait_for_app_round(app)
+	var fresh: RoundController = app.get_node("ScreenContainer").get_child(0) as RoundController
+	_check_bool("POL-D Restart replaces round without waiting for transitions", fresh.get_instance_id() != previous_id, true)
+	_check_bool("POL-D Restart stops optional voice and retains settings", not audio._reaction_player.playing and not app.music_enabled and app.sound_effects_enabled, true)
+	_check_bool("POL-D Restart resets presentation state", fresh._last_audio_reaction == DeveloperEmotions.Reaction.NONE and fresh.get_node("House/RoomAmbience")._elapsed < 0.1, true)
+	app.queue_free()
 	await process_frame
