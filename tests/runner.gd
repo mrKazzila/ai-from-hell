@@ -50,6 +50,8 @@ func _run_tests() -> void:
 	await _run_test("repair FSM preserves progress and rechecks after interruption", Callable(self, "_test_repair_brain"))
 	await _run_test("repair restores visuals without resetting sabotage or anger", Callable(self, "_test_repair_integration"))
 	await _run_test("repair discovery respects sight and noise", Callable(self, "_test_repair_discovery"))
+	await _run_test("adaptive NPC repeats audible malfunctions until repair", Callable(self, "_test_repeated_malfunction_noise"))
+	await _run_test("adaptive NPC shuffles complete patrols without boundary repeats", Callable(self, "_test_shuffled_patrol"))
 	await _run_test("repair perception interrupts for AI and never captures hidden AI", Callable(self, "_test_repair_perception"))
 	_player_input = PlayerInput.new()
 	root.add_child(_player_input)
@@ -477,6 +479,113 @@ func _test_repair_discovery() -> void:
 	await _round_cleanup(round)
 
 
+func _test_repeated_malfunction_noise() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("repeated noise Round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var device: Device = house.get_node("InteractionTargets/CoffeeMachine") as Device
+	var interval: float = house.balance.malfunction_noise_interval_seconds
+	device.complete_sabotage(device.get_next_sabotage().action_id)
+	_check_bool("unrepaired coffee retains low noise", device.get_malfunction_noise_level() == GameBalance.NoiseLevel.LOW, true)
+	developer.global_position = device.global_position + Vector2(97.0, 0.0)
+	developer.facing_direction = Vector2.RIGHT
+	round.advance_gameplay(interval)
+	_check_bool("missed sabotage remains unknown outside hearing", not developer.brain.has_device_task(device.target_id), true)
+	developer.global_position = device.global_position + Vector2(96.0, 0.0)
+	paused = true
+	round.advance_gameplay(interval)
+	paused = false
+	_check_bool("pause cannot produce a repeated signal", not developer.brain.has_device_task(device.target_id), true)
+	round.advance_gameplay(interval - 0.1)
+	_check_bool("signal waits for its next active deadline", not developer.brain.has_device_task(device.target_id), true)
+	round.advance_gameplay(0.11)
+	_check_bool("later signal is heard without seeing the malfunction", developer.brain.has_device_task(device.target_id), true)
+	_check_vector("repeated signal targets inspection point", developer.brain.current_target_position, device.get_inspection_position())
+	var event_sequence: int = developer.brain._event_sequence
+	round.advance_gameplay(interval)
+	_check_bool("known malfunction does not refresh its task", developer.brain._event_sequence == event_sequence, true)
+	device.finish_repair()
+	_check_bool("repair silences persistent noise", device.get_malfunction_noise_level() == GameBalance.NoiseLevel.NONE, true)
+	developer.brain.start(developer.global_position, [], developer.difficulty_profile)
+	round.advance_gameplay(interval)
+	_check_bool("repaired device produces no new task", not developer.brain.has_device_task(device.target_id), true)
+	var silent_device: Device = house.get_node("InteractionTargets/Server") as Device
+	silent_device.complete_sabotage(silent_device.get_next_sabotage().action_id)
+	developer.global_position = silent_device.global_position + Vector2(40.0, 0.0)
+	developer.facing_direction = Vector2.RIGHT
+	round.advance_gameplay(interval)
+	_check_bool("silent malfunction stays silent", silent_device.get_malfunction_noise_level() == GameBalance.NoiseLevel.NONE and not developer.brain.has_device_task(silent_device.target_id), true)
+	var speaker: Device = house.get_node("InteractionTargets/SmartSpeaker") as Device
+	speaker.complete_sabotage(speaker.get_next_sabotage().action_id)
+	developer.global_position = Vector2(880, 352)
+	developer.facing_direction = Vector2.UP
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	_check_bool("room divider blocks visual discovery", not perception.can_see_position(developer, speaker.get_inspection_position(), developer.facing_direction), true)
+	round.advance_gameplay(interval)
+	_check_bool("persistent high noise is heard across the room divider", developer.brain.has_device_task(speaker.target_id), true)
+	_check_vector("cross-room noise targets the device approach", developer.brain.current_target_position, speaker.get_inspection_position())
+	var router: Device = house.get_node("InteractionTargets/Router") as Device
+	router.secret_unlocked = true
+	router.complete_sabotage(router.get_next_sabotage().action_id)
+	_check_bool("secret malfunction remains silent", router.get_malfunction_noise_level() == GameBalance.NoiseLevel.NONE, true)
+	await _round_cleanup(round)
+	var fresh: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(fresh)
+	_check_bool("fresh noise Round starts", await _wait_for_round_active(fresh), true)
+	var fresh_developer: Developer = fresh.get_node("Actors/Developer") as Developer
+	_check_bool("new Round has no persistent noise history", fresh_developer._malfunction_noise_elapsed.is_empty(), true)
+	await _round_cleanup(fresh)
+
+
+func _test_shuffled_patrol() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_berserk.tres") as DifficultyProfile
+	var points: Array[Vector2] = [Vector2(10, 10), Vector2(20, 20), Vector2(30, 30), Vector2(40, 40)]
+	var original_points: Array[Vector2] = points.duplicate()
+	brain.start(Vector2.ZERO, points, profile)
+	brain._patrol_random.seed = 731
+	brain.choose_task(0.0)
+	var previous_point: Vector2 = Vector2.ZERO
+	var previous_route: Array[Vector2] = []
+	var routes_differ: bool = false
+	for cycle: int in range(12):
+		var visited: Array[Vector2] = []
+		for index: int in range(points.size()):
+			var point: Vector2 = brain.current_target_position
+			_check_bool("patrol visits an authored point once per cycle", points.has(point) and not visited.has(point), true)
+			if cycle > 0 and index == 0:
+				_check_bool("patrol avoids previous cycle endpoint", point != previous_point, true)
+			visited.append(point)
+			previous_point = point
+			brain.reach_target()
+		_check_bool("Berserk keeps patrolling after every cycle", brain.state == DeveloperBrain.State.PATROL, true)
+		if cycle > 0 and visited != previous_route:
+			routes_differ = true
+		previous_route = visited
+	_check_bool("fixed seed exercises changing route order", routes_differ, true)
+	_check_bool("shuffle preserves caller-owned points", points == original_points, true)
+	var interrupted_target: Vector2 = brain.current_target_position
+	brain.observe(true, true, Vector2(100, 100))
+	brain.observe(false, true, Vector2(100, 100))
+	brain.reach_target()
+	_check_vector("patrol resumes its pending point after investigation", brain.current_target_position, interrupted_target)
+	brain.start(Vector2.ZERO, [Vector2.ONE, Vector2.ONE, Vector2(2, 2)], profile)
+	brain.choose_task(0.0)
+	var first_point: Vector2 = brain.current_target_position
+	brain.reach_target()
+	_check_bool("coincident markers do not repeat a patrol position", brain.current_target_position != first_point and brain._patrol_points.size() == 2, true)
+	brain.start(Vector2.ZERO, [Vector2.ONE], profile)
+	brain.choose_task(0.0)
+	brain.reach_target()
+	_check_vector("single point patrol remains valid", brain.current_target_position, Vector2.ONE)
+	brain.start(Vector2.ZERO, [], profile)
+	brain.choose_task(0.0)
+	_check_bool("empty route remains safe", brain.state == DeveloperBrain.State.WORK, true)
+
+
 func _test_developer_emotions() -> void:
 	var emotions: DeveloperEmotions = DeveloperEmotions.new()
 	root.add_child(emotions)
@@ -527,13 +636,24 @@ func _test_developer_patrol_route() -> void:
 
 	round.advance_gameplay(developer.difficulty_profile.patrol_interval)
 	_check_bool("Calm Developer leaves Work for Patrol", developer.brain.state == DeveloperBrain.State.PATROL, true)
+	var visited_positions: Array[Vector2] = []
+	var unique_positions: Array[Vector2] = []
 	for waypoint: Marker2D in patrol_points:
-		_check_vector("Developer selects the next ordered patrol point", developer.brain.current_target_position, waypoint.global_position)
+		if not unique_positions.has(waypoint.global_position):
+			unique_positions.append(waypoint.global_position)
+	for _point_index: int in range(unique_positions.size()):
+		var waypoint_position: Vector2 = developer.brain.current_target_position
+		var authored_point: bool = false
+		for waypoint: Marker2D in patrol_points:
+			if waypoint.global_position == waypoint_position:
+				authored_point = true
+		_check_bool("Developer selects an unvisited authored patrol point", authored_point and not visited_positions.has(waypoint_position), true)
+		visited_positions.append(waypoint_position)
 		var waypoint_reached: bool = false
-		for _frame_index: int in range(600):
+		for _frame_index: int in range(1800):
 			if (
 				developer.brain.state != DeveloperBrain.State.PATROL
-				or developer.brain.current_target_position.distance_to(waypoint.global_position) > 0.1
+				or developer.brain.current_target_position.distance_to(waypoint_position) > 0.1
 			):
 				waypoint_reached = true
 				break
@@ -546,7 +666,7 @@ func _test_developer_patrol_route() -> void:
 		_check_bool("Developer physically reaches each patrol point", waypoint_reached, true)
 		_check_bool(
 			"Developer stops near each patrol point",
-			developer.global_position.distance_to(waypoint.global_position)
+			developer.global_position.distance_to(waypoint_position)
 				<= navigation_agent.target_desired_distance + 0.1,
 			true
 		)
@@ -950,6 +1070,10 @@ func _test_developer_unreachable_target() -> void:
 	)
 	var position_before_patrol: Vector2 = developer.global_position
 	var max_frame_displacement: float = 0.0
+	# Pin this navigation fixture; shuffle order has its own deterministic coverage.
+	developer.brain.choose_task(developer.difficulty_profile.patrol_interval)
+	developer.brain._patrol_points.assign([impossible_target, patrol_points[1].global_position])
+	developer.brain.current_target_position = impossible_target
 	round.advance_gameplay(developer.difficulty_profile.patrol_interval)
 	max_frame_displacement = developer.global_position.distance_to(position_before_patrol)
 	var target_skipped: bool = developer.brain.current_target_position != impossible_target

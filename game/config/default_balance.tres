@@ -11,4 +11,5 @@
 [resource]
 script = ExtResource("1_balance")
 repair_duration_seconds = 3.0
+malfunction_noise_interval_seconds = 4.0
 difficulty_profiles = Array[ExtResource("7_profile_type")]([ExtResource("2_calm"), ExtResource("3_annoyed"), ExtResource("4_suspicious"), ExtResource("5_furious"), ExtResource("6_berserk")])

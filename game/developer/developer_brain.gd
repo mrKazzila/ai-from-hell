@@ -12,6 +12,9 @@ var _difficulty_profile: DifficultyProfile
 var _work_position: Vector2
 var _patrol_points: Array[Vector2] = []
 var _patrol_index: int = 0
+var _patrol_random: RandomNumberGenerator = RandomNumberGenerator.new()
+var _has_last_patrol_point: bool = false
+var _last_patrol_point: Vector2
 var _work_elapsed_seconds: float = 0.0
 var _returning_to_work: bool = false
 var _current_event: InvestigationEvent
@@ -27,8 +30,13 @@ func start(
 ) -> void:
 	_difficulty_profile = difficulty_profile
 	_work_position = work_position
-	_patrol_points = patrol_points.duplicate()
+	_patrol_points.clear()
+	for point: Vector2 in patrol_points:
+		if not _patrol_points.has(point):
+			_patrol_points.append(point)
 	_patrol_index = 0
+	_patrol_random.randomize()
+	_has_last_patrol_point = false
 	_work_elapsed_seconds = 0.0
 	_returning_to_work = false
 	inspection_device_id = &""
@@ -264,6 +272,8 @@ func _complete_target(reached: bool) -> void:
 				_start_patrol()
 			return
 
+		_last_patrol_point = _patrol_points[_patrol_index]
+		_has_last_patrol_point = true
 		_patrol_index += 1
 		if _patrol_index < _patrol_points.size():
 			current_target_position = _patrol_points[_patrol_index]
@@ -372,7 +382,8 @@ func _restore_behavior() -> void:
 	_has_suspended_behavior = false
 	if _difficulty_profile != null and _difficulty_profile.is_berserk() and not _patrol_points.is_empty():
 		if resume_state != State.PATROL or _returning_to_work:
-			_patrol_index = 0
+			_start_patrol()
+			return
 		state = State.PATROL
 		_returning_to_work = false
 		current_target_position = _patrol_points[_patrol_index]
@@ -389,6 +400,15 @@ func _restore_behavior() -> void:
 func _start_patrol() -> void:
 	if _patrol_points.is_empty():
 		return
+	for index: int in range(_patrol_points.size() - 1, 0, -1):
+		var swap_index: int = _patrol_random.randi_range(0, index)
+		var point: Vector2 = _patrol_points[index]
+		_patrol_points[index] = _patrol_points[swap_index]
+		_patrol_points[swap_index] = point
+	if _has_last_patrol_point and _patrol_points.size() > 1 and _patrol_points[0] == _last_patrol_point:
+		var swap_index: int = _patrol_random.randi_range(1, _patrol_points.size() - 1)
+		_patrol_points[0] = _patrol_points[swap_index]
+		_patrol_points[swap_index] = _last_patrol_point
 	state = State.PATROL
 	_patrol_index = 0
 	_returning_to_work = false

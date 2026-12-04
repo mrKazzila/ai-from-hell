@@ -31,6 +31,7 @@ var _game_balance: GameBalance
 var _devices_by_id: Dictionary[StringName, Device] = {}
 var _pending_noise_events: Array[InvestigationEvent] = []
 var _observed_damage_revisions: Dictionary[StringName, int] = {}
+var _malfunction_noise_elapsed: Dictionary[StringName, float] = {}
 var difficulty_profile: DifficultyProfile
 var _visual_animation_elapsed_seconds: float = 0.0
 
@@ -45,6 +46,7 @@ func start_at(
 	_inspection_device = null
 	_pending_noise_events.clear()
 	_observed_damage_revisions.clear()
+	_malfunction_noise_elapsed.clear()
 	_game_balance = game_balance
 	brain.base_move_speed = game_balance.agent_speed
 	_devices_by_id.clear()
@@ -100,6 +102,7 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 		return true
 
 	var state_at_step_start: DeveloperBrain.State = brain.state
+	_advance_malfunction_noise(delta)
 	_apply_pending_noise_events()
 	_observe_malfunctions()
 	if brain.state == DeveloperBrain.State.REPAIR:
@@ -150,6 +153,7 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 			brain.finish_repair()
 		elif brain.advance_repair(delta, _game_balance.repair_duration_seconds, _inspection_device.get_completed_sabotage_count()):
 			_inspection_device.finish_repair()
+			_malfunction_noise_elapsed.erase(_inspection_device.target_id)
 			brain.finish_repair()
 	_sync_inspection_device()
 	_refresh_detection_indicator(_perception.detection_confirmed)
@@ -238,6 +242,21 @@ func _apply_pending_noise_events() -> void:
 		brain.submit_event(event.kind, event.source_id, event.source_position, event.sequence)
 	_pending_noise_events.clear()
 	_has_navigation_target = false
+
+
+func _advance_malfunction_noise(delta: float) -> void:
+	for device: Device in _devices_by_id.values():
+		var noise_level: GameBalance.NoiseLevel = device.get_malfunction_noise_level()
+		if noise_level == GameBalance.NoiseLevel.NONE:
+			_malfunction_noise_elapsed.erase(device.target_id)
+			continue
+		var elapsed: float = _malfunction_noise_elapsed.get(device.target_id, 0.0) + maxf(delta, 0.0)
+		var interval: float = _game_balance.malfunction_noise_interval_seconds
+		if elapsed >= interval:
+			elapsed = fmod(elapsed, interval)
+			if not brain.has_device_task(device.target_id):
+				report_noise(device.target_id, device.global_position, noise_level)
+		_malfunction_noise_elapsed[device.target_id] = elapsed
 
 
 func _observe_malfunctions() -> void:

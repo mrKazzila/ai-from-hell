@@ -188,6 +188,17 @@ func needs_repair() -> bool:
 	return _completed_sabotage_ids.size() > _repaired_sabotage_count
 
 
+func get_malfunction_noise_level() -> GameBalance.NoiseLevel:
+	var noise_level: GameBalance.NoiseLevel = GameBalance.NoiseLevel.NONE
+	if definition == null:
+		return noise_level
+	for index: int in range(_repaired_sabotage_count, _completed_sabotage_ids.size()):
+		for sabotage: SabotageAction in definition.sabotages:
+			if sabotage.action_id == _completed_sabotage_ids[index] and sabotage.noise_level > noise_level:
+				noise_level = sabotage.noise_level
+	return noise_level
+
+
 func finish_repair() -> void:
 	if not needs_repair():
 		return

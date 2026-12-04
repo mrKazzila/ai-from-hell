@@ -13,6 +13,7 @@ const DEFAULT_MAX_ANGER: int = 115
 @export var noise_radii: Vector3 = Vector3(96.0, 192.0, 320.0)
 @export var difficulty_profiles: Array[DifficultyProfile] = []
 @export_range(0.1, 60.0, 0.1) var repair_duration_seconds: float = 3.0
+@export_range(0.1, 60.0, 0.1) var malfunction_noise_interval_seconds: float = 4.0
 
 @export_range(0.0, 3600.0, 0.1) var session_duration_seconds: float = 360.0
 @export_range(0.0, 3600.0, 0.1) var final_hunt_duration_seconds: float = 25.0
