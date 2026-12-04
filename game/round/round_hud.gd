@@ -25,6 +25,13 @@ signal fullscreen_requested
 @onready var _suspicion_warning_indicator: Label = $Context/Contents/Columns/Shelter/SuspicionWarningIndicator
 @onready var _detection_indicator: Label = $Context/Contents/Columns/Actions/DetectionIndicator
 
+var _last_anger: int = -1
+var _anger_flash_remaining: float = 0.0
+var _anger_flash_duration: float = 0.65
+var _anger_fill: StyleBoxFlat
+var _anger_background: StyleBoxFlat
+var _anger_accent: Color = DeveloperEmotions.TIER_COLORS[0]
+
 var _is_final_hunt_active: bool = false
 var _final_hunt_seconds_remaining: float = -1.0
 var _urgency_elapsed_seconds: float = 0.0
@@ -36,18 +43,31 @@ func _ready() -> void:
 	$Utilities/AudioButton.pressed.connect(audio_settings_requested.emit)
 	$Utilities/FullscreenButton.pressed.connect(fullscreen_requested.emit)
 	$Hunt.hide()
+	_anger_background = StyleBoxFlat.new()
+	_anger_background.bg_color = Color("152330")
+	_anger_background.set_border_width_all(2)
+	_anger_background.border_color = Color("627789")
+	_anger_fill = StyleBoxFlat.new()
+	_anger_fill.bg_color = _anger_accent
+	_anger_progress.add_theme_stylebox_override("background", _anger_background)
+	_anger_progress.add_theme_stylebox_override("fill", _anger_fill)
+	var bonus_fill: StyleBoxFlat = StyleBoxFlat.new()
+	bonus_fill.bg_color = Color("ffd166")
+	_overdrive_progress.add_theme_stylebox_override("background", _anger_background)
+	_overdrive_progress.add_theme_stylebox_override("fill", bonus_fill)
 
 
 func present_state(state: RoundHUDState) -> void:
 	$Progress/Contents/SabotageCount.text = "SABOTAGE  %d / %d" % [state.completed_sabotages, state.total_sabotages] + ("  ◆" if state.secret_completed else "")
 	$Progress/Contents/SabotageProgress.max_value = maxi(state.total_sabotages, 1)
 	$Progress/Contents/SabotageProgress.value = state.completed_sabotages
-	$DeveloperPanel/Contents/Portrait.present(state.anger_tier)
+	$DeveloperPanel/Contents/Portrait.present(state.anger_tier, state.emotion_reaction)
 	$DeveloperPanel/Contents/ReactionLabel.text = state.developer_reaction
 	$Hunt.visible = state.final_hunt_seconds_remaining >= 0.0
 	$Context.visible = not state.interaction_prompt.is_empty() or not state.mimic_prompt.is_empty() or state.sandbox_seconds_remaining >= 0.0 or state.sandbox_cooldown_seconds_remaining > 0.0 or state.mimic_suspicion >= 0.0 or state.detected or not state.inspected_device_name.is_empty()
 	_objective_label.text = "Escape the Sandbox" if state.is_in_sandbox else "Enrage the Developer"
 	_objective_label.visible = not _is_final_hunt_active and state.action_name.is_empty()
+	_present_anger_feedback(state)
 	_anger_label.text = "ANGER %d%%" % state.anger
 	_anger_tier_label.text = _get_tier_name(state.anger_tier)
 	_anger_progress.max_value = state.win_threshold
@@ -115,6 +135,12 @@ func present_final_hunt(_duration: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _anger_flash_remaining > 0.0:
+		_anger_flash_remaining = maxf(0.0, _anger_flash_remaining - maxf(delta, 0.0))
+		var strength: float = _anger_flash_remaining / _anger_flash_duration
+		_anger_fill.bg_color = _anger_accent.lerp(Color.WHITE, strength * 0.65)
+		_anger_background.border_color = Color("627789").lerp(_anger_accent, strength)
+		_anger_label.modulate = Color.WHITE.lerp(_anger_accent, strength)
 	if _berserk_notification_seconds_remaining > 0.0:
 		_berserk_notification_seconds_remaining = maxf(
 			_berserk_notification_seconds_remaining - maxf(delta, 0.0), 0.0
@@ -163,3 +189,15 @@ func _get_warning_suffix(timer_name: String, warning_active: bool) -> String:
 	if not warning_active:
 		return ""
 	return " — MOVE SOON" if timer_name == "SANDBOX" else " — EXIT SOON"
+
+
+func _present_anger_feedback(state: RoundHUDState) -> void:
+	_anger_accent = DeveloperEmotions.TIER_COLORS[state.anger_tier]
+	_anger_tier_label.modulate = _anger_accent
+	_anger_progress.present_thresholds(state.anger_thresholds)
+	if _last_anger >= 0 and state.anger > _last_anger:
+		_anger_flash_duration = 1.1 if _last_anger < state.win_threshold and state.anger >= state.win_threshold else 0.65
+		_anger_flash_remaining = _anger_flash_duration
+	_last_anger = state.anger
+	if _anger_flash_remaining <= 0.0:
+		_anger_fill.bg_color = _anger_accent

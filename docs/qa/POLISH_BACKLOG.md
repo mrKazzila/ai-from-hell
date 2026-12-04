@@ -48,8 +48,8 @@
 | POL-04 | P0 | Web smoke и стабильность раунда | POL-01–POL-03 | DONE |
 | POL-05 | P1 | Декоративная детализация комнат | POL-03 | REVIEW |
 | POL-06 | P1 | Лёгкие визуальные анимации устройств | POL-04 | REVIEW |
-| POL-07 | P1 | Эмоциональные реакции Developer NPC | POL-04 | TODO |
-| POL-08 | P1 | Читаемость Anger Meter | POL-04 | TODO |
+| POL-07 | P1 | Эмоциональные реакции Developer NPC | POL-04 | REVIEW |
+| POL-08 | P1 | Читаемость Anger Meter | POL-04 | REVIEW |
 | POL-09 | P2 | Освещение и свечение Sandbox | POL-05, POL-06 | TODO |
 | POL-10 | P2 | Микропереходы интерфейса | POL-08 | TODO |
 | POL-11 | P2 | Декоративные частицы и микровзаимодействия | POL-05, POL-06 | TODO |

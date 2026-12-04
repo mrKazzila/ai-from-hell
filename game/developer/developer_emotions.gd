@@ -1,7 +1,8 @@
 extends Node2D
 class_name DeveloperEmotions
+## Presentation only. Advanced by Developer's existing, pausable game step.
 
-enum Reaction { NONE, SABOTAGE, MALFUNCTION, LOST_AI }
+enum Reaction { NONE, SABOTAGE, MALFUNCTION, LOST_AI, DETECTED, TIER_UP, BERSERK }
 
 const REACTION_SECONDS: float = 0.9
 const TIER_COLORS: Array[Color] = [
@@ -15,11 +16,17 @@ var _remaining_seconds: float = 0.0
 
 
 func set_tier(value: DifficultyProfile.Tier) -> void:
+	var increased: bool = value > tier
 	tier = value
+	if increased:
+		react(Reaction.BERSERK if tier == DifficultyProfile.Tier.BERSERK else Reaction.TIER_UP)
 	queue_redraw()
 
 
 func react(value: Reaction) -> void:
+	# Keep the threshold announcement visible if discovery occurs in the same step.
+	if reaction == Reaction.BERSERK and _remaining_seconds > 0.0:
+		return
 	reaction = value
 	_remaining_seconds = REACTION_SECONDS
 	queue_redraw()
@@ -28,39 +35,59 @@ func react(value: Reaction) -> void:
 func advance(delta: float) -> void:
 	if reaction == Reaction.NONE:
 		return
+	var previous_frame: int = ceili(_remaining_seconds * 12.0)
 	_remaining_seconds = maxf(0.0, _remaining_seconds - maxf(delta, 0.0))
 	if _remaining_seconds <= 0.0:
 		reaction = Reaction.NONE
+	if previous_frame != ceili(_remaining_seconds * 12.0):
 		queue_redraw()
+
+
+func get_caption() -> String:
+	return reaction_caption(reaction)
+
+
+static func reaction_caption(value: Reaction) -> String:
+	match value:
+		Reaction.SABOTAGE: return "WHAT?!"
+		Reaction.MALFUNCTION: return "BROKEN!"
+		Reaction.LOST_AI: return "WHERE?!"
+		Reaction.DETECTED: return "FOUND YOU!"
+		Reaction.TIER_UP: return "ENOUGH!"
+		Reaction.BERSERK: return "BERSERK!"
+	return ""
+
+
+static func draw_expression(canvas: CanvasItem, level: DifficultyProfile.Tier, event: Reaction, ink: Color) -> void:
+	# Both faces use these same local coordinates, scaled by the caller.
+	var startled: bool = event == Reaction.DETECTED or event == Reaction.SABOTAGE
+	var searching: bool = event == Reaction.LOST_AI
+	var slant: float = float(level) * 1.5
+	if startled:
+		slant = -3.0
+	canvas.draw_line(Vector2(-17, -12), Vector2(-4, -12 + slant), ink, 2.0)
+	canvas.draw_line(Vector2(5, -12 + ( -3.0 if searching else slant)), Vector2(18, -12), ink, 2.0)
+	for eye_x: float in [-9.0, 12.0]:
+		canvas.draw_circle(Vector2(eye_x, 0), 2.5 if startled else 2.0, ink)
+	if startled:
+		canvas.draw_circle(Vector2(0, 14), 4.0, ink, false, 2.0)
+	elif level == DifficultyProfile.Tier.BERSERK or event == Reaction.TIER_UP or event == Reaction.MALFUNCTION:
+		canvas.draw_rect(Rect2(-9, 11, 18, 6), ink, false, 2.0)
+		canvas.draw_line(Vector2(-8, 14), Vector2(8, 14), ink, 1.0)
+	else:
+		canvas.draw_polyline(PackedVector2Array([Vector2(-9, 14), Vector2(0, 17 - float(level) * 1.5), Vector2(9, 14)]), ink, 2.0)
 
 
 func _draw() -> void:
 	var color: Color = TIER_COLORS[tier]
-	draw_style_box(_bubble_style(), Rect2(-14.0, -41.0, 28.0, 22.0))
-	draw_circle(Vector2(-5.0, -32.0), 1.5, color)
-	draw_circle(Vector2(5.0, -32.0), 1.5, color)
-	var brow_slant: float = float(tier) * 0.8
-	draw_line(Vector2(-9.0, -37.0), Vector2(-2.0, -37.0 + brow_slant), color, 2.0)
-	draw_line(Vector2(2.0, -37.0 + brow_slant), Vector2(9.0, -37.0), color, 2.0)
-	var mouth_y: float = -25.0
-	var bend: float = 2.0 - float(tier)
-	draw_polyline(PackedVector2Array([
-		Vector2(-6.0, mouth_y), Vector2(0.0, mouth_y + bend), Vector2(6.0, mouth_y)
-	]), color, 2.0)
-	var caption: String = TIER_NAMES[tier]
-	match reaction:
-		Reaction.SABOTAGE:
-			caption = "WHAT?!"
-		Reaction.MALFUNCTION:
-			caption = "BROKEN!"
-		Reaction.LOST_AI:
-			caption = "WHERE?!"
-	draw_string(ThemeDB.fallback_font, Vector2(-22.0, -45.0), caption,
-		HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10, color)
-
-
-func _bubble_style() -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color("18202fee")
-	style.set_corner_radius_all(3)
-	return style
+	var lift: float = -2.0 if reaction != Reaction.NONE and fmod(_remaining_seconds, 0.25) > 0.125 else 0.0
+	draw_set_transform(Vector2(0, lift))
+	draw_rect(Rect2(-15, -43, 30, 25), Color("18202fee"))
+	draw_rect(Rect2(-15, -43, 30, 25), color, false, 1.0)
+	draw_set_transform(Vector2(0, -32 + lift), 0.0, Vector2.ONE * 0.55)
+	draw_expression(self, tier, reaction, color)
+	draw_set_transform(Vector2(0, lift))
+	var caption: String = get_caption() if reaction != Reaction.NONE else TIER_NAMES[tier]
+	var font: Font = ThemeDB.fallback_font
+	var width: float = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	draw_string(font, Vector2(-width * 0.5, -47), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)

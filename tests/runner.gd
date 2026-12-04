@@ -35,6 +35,7 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("POL-C emotions and gauge boundaries", Callable(self, "_test_pol_c_presentation"))
 	await _run_test("POL-B contextual labels and floor presentation", Callable(self, "_test_pol_b_context"))
 	await _run_test("POL-B feedback follows confirmed state and pauses", Callable(self, "_test_pol_b_feedback"))
 	await _run_test("HUD layout keeps map clear of the right column", Callable(self, "_test_hud_layout_clearance"))
@@ -479,6 +480,7 @@ func _test_developer_emotions() -> void:
 	for tier: int in range(5):
 		emotions.set_tier(tier as DifficultyProfile.Tier)
 		_check_bool("emotion follows tier %d" % tier, emotions.tier == tier, true)
+		emotions.advance(DeveloperEmotions.REACTION_SECONDS)
 		for reaction: int in [DeveloperEmotions.Reaction.SABOTAGE, DeveloperEmotions.Reaction.MALFUNCTION, DeveloperEmotions.Reaction.LOST_AI]:
 			emotions.react(reaction as DeveloperEmotions.Reaction)
 			emotions.advance(0.0)
@@ -5179,4 +5181,60 @@ func _test_pol_b_feedback() -> void:
 		_check_bool("repair stops effect without resetting completion", not effect.is_processing() and device.get_completed_sabotage_count() == 1, true)
 	_check_bool("presentation awards no anger", round.get_anger() == 0, true)
 	round.queue_free()
+	await process_frame
+
+
+func _test_pol_c_presentation() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("POL-C active round", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var hud: RoundHUD = round.get_node("Interface/HUD") as RoundHUD
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var emotions: DeveloperEmotions = developer.get_node("Emotions") as DeveloperEmotions
+	var house: House = round.get_node("House") as House
+	var gauge: ProgressBar = hud.get_node("Anger/Contents/AngerProgress") as ProgressBar
+	var bonus: ProgressBar = hud.get_node("Anger/Contents/OverdriveProgress") as ProgressBar
+	var state: RoundHUDState = RoundHUDState.new()
+	for profile: DifficultyProfile in house.balance.difficulty_profiles:
+		if profile.anger_min > 0 and not profile.is_berserk():
+			state.anger_thresholds.append(profile.anger_min)
+	for value: int in [0, 24, 25, 49, 50, 74, 75, 99, 100, 115]:
+		state.anger = value
+		state.anger_tier = house.balance.get_difficulty_profile(value).tier
+		developer.set_difficulty_profile(house.balance.get_difficulty_profile(value))
+		state.emotion_reaction = developer.get_emotion_reaction()
+		hud.present_state(state)
+		_check_bool("POL-C face follows %d" % value, emotions.tier == state.anger_tier, true)
+		_check_bool("POL-C portrait matches world", hud.get_node("DeveloperPanel/Contents/Portrait")._reaction == emotions.reaction, true)
+		_check_float("POL-C base fill %d" % value, gauge.value, mini(value, 100), 0.001)
+		_check_float("POL-C bonus fill %d" % value, bonus.value, maxi(value - 100, 0), 0.001)
+		_check_bool("POL-C percent %d" % value, hud.get_node("Anger/Contents/AngerLabel").text == "ANGER %d%%" % value, true)
+	_check_bool("POL-C configured thresholds", gauge.thresholds == [25.0, 50.0, 75.0], true)
+	_check_bool("POL-C Berserk announcement", emotions.reaction == DeveloperEmotions.Reaction.BERSERK, true)
+	emotions.advance(DeveloperEmotions.REACTION_SECONDS)
+	var brain_state: DeveloperBrain.State = developer.brain.state
+	for event: int in range(1, DeveloperEmotions.Reaction.size()):
+		emotions.react(event as DeveloperEmotions.Reaction)
+		_check_bool("POL-C event caption", not developer.get_reaction_caption().is_empty(), true)
+		_check_bool("POL-C reaction leaves FSM alone", developer.brain.state == brain_state, true)
+		emotions.advance(DeveloperEmotions.REACTION_SECONDS)
+	developer._present_detection(true)
+	_check_bool("POL-C confirmed detection reaction", emotions.reaction == DeveloperEmotions.Reaction.DETECTED, true)
+	_check_bool("POL-C pause accepted", round.request_pause(), true)
+	var remaining: float = emotions._remaining_seconds
+	var flash: float = hud._anger_flash_remaining
+	for frame: int in range(4):
+		await process_frame
+	_check_float("POL-C pause freezes face", emotions._remaining_seconds, remaining, 0.001)
+	_check_float("POL-C pause freezes gauge", hud._anger_flash_remaining, flash, 0.001)
+	paused = false
+	round.queue_free()
+	await process_frame
+	var fresh: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(fresh)
+	await physics_frame
+	_check_bool("POL-C fresh reaction reset", (fresh.get_node("Actors/Developer/Emotions") as DeveloperEmotions).reaction == DeveloperEmotions.Reaction.NONE, true)
+	_check_float("POL-C fresh gauge reset", fresh.get_node("Interface/HUD/Anger/Contents/AngerProgress").value, 0.0, 0.001)
+	fresh.queue_free()
 	await process_frame

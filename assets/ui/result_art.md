@@ -31,3 +31,5 @@ Outcome EMERGENCY_CONTAINMENT: AI alarmed and tense INSIDE a sealed amber-lit Sa
 `result_expired.webp`:
 
 Outcome SESSION_EXPIRED: quiet cool desaturated blue late night office, AI INSIDE powered-down Sandbox cage, slumped disappointed, chin resting on hands on cage rim, sad lowered eyelids. Developer on right calm, tired and emotionally distinct, drooping shoulders yawning with one hand rubbing eyes, holding a CLOSED laptop under arm, finished for the night. Small simple hourglass with sand all in bottom on desk. Cold steel blue lighting, soft violet highlights, quiet missed opportunity, no red alarm, no celebration.
+
+Каноничный костюм и палитра Developer: [character reference](../sprites/developer_reference.md). Во всех пяти актуальных WebP — оранжевое худи; при будущих изменениях сохранять этот костюм независимо от эмоции и освещения.

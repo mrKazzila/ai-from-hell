@@ -324,6 +324,8 @@ func _update_navigation_target(target_position: Vector2, force_refresh: bool = f
 
 
 func _present_detection(detected: bool) -> void:
+	if detected:
+		_emotions.react(DeveloperEmotions.Reaction.DETECTED)
 	_refresh_detection_indicator(detected)
 	detection_changed.emit(detected)
 
@@ -364,11 +366,8 @@ func _advance_body_animation(delta: float) -> void:
 
 
 func get_reaction_caption() -> String:
-	match _emotions.reaction:
-		DeveloperEmotions.Reaction.SABOTAGE:
-			return "WHAT?!"
-		DeveloperEmotions.Reaction.MALFUNCTION:
-			return "BROKEN!"
-		DeveloperEmotions.Reaction.LOST_AI:
-			return "WHERE?!"
-	return ""
+	return _emotions.get_caption()
+
+
+func get_emotion_reaction() -> DeveloperEmotions.Reaction:
+	return _emotions.reaction

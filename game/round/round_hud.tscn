@@ -1,8 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/round/round_hud.gd" id="1"]
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="2"]
 [ext_resource type="Script" path="res://game/round/developer_portrait.gd" id="3"]
+
+[ext_resource type="Script" path="res://game/round/anger_gauge.gd" id="4"]
 
 [node name="HUD" type="Control"]
 layout_mode = 3
@@ -97,7 +99,7 @@ mouse_filter = 2
 show_percentage = false
 max_value = 15.0
 fill_mode = 3
-modulate = Color(1, 0.82, 0.35, 1)
+
 
 [node name="Threshold" type="Label" parent="Anger/Contents"]
 theme_type_variation = &"HudLabel"
@@ -114,7 +116,7 @@ mouse_filter = 2
 show_percentage = false
 fill_mode = 3
 size_flags_vertical = 3
-modulate = Color(1, 0.4, 0.34, 1)
+script = ExtResource("4")
 
 [node name="DeveloperPanel" type="PanelContainer" parent="."]
 theme_type_variation = &"HudPanel"

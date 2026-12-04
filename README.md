@@ -52,6 +52,19 @@ godot --path . --script res://tests/ui_preview.gd -- --capture
 Общая тема — `game/ui/theme/menu_theme.tres`; компактные варианты HUD сохраняют его компоновку.
 Preview исключён из Web-экспорта и не меняет настройки звука.
 
+### POL-C — Character & HUD (POL-07/08, REVIEW)
+
+Общая мимика мирового NPC и портрета, короткие реакции на обнаружение/потерю следа/диверсию/рост уровня/Berserk; цветная шкала с порогами и отдельным бонусным сегментом. [Отчёт и ручной чеклист](docs/qa/POL_C_CHARACTER_HUD_REVIEW.md).
+
+```bash
+godot --headless --path . --script res://tests/runner.gd -- POL-C
+godot --path . --script res://tests/ui_preview.gd -- --character --capture
+godot --headless --path . --export-release Web build/pol-c-character-web/index.html
+python3 -m http.server 8027 --bind 127.0.0.1 --directory build/pol-c-character-web
+```
+
+Снимки шести значений гнева и шести реакций в трёх разрешениях: `build/pol-c-character-review/screenshots/`. Это preview представления, а не прохождение раунда. Лист `developer_reference_960x540.png` показывает все 35 сочетаний уровня/выражения HUD; [каноничный образ Developer](assets/sprites/developer_reference.md) фиксирует оранжевое худи для gameplay, HUD и result art.
+
 ### POL-C — экраны результатов (REVIEW)
 
 Пять вариантов используют общую карточку с крупными иллюстрациями AI и Developer в стиле главного меню, отдельными эмоциями, утверждёнными сообщениями GDD и реальной статистикой `RoundResult`. `Play Again` сразу получает клавиатурный фокус; доступны R, Tab/стрелки и Enter, а также мышь. PERFECT WIN выделен золотом, короной и отметкой выполненного секрета. Новые иллюстрации статичны, без задержек кнопок и дополнительных покадровых эффектов.

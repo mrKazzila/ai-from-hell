@@ -614,6 +614,10 @@ func _sync_hud() -> void:
 		if device.definition != null:
 			state.total_sabotages += device.get_ordinary_sabotage_count()
 	state.developer_reaction = _developer.get_reaction_caption()
+	state.emotion_reaction = _developer.get_emotion_reaction()
+	for profile: DifficultyProfile in _house.balance.difficulty_profiles:
+		if profile.anger_min > 0.0 and not profile.is_berserk():
+			state.anger_thresholds.append(profile.anger_min)
 	state.win_threshold = _house.balance.win_threshold
 	state.max_anger = _house.balance.max_anger
 	var interaction_target: InteractionTarget = get_nearest_target(InteractionTarget.INTERACT_ACTION)

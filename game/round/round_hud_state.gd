@@ -25,3 +25,6 @@ var secret_completed: bool = false
 var completed_sabotages: int = 0
 var total_sabotages: int = 0
 var developer_reaction: String = ""
+
+var emotion_reaction: DeveloperEmotions.Reaction = DeveloperEmotions.Reaction.NONE
+var anger_thresholds: Array[float] = []

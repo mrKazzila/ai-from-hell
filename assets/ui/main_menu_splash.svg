@@ -50,13 +50,17 @@
     <g stroke-width="3.5" stroke-linecap="round">
       <path d="M-27 4Q-31 13-36 23C-39 27-40 31-37 34Q-33 37-30 33L-27 28Q-25 25-27 23Q-23 15-20 9Z" fill="#f4c394"/>
       <path d="M25 4Q29 12 33 21C36 25 38 29 35 32Q32 35 29 32L26 27Q23 24 25 22Q21 15 18 9Z" fill="#f4c394"/>
-      <path d="M-17-16Q-27-15-30 3L-21 8Q-16 0-13-7Z" fill="#4b5870"/>
-      <path d="M17-16Q26-15 29 3L20 8Q15 0 13-7Z" fill="#4b5870"/>
+      <path d="M-17-16Q-27-15-30 3L-21 8Q-16 0-13-7Z" fill="#cf7138"/>
+      <path d="M17-16Q26-15 29 3L20 8Q15 0 13-7Z" fill="#cf7138"/>
     </g>
-    <path d="M-24 0q1-35 26-35t25 35l-5 41h-43z" fill="#4b5870"/>
+    <path d="M-24 0q1-35 26-35t25 35l-5 41h-43z" fill="#cf7138"/>
     <circle cx="1" cy="-42" r="24" fill="#f4c394"/>
-    <path d="M-22-47q5-28 26-26 20 1 24 27-16-9-25-15-9 10-25 14Z" fill="#57455c"/>
+    <path d="M-22-47q5-28 26-26 20 1 24 27-16-9-25-15-9 10-25 14Z" fill="#332735"/>
     <circle cx="-7" cy="-42" r="3" fill="#28344c" stroke="none"/><circle cx="9" cy="-42" r="3" fill="#28344c" stroke="none"/>
+    <circle cx="-7" cy="-42" r="8" fill="none" stroke="#202b3b" stroke-width="2"/><circle cx="9" cy="-42" r="8" fill="none" stroke="#202b3b" stroke-width="2"/>
+    <path d="M1-42h1" stroke="#202b3b" stroke-width="2"/>
+    <path d="m-15-16 16 15 16-15" fill="#252a38" stroke="#8d452b" stroke-width="4"/>
+    <path d="M-9-5v17m20-17v17" fill="none" stroke="#f2c076" stroke-width="2"/>
     <path d="M-5-31q7 6 14 0" fill="none"/>
     <path d="M-15 39v27m31-27v27" stroke-width="9"/>
     <path d="M-22 67h15m15 0h15" stroke-width="8"/>
