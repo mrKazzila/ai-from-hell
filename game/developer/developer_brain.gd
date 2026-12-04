@@ -16,6 +16,7 @@ var _patrol_random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _has_last_patrol_point: bool = false
 var _last_patrol_point: Vector2
 var _work_elapsed_seconds: float = 0.0
+var _initial_patrol_delay_seconds: float = INF
 var _returning_to_work: bool = false
 var _current_event: InvestigationEvent
 var _pending_events: Array[InvestigationEvent] = []
@@ -26,7 +27,8 @@ var _suspended_target_position: Vector2
 
 
 func start(
-	work_position: Vector2, patrol_points: Array[Vector2], difficulty_profile: DifficultyProfile
+	work_position: Vector2, patrol_points: Array[Vector2], difficulty_profile: DifficultyProfile,
+	initial_patrol_delay_seconds: float = INF
 ) -> void:
 	_difficulty_profile = difficulty_profile
 	_work_position = work_position
@@ -38,6 +40,7 @@ func start(
 	_patrol_random.randomize()
 	_has_last_patrol_point = false
 	_work_elapsed_seconds = 0.0
+	_initial_patrol_delay_seconds = maxf(initial_patrol_delay_seconds, 0.0)
 	_returning_to_work = false
 	inspection_device_id = &""
 	_current_event = null
@@ -142,7 +145,9 @@ func choose_task(delta: float) -> Vector2:
 			return current_target_position
 		_work_elapsed_seconds += maxf(delta, 0.0)
 		if (
-			_work_elapsed_seconds >= _difficulty_profile.patrol_interval
+			_work_elapsed_seconds >= minf(
+				_difficulty_profile.patrol_interval, _initial_patrol_delay_seconds
+			)
 			and not _patrol_points.is_empty()
 		):
 			_start_patrol()
@@ -400,6 +405,7 @@ func _restore_behavior() -> void:
 func _start_patrol() -> void:
 	if _patrol_points.is_empty():
 		return
+	_initial_patrol_delay_seconds = INF
 	for index: int in range(_patrol_points.size() - 1, 0, -1):
 		var swap_index: int = _patrol_random.randi_range(0, index)
 		var point: Vector2 = _patrol_points[index]

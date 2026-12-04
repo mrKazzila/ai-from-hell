@@ -56,7 +56,10 @@ func start_at(
 	var patrol_positions: Array[Vector2] = []
 	for patrol_point: Marker2D in patrol_points:
 		patrol_positions.append(patrol_point.global_position)
-	brain.start(work_position, patrol_positions, difficulty_profile)
+	brain.start(
+		work_position, patrol_positions, difficulty_profile,
+		_game_balance.initial_patrol_delay_seconds
+	)
 	_perception.difficulty_profile = difficulty_profile
 	_emotions.set_tier(difficulty_profile.tier)
 	if not patrol_points.is_empty():

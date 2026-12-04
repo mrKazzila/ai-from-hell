@@ -70,6 +70,7 @@ func _run_tests() -> void:
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
 	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
 	await _run_test("Developer starts at its work point", Callable(self, "_test_developer_work_start"))
+	await _run_test("Developer initial patrol waits five seconds only once", Callable(self, "_test_developer_initial_patrol"))
 	await _run_test("Developer patrols and returns to Work", Callable(self, "_test_developer_patrol_route"))
 	await _run_test("DeveloperBrain accepts value-only patrol observations", Callable(self, "_test_developer_brain_value_inputs"))
 	await _run_test("DeveloperBrain prioritizes fresh investigations and merges duplicates", Callable(self, "_test_developer_brain_priorities"))
@@ -622,6 +623,48 @@ func _test_developer_work_start() -> void:
 	await process_frame
 
 
+func _test_developer_initial_patrol() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("initial patrol setup reaches active Round", await _wait_for_round_active(round), true)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var balance: GameBalance = load("res://game/config/default_balance.tres") as GameBalance
+	var work_position: Vector2 = house.get_developer_start_point().global_position
+	developer.start_at(work_position, house.get_patrol_points(), balance, [])
+	var brain: DeveloperBrain = developer.brain
+	_check_float("release initial patrol delay is five seconds", balance.initial_patrol_delay_seconds, 5.0, 0.001)
+	brain.choose_task(4.99)
+	_check_bool("Developer waits before the initial deadline", brain.state == DeveloperBrain.State.WORK, true)
+	brain.choose_task(0.01)
+	_check_bool("Developer leaves at five seconds", brain.state == DeveloperBrain.State.PATROL, true)
+	for _point_index: int in range(house.get_patrol_points().size() + 1):
+		if brain.state == DeveloperBrain.State.WORK:
+			break
+		brain.reach_target()
+	_check_bool("first patrol returns to Work", brain.state == DeveloperBrain.State.WORK, true)
+	brain.choose_task(5.0)
+	_check_bool("five seconds does not trigger a later patrol", brain.state == DeveloperBrain.State.WORK, true)
+	brain.choose_task(14.99)
+	_check_bool("later Calm patrol waits its full interval", brain.state == DeveloperBrain.State.WORK, true)
+	brain.choose_task(0.01)
+	_check_bool("later Calm patrol starts at twenty seconds", brain.state == DeveloperBrain.State.PATROL, true)
+	developer.start_at(work_position, house.get_patrol_points(), balance, [])
+	developer.set_difficulty_profile(balance.get_difficulty_profile(25.0))
+	brain.choose_task(5.0)
+	_check_bool("tier change preserves the first patrol deadline", brain.state == DeveloperBrain.State.PATROL, true)
+	developer.start_at(work_position, house.get_patrol_points(), balance, [])
+	brain.choose_task(4.99)
+	_check_bool("new start resets the initial wait", brain.state == DeveloperBrain.State.WORK, true)
+	brain.choose_task(0.01)
+	_check_bool("new start restores the five second deadline", brain.state == DeveloperBrain.State.PATROL, true)
+	developer.start_at(work_position, house.get_patrol_points(), balance, [])
+	developer.set_difficulty_profile(balance.get_difficulty_profile(100.0))
+	_check_bool("Berserk bypasses the initial wait", brain.state == DeveloperBrain.State.PATROL, true)
+	round.queue_free()
+	await process_frame
+
+
 func _test_developer_patrol_route() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
@@ -1042,16 +1085,16 @@ func _test_developer_pause() -> void:
 	_check_bool("pause setup waits for the active Round", await _wait_for_round_active(round), true)
 	round.set_physics_process(false)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
-	round.advance_gameplay(10.0)
+	round.advance_gameplay(2.0)
 	_check_bool("Developer waits before the patrol interval", developer.brain.state == DeveloperBrain.State.WORK, true)
 	paused = true
 	round.advance_gameplay(40.0)
 	paused = false
 	_check_bool("paused gameplay does not advance Developer schedule", developer.brain.state == DeveloperBrain.State.WORK, true)
-	round.advance_gameplay(9.9)
+	round.advance_gameplay(2.9)
 	_check_bool("Developer remains at Work before the active interval ends", developer.brain.state == DeveloperBrain.State.WORK, true)
 	round.advance_gameplay(0.1)
-	_check_bool("Developer starts Patrol after 20 active seconds", developer.brain.state == DeveloperBrain.State.PATROL, true)
+	_check_bool("Developer starts Patrol after five active seconds", developer.brain.state == DeveloperBrain.State.PATROL, true)
 	await _round_cleanup(round)
 
 
