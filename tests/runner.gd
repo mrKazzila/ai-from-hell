@@ -35,6 +35,7 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("M5-02 release routes and Final Hunt return budget", Callable(self, "_test_m5_balance_routes"))
 	await _run_test("POL-D transitions, optional audio and pause lifecycle", Callable(self, "_test_pol_d_presentation"))
 	await _run_test("POL-C emotions and gauge boundaries", Callable(self, "_test_pol_c_presentation"))
 	await _run_test("POL-B contextual labels and floor presentation", Callable(self, "_test_pol_b_context"))
@@ -4968,6 +4969,56 @@ func _test_m5_outcome_reset() -> void:
 
 func _test_m5_resources() -> void:
 	_check_m5_resource_directory("res://game")
+
+
+func _test_m5_balance_routes() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("balance route navigation activates", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var balance: GameBalance = house.balance
+	_check_float("release Session Timer is 360 seconds", balance.session_duration_seconds, 360.0, 0.0)
+	_check_float("release Final Hunt is 25 seconds", balance.final_hunt_duration_seconds, 25.0, 0.0)
+	_check_bool("follow camera is active in release Round", (round.get_node("Camera2D") as RoomCamera).config.follow_enabled, true)
+	var actions: Dictionary[StringName, SabotageAction] = {}
+	var devices: Dictionary[StringName, Device] = {}
+	for device: Device in house.get_devices():
+		devices[device.target_id] = device
+		for action: SabotageAction in device.definition.sabotages:
+			actions[action.action_id] = action
+	var routes: Array[Array] = [
+		[&"break_build", &"max_volume", &"vacuum_rampage", &"midnight_alarm", &"brew_endless_coffee", &"ghost_tv", &"drop_database"],
+		[&"break_build", &"disco_lights", &"midnight_alarm", &"vacuum_rampage", &"max_volume", &"brew_endless_coffee", &"drop_database"],
+	]
+	for route_index: int in routes.size():
+		var anger: int = 0
+		for action_index: int in routes[route_index].size():
+			var action_id: StringName = routes[route_index][action_index]
+			_check_bool("route %d action %s exists" % [route_index + 1, action_id], actions.has(action_id), true)
+			if actions.has(action_id):
+				anger = mini(balance.win_threshold, anger + actions[action_id].anger_gain)
+			if action_index == routes[route_index].size() - 2:
+				_check_bool("route %d enters Final Hunt only on last action" % (route_index + 1), anger < balance.win_threshold, true)
+		_check_bool("route %d reaches 100 without all eight actions" % (route_index + 1), anger == balance.win_threshold and routes[route_index].size() < 8, true)
+	_check_bool("route sets differ", routes[0] != routes[1], true)
+	_check_bool("production secret exists", actions.has(&"dial_up") and devices.has(&"router"), true)
+	if actions.has(&"dial_up"):
+		_check_bool("secret can yield 115", balance.win_threshold + actions[&"dial_up"].anger_gain == balance.max_anger, true)
+	var navigation_region: NavigationRegion2D = house.get_node("NavigationRegion2D") as NavigationRegion2D
+	var navigation_map: RID = navigation_region.get_navigation_map()
+	var exit_position: Vector2 = house.get_sandbox_exit_point().global_position
+	var return_devices: Array[StringName] = [&"server", &"coffee_machine", &"television", &"alarm_clock"]
+	for device_id: StringName in return_devices:
+		var origin: Vector2 = devices[device_id].global_position
+		var path: PackedVector2Array = NavigationServer2D.map_get_path(navigation_map, origin, exit_position, true)
+		var distance: float = 0.0
+		for point_index: int in range(1, path.size()):
+			distance += path[point_index - 1].distance_to(path[point_index])
+		var travel_seconds: float = distance / balance.agent_speed
+		_check_bool("%s has a navigable return path" % device_id, path.size() > 1, true)
+		_check_bool("%s return travel %.2fs leaves Final Hunt time" % [device_id, travel_seconds], travel_seconds < balance.final_hunt_duration_seconds, true)
+	await _round_cleanup(round)
 
 
 func _check_m5_resource_directory(path: String) -> void:
