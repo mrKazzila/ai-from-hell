@@ -464,12 +464,22 @@ func _exit_mimic_to_safe_position(include_local_fallback: bool = false) -> bool:
 	if device == null:
 		return false
 	for exit_position: Vector2 in device.get_mimic_exit_positions(include_local_fallback):
+		if not _is_clear_of_developer(exit_position):
+			continue
 		if not _agent.exit_mimic(exit_position):
 			continue
 		agent_location_changed.emit(_agent.location_state, device.target_id)
 		audio_cue_requested.emit(AudioController.Cue.MIMIC_EXIT)
 		return true
 	return false
+
+
+func _is_clear_of_developer(world_position: Vector2) -> bool:
+	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+	query.shape = _agent.get_body_collision_shape().shape
+	query.transform = Transform2D(0.0, world_position)
+	query.collision_mask = _developer.collision_layer
+	return _agent.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = false) -> void:

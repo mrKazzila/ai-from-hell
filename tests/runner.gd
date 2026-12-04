@@ -108,6 +108,7 @@ func _run_tests() -> void:
 	await _run_test("100 percent anger wins only on Sandbox return", Callable(self, "_test_ordinary_win"))
 	await _run_test("Mimic occupancy is owned by MimicSlot", Callable(self, "_test_mimic_slot_ownership"))
 	await _run_test("Mimic hides and releases the AI", Callable(self, "_test_mimic_entry_exit"))
+	await _run_test("Mimic exit avoids Developer body", Callable(self, "_test_mimic_exit_avoids_developer"))
 	await _run_test("Mimic enforces stay and re-entry limits", Callable(self, "_test_mimic_temporal_limits"))
 	await _run_test("Mimic forced exit uses a safe fallback", Callable(self, "_test_mimic_forced_exit_fallback"))
 	await _run_test("Mimic forced exit stays local when both markers are blocked", Callable(self, "_test_mimic_forced_exit_emergency"))
@@ -2669,6 +2670,20 @@ func _test_mimic_entry_exit() -> void:
 	_check_bool("exited AI returns to Player layer", agent.get_collision_layer_value(2), true)
 	_check_bool("exited device becomes available again", not device.is_mimic_occupied(), true)
 	_check_bool("blocked primary marker remains in place", is_instance_valid(exit_blocker), true)
+	await _round_cleanup(round)
+
+
+func _test_mimic_exit_avoids_developer() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	_configure_stationary_developer(developer)
+	_check_bool("AI enters Mimic before occupied exit check", round.request_mimic(), true)
+	developer.global_position = device.get_mimic_exit_positions()[0]
+	await _wait_physics_frames(2)
+	_check_bool("Mimic uses fallback when Developer occupies primary exit", round.request_mimic(), true)
+	_check_vector("Mimic does not spawn inside Developer", agent.global_position, device.get_mimic_exit_positions()[1])
 	await _round_cleanup(round)
 
 
