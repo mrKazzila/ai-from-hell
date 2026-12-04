@@ -28,6 +28,7 @@ enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 @onready var _pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _result_screen: ResultScreen = $Interface/ResultScreen
 @onready var _tutorial: Tutorial = $Interface/Tutorial
+@onready var _device_caption: DeviceCaption = $Interface/DeviceCaption
 
 var phase: Phase = Phase.READY
 var round_clock: RoundClock = RoundClock.new()
@@ -42,6 +43,9 @@ var _highlighted_targets: Array[InteractionTarget] = []
 var _round_initialized: bool = false
 
 func _ready() -> void:
+	_device_caption.camera = $Camera2D
+	_device_caption.agent = _agent
+	_device_caption.developer = _developer
 	final_hunt_started.connect(_house.start_final_hunt_presentation)
 	final_hunt_started.connect(_hud.present_final_hunt)
 	round_finished.connect(_house.stop_final_hunt_presentation)
@@ -487,6 +491,7 @@ func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = fa
 		return
 
 	phase = Phase.RESOLVING
+	_device_caption.present(null, "", "")
 	_cancel_sabotage()
 	round_clock.stop()
 	stop_secret_cue_requested.emit()
@@ -652,6 +657,7 @@ func _sync_hud() -> void:
 			if _developer.get_currently_inspected_device_id() == mimic_device.target_id:
 				state.inspected_device_name = state.mimic_device_name
 	_update_interaction_highlights(interaction_target, mimic_target)
+	_update_device_caption(interaction_target, mimic_target)
 	_hud.present_state(state)
 	_update_tutorial(state, interaction_target, mimic_target)
 
@@ -701,6 +707,22 @@ func _update_tutorial(
 		)
 	else:
 		_tutorial.hide_hint()
+
+
+func _update_device_caption(interaction_target: InteractionTarget, mimic_target: InteractionTarget) -> void:
+	var selected: InteractionTarget = interaction_target
+	if selected == null or _agent.current_mimic_device != null:
+		selected = mimic_target
+	elif mimic_target != null and mimic_target != selected:
+		var interaction_distance: float = _agent.global_position.distance_squared_to(selected.global_position)
+		var mimic_distance: float = _agent.global_position.distance_squared_to(mimic_target.global_position)
+		if mimic_distance < interaction_distance:
+			selected = mimic_target
+	_device_caption.present(
+		selected,
+		_get_hud_prompt(selected, InteractionTarget.INTERACT_ACTION) if selected != null and selected == interaction_target else "",
+		_get_hud_prompt(selected, InteractionTarget.MIMIC_ACTION) if selected != null and selected == mimic_target else ""
+	)
 
 
 func _get_hud_prompt(target: InteractionTarget, action: StringName) -> String:

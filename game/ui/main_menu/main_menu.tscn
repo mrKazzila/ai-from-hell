@@ -1,13 +1,83 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://game/ui/main_menu/main_menu.gd" id="1_main_menu"]
-[ext_resource type="Texture2D" path="res://assets/ui/main_menu_splash.svg" id="2_splash"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu_hero.webp" id="2_splash"]
 [ext_resource type="PackedScene" path="res://game/ui/how_to_play/how_to_play.tscn" id="3_how_to_play"]
 [ext_resource type="PackedScene" path="res://game/ui/credits/credits.tscn" id="4_credits"]
 [ext_resource type="PackedScene" path="res://game/ui/audio_settings/audio_settings.tscn" id="5_audio_settings"]
 
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Script" path="res://game/ui/main_menu/winter_decor.gd" id="winter"]
+[ext_resource type="Script" path="res://game/ui/main_menu/key_art_effects.gd" id="effects"]
+
+[sub_resource type="SystemFont" id="title_font"]
+font_names = PackedStringArray("Noto Sans")
+font_weight = 900
+
+[sub_resource type="FontVariation" id="display_font"]
+base_font = SubResource("title_font")
+variation_embolden = 1.2
+
+[sub_resource type="StyleBoxFlat" id="play_normal"]
+bg_color = Color(1, 0.69, 0.16, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(1, 0.9, 0.53, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_left = 24
+corner_radius_bottom_right = 24
+shadow_color = Color(0.27, 0.12, 0.06, 0.95)
+shadow_size = 3
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="play_hover"]
+bg_color = Color(1, 0.81, 0.32, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(1, 0.98, 0.8, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_left = 24
+corner_radius_bottom_right = 24
+shadow_color = Color(0.27, 0.12, 0.06, 0.95)
+shadow_size = 4
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="play_pressed"]
+bg_color = Color(0.93, 0.53, 0.1, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.82, 0.4, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_left = 24
+corner_radius_bottom_right = 24
+shadow_color = Color(0.27, 0.12, 0.06, 0.95)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="play_focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7, 1, 1, 1)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_left = 28
+corner_radius_bottom_right = 28
+expand_margin_left = 5.0
+expand_margin_top = 5.0
+expand_margin_right = 5.0
+expand_margin_bottom = 5.0
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -32,6 +102,17 @@ texture = ExtResource("2_splash")
 expand_mode = 1
 stretch_mode = 6
 
+[node name="KeyArtEffects" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+clip_contents = true
+script = ExtResource("effects")
+
 [node name="WinterDecor" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -55,25 +136,30 @@ mouse_filter = 2
 [node name="TitleLabel" type="Label" parent="MenuContent"]
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 30.0
-offset_bottom = 82.0
+offset_top = 12.0
+offset_bottom = 91.0
 grow_horizontal = 2
-theme_override_colors/font_color = Color(0.82, 0.96, 1, 1)
-theme_override_colors/font_shadow_color = Color(0.025, 0.055, 0.12, 0.9)
-theme_override_constants/shadow_offset_x = 2
-theme_override_constants/shadow_offset_y = 3
-theme_override_font_sizes/font_size = 50
+theme_override_colors/font_color = Color(1, 0.89, 0.59, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.045, 0.12, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0.04, 0.1, 1)
+theme_override_constants/outline_size = 10
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 6
+theme_override_fonts/font = SubResource("display_font")
+theme_override_font_sizes/font_size = 62
 text = "AI FROM HELL"
 horizontal_alignment = 1
 
 [node name="TaglineLabel" type="Label" parent="MenuContent"]
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 83.0
-offset_bottom = 112.0
+offset_top = 94.0
+offset_bottom = 120.0
 grow_horizontal = 2
-theme_override_colors/font_color = Color(1, 0.81, 0.43, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.72, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.04, 0.1, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
 text = "MAKE A MESS. STAY UNSEEN."
 horizontal_alignment = 1
 
@@ -84,14 +170,21 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -150.0
-offset_top = -170.0
-offset_right = 150.0
-offset_bottom = -94.0
+offset_left = -136.0
+offset_top = -96.0
+offset_right = 136.0
+offset_bottom = -26.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.035, 0.09, 0.13, 1)
-theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.18, 0.085, 0.04, 1)
+theme_override_colors/font_hover_color = Color(0.18, 0.085, 0.04, 1)
+theme_override_colors/font_pressed_color = Color(0.18, 0.085, 0.04, 1)
+theme_override_fonts/font = SubResource("display_font")
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("play_normal")
+theme_override_styles/hover = SubResource("play_hover")
+theme_override_styles/pressed = SubResource("play_pressed")
+theme_override_styles/focus = SubResource("play_focus")
 text = "Play"
 tooltip_text = "Start a new round"
 
@@ -113,11 +206,11 @@ tooltip_text = "How to Play"
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -330.0
+offset_left = -286.0
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_top = -68.0
-offset_right = -182.0
+offset_right = -160.0
 offset_bottom = -20.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 16
@@ -128,7 +221,7 @@ tooltip_text = "Credits and attribution"
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -172.0
+offset_left = -150.0
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_top = -68.0

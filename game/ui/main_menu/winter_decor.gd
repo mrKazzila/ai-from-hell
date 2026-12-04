@@ -1,10 +1,9 @@
 extends Control
 
-const WINTER_OVERLAY: Texture2D = preload("res://assets/ui/main_menu_winter.svg")
 const ART_SIZE: Vector2 = Vector2(960.0, 540.0)
 const FLAKE_COUNT: int = 64
 const UPDATE_INTERVAL: float = 1.0 / 30.0
-const TITLE_CLEARANCE: Rect2 = Rect2(235.0, 22.0, 490.0, 100.0)
+const TITLE_CLEARANCE: Rect2 = Rect2(200.0, 8.0, 560.0, 120.0)
 
 @export var winter_enabled: bool = true:
 	set(value):
@@ -59,7 +58,6 @@ func _draw() -> void:
 	var art_scale: float = maxf(size.x / ART_SIZE.x, size.y / ART_SIZE.y)
 	var art_offset: Vector2 = (size - ART_SIZE * art_scale) * 0.5
 	draw_set_transform(art_offset, 0.0, Vector2.ONE * art_scale)
-	draw_texture_rect(WINTER_OVERLAY, Rect2(Vector2.ZERO, ART_SIZE), false)
 	if not snowfall_enabled:
 		return
 	for index: int in range(_flakes.size()):
@@ -72,6 +70,6 @@ func _draw() -> void:
 
 
 func _is_outdoors(point: Vector2) -> bool:
-	# The illustrated house is a cutaway: snow must not cross its warm interior.
-	var roof_y: float = 187.0 + absf(point.x - 479.0) * (77.0 / 449.0)
-	return point.y < roof_y - 10.0 or point.y > 523.0 or point.x < 22.0 or point.x > 938.0
+	# Keep flakes in the sky and foreground, away from the faces and warm interior.
+	var roof_y: float = 145.0 - point.x * 0.11
+	return point.y < roof_y or point.y > 470.0

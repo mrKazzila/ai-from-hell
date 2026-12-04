@@ -1,10 +1,12 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/devices/device.gd" id="1_device"]
 [ext_resource type="Script" path="res://game/devices/mimic_slot.gd" id="3_mimic_slot"]
 [ext_resource type="Script" path="res://game/devices/sabotage_effect.gd" id="4_sabotage_effect"]
 [ext_resource type="Texture2D" path="res://assets/sprites/gameplay_atlas.svg" id="5_gameplay_art"]
 [ext_resource type="Texture2D" path="res://game/devices/sabotage_effect_atlas.svg" id="6_sabotage_effect_atlas"]
+
+[ext_resource type="Script" path="res://game/devices/device_feedback.gd" id="7_feedback"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_interaction"]
 radius = 32.0
@@ -27,6 +29,9 @@ shape = SubResource("CircleShape2D_interaction")
 texture = ExtResource("5_gameplay_art")
 region_enabled = true
 region_rect = Rect2(0, 0, 32, 32)
+
+[node name="DeviceFeedback" type="Node2D" parent="."]
+script = ExtResource("7_feedback")
 
 [node name="SabotageEffect" type="Node2D" parent="."]
 script = ExtResource("4_sabotage_effect")
@@ -95,6 +100,7 @@ polygon = PackedVector2Array(-8, -1, 8, -1, 8, 1, -8, 1)
 color = Color(0.8, 0.9, 1, 0.9)
 
 [node name="StatusLabel" type="Label" parent="."]
+visible = false
 offset_left = -52.0
 offset_top = 34.0
 offset_right = 52.0
@@ -108,10 +114,11 @@ horizontal_alignment = 1
 
 [node name="MimicAnomalyLabel" type="Label" parent="."]
 visible = false
+z_index = 5
 offset_left = -52.0
-offset_top = 48.0
+offset_top = -34.0
 offset_right = 52.0
-offset_bottom = 60.0
+offset_bottom = -22.0
 theme_override_colors/font_color = Color(0.93, 0.91, 0.83, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.09, 0.13, 1)
 theme_override_constants/outline_size = 2

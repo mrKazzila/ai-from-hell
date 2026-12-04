@@ -17,6 +17,7 @@ signal inspection_requested(device_id: StringName)
 
 @export var definition: DeviceDefinition
 
+@onready var _feedback: DeviceFeedback = $DeviceFeedback
 @onready var _visual: Sprite2D = $Visual
 @onready var _router_leds: Node2D = $MimicEffects/RouterLeds
 @onready var _screen_glitch: Node2D = $MimicEffects/ScreenGlitch
@@ -41,9 +42,11 @@ var _repaired_sabotage_count: int = 0
 var _balance: GameBalance
 var _anomaly_visual_elapsed: float = 0.0
 var _alarm_digits_elapsed: float = 0.0
+var _context_visible: bool = false
 
 
 func _ready() -> void:
+	_feedback.configure(self)
 	if definition != null:
 		target_id = definition.device_id
 		display_name = definition.display_name
@@ -61,6 +64,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_feedback.advance(delta)
 	_secret_visual_elapsed += delta
 	queue_redraw()
 	if not _mimic_slot.is_occupied() or definition == null:
@@ -141,6 +145,7 @@ func is_secret_available() -> bool:
 
 
 func _draw() -> void:
+	draw_rect(Rect2(-10, 10, 24, 5), Color(0.06, 0.07, 0.11, 0.3))
 	super._draw()
 	if not is_secret_available():
 		return
@@ -169,6 +174,7 @@ func complete_sabotage(action_id: StringName) -> bool:
 	_completed_sabotage_ids.append(action_id)
 	interaction_count += 1
 	_sabotage_effect.activate(sabotage.effect_id)
+	_feedback.show_completion()
 	_present_status()
 	_present_mimic_anomaly(_mimic_slot.get_suspicion())
 	return true
@@ -283,7 +289,9 @@ func _on_inspection_requested() -> void:
 
 func _present_mimic_anomaly(suspicion: float) -> void:
 	var occupied: bool = _mimic_slot.is_occupied()
-	_anomaly_label.visible = (occupied and definition != null and definition.supports_mimic) or suspicion > 0.0
+	_anomaly_label.visible = not _context_visible and (
+		occupied or _mimic_slot.is_suspicion_warning_active() or _mimic_slot.is_warning_active()
+	)
 	var indicator_name: String = "EXIT SOON" if _mimic_slot.is_warning_active() else _get_mimic_anomaly_name() if occupied else "SUSPICION"
 	_anomaly_label.text = "%s %d%%" % [indicator_name, floori(suspicion)]
 	var warning_active: bool = (
@@ -318,6 +326,20 @@ func _present_status() -> void:
 		_status_label.text = "OCCUPIED"
 	else:
 		_status_label.text = "OFFLINE"
+	_status_label.hide()
+
+
+func set_context_visible(value: bool) -> void:
+	_context_visible = value
+	_present_mimic_anomaly(_mimic_slot.get_suspicion())
+
+
+func get_context_status() -> String:
+	if is_mimic_occupied() or get_mimic_suspicion() > 0.0:
+		return _anomaly_label.text
+	if needs_repair():
+		return "SABOTAGED"
+	return ""
 
 
 func _get_last_completed_sabotage() -> SabotageAction:

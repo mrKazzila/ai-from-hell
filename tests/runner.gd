@@ -35,6 +35,8 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("POL-B contextual labels and floor presentation", Callable(self, "_test_pol_b_context"))
+	await _run_test("POL-B feedback follows confirmed state and pauses", Callable(self, "_test_pol_b_feedback"))
 	await _run_test("HUD layout keeps map clear of the right column", Callable(self, "_test_hud_layout_clearance"))
 	await _run_test("M5 restart and menu reset after every outcome", Callable(self, "_test_m5_outcome_reset"))
 	await _run_test("M5 Final Hunt pause preserves both deadlines", Callable(self, "_test_m5_final_hunt_pause"))
@@ -1418,10 +1420,10 @@ func _test_device_locations() -> void:
 			and device_sprite.texture == load("res://assets/sprites/gameplay_atlas.svg")
 		)
 		_check_bool(
-			"%s has a visible label and distinct pixel art" % String(device_names[device_index]),
+			"%s has a contextual name and distinct pixel art" % String(device_names[device_index]),
 			name_label != null
 				and name_label.text == device_labels[device_index]
-				and name_label.visible
+				and not name_label.is_visible_in_tree()
 				and has_pixel_art,
 			true
 		)
@@ -2720,7 +2722,8 @@ func _test_mimic_temporal_limits() -> void:
 			timer_label.visible
 			and "EXIT SOON" in timer_label.text
 			and anomaly_label != null
-			and anomaly_label.visible
+			and (round.get_node("Interface/DeviceCaption") as DeviceCaption)._status.is_visible_in_tree()
+			and "EXIT SOON" in (round.get_node("Interface/DeviceCaption") as DeviceCaption)._status.text
 			and "EXIT SOON" in anomaly_label.text
 			and warning_player.stream != null
 			and warning_player.playing,
@@ -5037,3 +5040,116 @@ func _test_secret_router() -> void:
 		var expected: RoundResult.Outcome = RoundResult.Outcome.SESSION_EXPIRED if session_deadline else RoundResult.Outcome.EMERGENCY_CONTAINMENT
 		_check_bool("deadline outranks secret completion", deadline_round.round_result != null and deadline_round.round_result.outcome == expected and not deadline_round.anger_meter.secret_completed and deadline_router.get_completed_sabotage_count() == 0, true)
 		await _round_cleanup(deadline_round)
+
+
+func _test_pol_b_context() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	round.tutorial_enabled = false
+	root.add_child(round)
+	_check_bool("context Round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var camera: RoomCamera = round.get_node("Camera2D") as RoomCamera
+	var caption: DeviceCaption = round.get_node("Interface/DeviceCaption") as DeviceCaption
+	_check_bool("escape preserved", agent.release_from_sandbox(Vector2(224, 112)), true)
+	var floor_layer: TileMapLayer = house.get_node("Floor") as TileMapLayer
+	_check_bool("floor has no collision or navigation layers", floor_layer.tile_set.get_physics_layers_count() == 0 and floor_layer.tile_set.get_navigation_layers_count() == 0, true)
+	for room: int in range(4):
+		var variants: Array[int] = []
+		for cell: Vector2i in floor_layer.get_used_cells():
+			var atlas: Vector2i = floor_layer.get_cell_atlas_coords(cell)
+			if atlas.x == room and not variants.has(atlas.y):
+				variants.append(atlas.y)
+		_check_bool("three floor variants in room %d" % room, variants.size() == 3, true)
+	for device: Device in house.get_devices():
+		agent.global_position = device.global_position + Vector2(0, 20)
+		camera.configure(agent)
+		await _wait_physics_frames(2)
+		round._sync_hud()
+		await process_frame
+		_check_bool("caption follows selected device " + str(device.target_id), caption.visible and caption.target == device, true)
+		_check_bool("caption names device", caption._title.text == device.display_name.to_upper(), true)
+		_check_bool("offline label hidden", not device.get_node("StatusLabel").visible and not caption._status.visible, true)
+		_check_bool("caption stays inside zoomed world", camera.config.world_frame.encloses(caption.get_rect()), true)
+		var npc: Developer = round.get_node("Actors/Developer") as Developer
+		var npc_anchor: Vector2 = npc.get_global_transform_with_canvas().origin
+		_check_bool("caption leaves NPC warnings clear", not caption.get_rect().intersects(Rect2(npc_anchor - Vector2(38, 90), Vector2(76, 116))), true)
+		_check_bool("sabotage prompt matches availability", caption._actions.text.contains("[E]") == device.is_action_available(InteractionTarget.INTERACT_ACTION), true)
+		_check_bool("mimic prompt matches availability", caption._actions.text.contains("[SPACE]") == device.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+		agent.global_position = Vector2(540, 160)
+		await _wait_physics_frames(2)
+		round._sync_hud()
+		_check_bool("caption disappears outside radius", not caption.visible, true)
+	var router: Device = house.get_node("InteractionTargets/Router") as Device
+	var pc: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	router.global_position = pc.global_position + Vector2(24, 0)
+	agent.global_position = pc.global_position + Vector2(18, 0)
+	await _wait_physics_frames(2)
+	round._sync_hud()
+	_check_bool("two nearby targets retain E selection", round.get_nearest_target(InteractionTarget.INTERACT_ACTION) == pc, true)
+	_check_bool("two nearby targets retain Space selection", round.get_nearest_target(InteractionTarget.MIMIC_ACTION) == router, true)
+	_check_bool("single caption belongs to nearer selected target", caption.target == router and caption._actions.text == "[SPACE] MIMIC", true)
+	_check_bool("E still starts selected PC action", round.request_interaction() and agent.current_sabotage_device == pc, true)
+	round._cancel_sabotage()
+	_check_bool("Space still enters selected router", round.request_mimic() and agent.current_mimic_device == router, true)
+	round._sync_hud()
+	_check_bool("occupied device shows leave", caption.target == router and caption._actions.text.contains("[SPACE] LEAVE"), true)
+	router.advance_mimic(7.0, false)
+	round._sync_hud()
+	_check_bool("suspicion warning preserved contextually", caption._status.visible and caption._status.text.contains("58%") and router.is_suspicion_warning_active(), true)
+	_check_bool("no duplicate selected warning", not router.get_node("MimicAnomalyLabel").visible, true)
+	_check_bool("leave remains functional", round.request_mimic(), true)
+	round._sync_hud()
+	_check_bool("cooldown does not offer router entry", not caption.visible or caption.target != router, true)
+	router.advance_mimic(3.1, false)
+	router.secret_unlocked = true
+	agent.global_position = router.global_position
+	await _wait_physics_frames(2)
+	round._sync_hud()
+	_check_bool("secret uses actual unlocked action", caption._actions.text.contains("DIAL UP"), true)
+	router.complete_sabotage(router.get_next_sabotage().action_id)
+	round._sync_hud()
+	_check_bool("spent secret loses E prompt", not caption._actions.text.contains("[E]"), true)
+	round._finish_round(RoundResult.Outcome.AI_WINS)
+	_check_bool("caption clears on result", not caption.visible, true)
+	await _round_cleanup(round)
+
+
+func _test_pol_b_feedback() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("POL-B Round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var decor: Sprite2D = house.get_node("EnvironmentDetails") as Sprite2D
+	_check_bool("decor is static with no child colliders", decor.texture != null and decor.get_child_count() == 0 and not decor.is_processing(), true)
+	for device: Device in house.get_devices():
+		var feedback: DeviceFeedback = device.get_node("DeviceFeedback") as DeviceFeedback
+		var effect: SabotageEffect = device.get_node("SabotageEffect") as SabotageEffect
+		_check_bool("idle effect sleeps " + str(device.target_id), effect.is_processing(), false)
+		var suspicion: float = device.get_mimic_suspicion()
+		for frame: int in range(60):
+			feedback.advance(0.1)
+		_check_bool("presentation cannot complete action " + str(device.target_id), device.get_completed_sabotage_count() == 0 and not device.needs_repair(), true)
+		_check_float("presentation preserves suspicion", device.get_mimic_suspicion(), suspicion, 0.001)
+		_check_bool("invalid action rejected", device.complete_sabotage(&"invalid"), false)
+		_check_float("no false completion flash", feedback._completion_remaining, 0.0, 0.001)
+		var action: SabotageAction = device.get_next_sabotage()
+		if action == null:
+			continue
+		_check_bool("valid action completes", device.complete_sabotage(action.action_id), true)
+		_check_bool("completion flash and effect start", feedback._completion_remaining > 0.0 and effect.is_processing(), true)
+		round.request_pause()
+		var remaining: float = feedback._completion_remaining
+		for frame: int in range(4):
+			await process_frame
+		_check_float("pause freezes visual flash", feedback._completion_remaining, remaining, 0.001)
+		round.request_resume()
+		feedback.advance(0.7)
+		_check_float("completion flash expires", feedback._completion_remaining, 0.0, 0.001)
+		device.finish_repair()
+		_check_bool("repair stops effect without resetting completion", not effect.is_processing() and device.get_completed_sabotage_count() == 1, true)
+	_check_bool("presentation awards no anger", round.get_anger() == 0, true)
+	round.queue_free()
+	await process_frame

@@ -32,3 +32,11 @@ func _update_geometry() -> void:
 	var rectangle: RectangleShape2D = _collision_shape.shape as RectangleShape2D
 	rectangle.size = footprint
 	_visual.region_rect = art_region
+	queue_redraw()
+
+
+func _draw() -> void:
+	# A short southeast contact shadow, behind the existing sprite and footprint.
+	var base: Rect2 = Rect2(-footprint * 0.5 + Vector2(3, 5), footprint)
+	draw_rect(base, Color(0.06, 0.07, 0.11, 0.25))
+	draw_rect(Rect2(Vector2(base.position.x, footprint.y * 0.5 - 2), Vector2(footprint.x - 3, 4)), Color(0.06, 0.07, 0.11, 0.3))
