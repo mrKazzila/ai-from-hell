@@ -1,7 +1,9 @@
 .godot/
 build/
 
-.idea/
+.idea/*
+!.idea/vcs.xml
+!.idea/encodings.xml
 .vscode/
 .DS_Store
 ._*
