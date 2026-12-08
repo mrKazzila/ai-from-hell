@@ -283,7 +283,7 @@ stateDiagram-v2
 
 `Ready` используется только для инициализации. `Active` включает стартовую клетку, свободное перемещение и временные укрытия. `FinalHunt` — отдельная фаза с модификаторами Berserk. `Resolving` фиксирует итог, блокирует игровой ввод и симуляцию; допускает только короткое визуальное представление захвата или автоматической изоляции. `Finished` представляет экран результата. Пауза — независимое состояние SceneTree; она не заменяет фазу раунда.
 
-`RoundResult` создаётся один раз и содержит `outcome`, `anger`, `completed_sabotages_count`, `elapsed_seconds`. Тип результата — enum из `AI_WINS`, `PERFECT_WIN`, `AGENT_CAPTURED`, `EMERGENCY_CONTAINMENT`, `SESSION_EXPIRED`. UI сопоставляет enum с соответствующим заголовком, сообщением и оформлением GDD. После фиксации результат не изменяется.
+`RoundResult` создаётся один раз и содержит `outcome`, `anger`, `completed_sabotages_count`, `secret_completed`, `elapsed_seconds`. Тип результата — enum из `AI_WINS`, `SECRET_WIN`, `PERFECT_WIN`, `AGENT_CAPTURED`, `EMERGENCY_CONTAINMENT`, `SESSION_EXPIRED`. UI сопоставляет enum с соответствующим заголовком, сообщением и оформлением GDD. После фиксации результат не изменяется.
 
 ### 7.2. AI Agent
 
@@ -428,7 +428,7 @@ Device (Node2D)
 
 Одна базовая сцена Device переиспользуется для роутера, ПК, колонки, телевизора, будильника и прочих устройств. Варианты сцены нужны только при различной геометрии, анимации или точках подхода. Сервер содержит только Drop the Database; Smart Light — Disco Lights без Mimic; Router — секрет Dial Up и прежний Mimic. Робот-пылесос в P0 является источником диверсии, но не мобильным укрытием.
 
-RoundController при старте Final Hunt передаёт `secret_unlocked` экземплярам Device; Resources остаются неизменными. Device проверяет блокировку в `get_next_sabotage()` и `complete_sabotage()`, включая прямые вызовы. `AngerMeter.secret_completed` хранит подтверждённый бонус текущего раунда; RoundRules получает этот bool вместо количества действий. Количество обычных действий больше не определяет PERFECT_WIN.
+RoundController при старте Final Hunt передаёт `secret_unlocked` экземплярам Device; Resources остаются неизменными. Device проверяет блокировку в `get_next_sabotage()` и `complete_sabotage()`, включая прямые вызовы. `AngerMeter.secret_completed` хранит подтверждённый бонус текущего раунда; RoundRules получает этот bool и число завершённых обычных действий: 7/8 определяет SECRET_WIN, 8/8 — PERFECT_WIN. Секрет не входит в обычный счётчик.
 
 RoundController обновляет счётчик повторения подсказки из игрового шага, используя `DeviceDefinition.secret_cue_interval` (4 с). Сигнал `audio_cue_requested(SECRET)` воспроизводит оригинальный синтез через SFX; `stop_secret_cue_requested` останавливает его после выполнения или результата. App подключает сигналы к AudioController; отдельный Pausable player не вытесняет важные SFX. Подсказка не вызывает `report_noise`/inspection. Device рисует сигнал отдельно от Mimic; ремонт действует только на выполненные диверсии.
 
@@ -480,8 +480,9 @@ RoundController — единственная точка запуска gameplay 
 | 1 | Session Timer достиг нуля | SESSION_EXPIRED |
 | 2 | Final Hunt достиг нуля | EMERGENCY_CONTAINMENT |
 | 3 | Подтверждённая поимка агента вне Sandbox | AGENT_CAPTURED |
-| 4 | Добровольный вход до дедлайнов, гнев 115%, secret_completed | PERFECT_WIN |
-| 5 | Добровольный вход до дедлайнов, гнев не ниже 100%, условие PERFECT_WIN не выполнено | AI_WINS |
+| 4 | Добровольный вход до дедлайнов, гнев 115%, secret_completed, 8/8 обычных диверсий | PERFECT_WIN |
+| 5 | Добровольный вход до дедлайнов, гнев 115%, secret_completed, 7/8 обычных диверсий | SECRET_WIN |
+| 6 | Добровольный вход до дедлайнов, гнев не ниже 100%, без секрета | AI_WINS |
 
 Порядок воспроизводит правила GDD о дедлайнах и входе в безопасное состояние. Для не оговорённого в GDD совпадения истечения дедлайна и поимки в одном физическом кадре применяется приоритет дедлайна; это техническое правило разрешения гонки. Уже зафиксированный результат имеет приоритет перед любым последующим событием. До подтверждения добровольного входа защита Sandbox не применяется.
 

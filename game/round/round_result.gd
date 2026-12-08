@@ -1,7 +1,7 @@
 extends RefCounted
 class_name RoundResult
 
-enum Outcome { NONE, AI_WINS, PERFECT_WIN, AGENT_CAPTURED, EMERGENCY_CONTAINMENT, SESSION_EXPIRED }
+enum Outcome { NONE, AI_WINS, PERFECT_WIN, AGENT_CAPTURED, EMERGENCY_CONTAINMENT, SESSION_EXPIRED, SECRET_WIN }
 
 var outcome: Outcome
 var anger: int

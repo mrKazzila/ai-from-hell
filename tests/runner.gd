@@ -36,6 +36,7 @@ func _initialize() -> void:
 
 func _run_tests() -> void:
 	await _run_test("M5-02 release routes and Final Hunt return budget", Callable(self, "_test_m5_balance_routes"))
+	await _run_test("perfect win sabotage order matrix", Callable(self, "_test_perfect_win_order_matrix"))
 	await _run_test("POL-D transitions, optional audio and pause lifecycle", Callable(self, "_test_pol_d_presentation"))
 	await _run_test("POL-C emotions and gauge boundaries", Callable(self, "_test_pol_c_presentation"))
 	await _run_test("POL-B contextual labels and floor presentation", Callable(self, "_test_pol_b_context"))
@@ -90,7 +91,7 @@ func _run_tests() -> void:
 	await _run_test("round deadlines resolve in priority order and only once", Callable(self, "_test_round_timeouts"))
 	await _run_test("Berserk immediately updates an occupied Mimic", Callable(self, "_test_berserk_active_mimic"))
 	await _run_test("capture outranks Sandbox entry in the same physics step", Callable(self, "_test_capture_and_sandbox_entry_same_physics_step"))
-	await _run_test("secret allows PERFECT WIN without all ordinary actions", Callable(self, "_test_perfect_win_controlled_catalog"))
+	await _run_test("secret and perfect win require seven and eight ordinary actions", Callable(self, "_test_perfect_win_controlled_catalog"))
 	await _run_test("secret router lifecycle and deadlines", Callable(self, "_test_secret_router"))
 	await _run_test("AngerMeter crosses the threshold once", Callable(self, "_test_anger_meter"))
 	await _run_test("M4 device locations cover all four reachable zones", Callable(self, "_test_device_locations"))
@@ -1032,7 +1033,7 @@ func _test_difficulty_profiles() -> void:
 	_check_bool("custom threshold allows ordinary victory", rules.resolve_outcome(meter.value, false, true, false) == RoundResult.Outcome.AI_WINS, true)
 	_check_bool("custom maximum does not restart Final Hunt", meter.add_anger(30), false)
 	meter.add_secret_bonus(30)
-	_check_bool("custom maximum caps anger and allows perfect victory", meter.value == 110 and rules.resolve_outcome(meter.value, false, true, true) == RoundResult.Outcome.PERFECT_WIN, true)
+	_check_bool("custom maximum caps anger and allows perfect victory", meter.value == 110 and rules.resolve_outcome(meter.value, false, true, true, false, false, 8) == RoundResult.Outcome.PERFECT_WIN, true)
 
 
 func _test_developer_corner_navigation() -> void:
@@ -1169,6 +1170,9 @@ func _test_round_clock() -> void:
 
 func _test_round_rules() -> void:
 	var rules: RoundRules = RoundRules.new()
+	_check_bool("seven plus secret resolves secret win", rules.resolve_outcome(115, false, true, true, false, false, 7) == RoundResult.Outcome.SECRET_WIN, true)
+	_check_bool("eight without voluntary return is not victory", rules.resolve_outcome(115, false, false, true, false, false, 8) == RoundResult.Outcome.NONE, true)
+	_check_bool("perfect cannot bypass hunt deadline", rules.resolve_outcome(115, false, true, true, false, true, 8) == RoundResult.Outcome.EMERGENCY_CONTAINMENT, true)
 	_check_bool(
 		"115 percent without the secret is not a perfect win",
 		rules.resolve_outcome(115, false, true, false) == RoundResult.Outcome.AI_WINS,
@@ -1176,12 +1180,12 @@ func _test_round_rules() -> void:
 	)
 	_check_bool(
 		"115 percent with the secret resolves perfect win",
-		rules.resolve_outcome(115, false, true, true) == RoundResult.Outcome.PERFECT_WIN,
+		rules.resolve_outcome(115, false, true, true, false, false, 8) == RoundResult.Outcome.PERFECT_WIN,
 		true
 	)
 	_check_bool(
 		"100 percent return resolves ordinary win",
-		rules.resolve_outcome(100, false, true, true) == RoundResult.Outcome.AI_WINS,
+		rules.resolve_outcome(100, false, true, false) == RoundResult.Outcome.AI_WINS,
 		true
 	)
 	_check_bool(
@@ -1457,38 +1461,47 @@ func _test_capture_and_sandbox_entry_same_physics_step() -> void:
 
 
 func _test_perfect_win_controlled_catalog() -> void:
-	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
-	var device: Device = await _prepare_round_at_device(round)
-	var definition: DeviceDefinition = device.definition.duplicate(true) as DeviceDefinition
-	var secret: SabotageAction = load("res://game/content/sabotages/dial_up.tres") as SabotageAction
-	definition.sabotages.append(secret)
-	device.definition = definition
-	_final_hunt_durations.clear()
-	round.final_hunt_started.connect(_record_final_hunt_started)
-	_perform_all_sabotages(round, device)
-	_check_bool("two ordinary actions plus the secret suffice", device.get_completed_sabotage_count() == 3, true)
-	_check_bool("controlled catalog reaches 115 percent", round.get_anger() == AngerMeter.MAX_VALUE, true)
-	_check_bool("115 percent alone does not finish the Round", round.round_result == null, true)
-	_check_bool("115 percent does not restart Final Hunt", _final_hunt_durations.size() == 1, true)
-	_check_bool("115 percent preserves the running countdown", round.round_clock.final_hunt_seconds_remaining < 25.0, true)
-	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
-	var sandbox_exit: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
-	agent.global_position = sandbox_exit.global_position
-	await _wait_physics_frames(2)
-	_check_bool("voluntary return at 115 percent is accepted", round.request_interaction(), true)
-	_check_bool(
-		"secret plus 115 percent resolves PERFECT_WIN",
-		round.round_result != null and round.round_result.outcome == RoundResult.Outcome.PERFECT_WIN,
-		true
-	)
-	var result_screen: ResultScreen = round.get_node("Interface/ResultScreen") as ResultScreen
-	_check_bool(
-		"perfect victory presents its distinct result",
-		result_screen.visible
-			and (result_screen.get_node("CenterPanel/Contents/TitleLabel") as Label).text == "PERFECT WIN",
-		true
-	)
-	await _round_cleanup(round)
+	for count: int in [7, 8]:
+		var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+		root.add_child(round)
+		_check_bool("victory catalog activates", await _wait_for_round_active(round), true)
+		round.set_physics_process(false)
+		var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+		var house: House = round.get_node("House") as House
+		var exit_target: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+		_configure_stationary_developer(round.get_node("Actors/Developer") as Developer)
+		agent.global_position = exit_target.global_position
+		await _wait_physics_frames(2)
+		_check_bool("catalog escapes Sandbox", round.request_interaction(), true)
+		for device: Device in house.get_devices():
+			if device.target_id == &"television" and count == 7:
+				continue
+			var action: SabotageAction = device.get_next_sabotage()
+			if action != null and action.kind == SabotageAction.Kind.ORDINARY:
+				agent.global_position = device.global_position
+				await _wait_physics_frames(2)
+				Input.action_press(&"interact")
+				_check_bool("ordinary action begins", agent.begin_sabotage(device, action), true)
+				round._advance_sabotage(action.duration)
+				_check_bool("ordinary action recorded", device.get_ordinary_sabotage_count(true) == 1, true)
+				Input.action_release(&"interact")
+		var router: Device = house.get_node("InteractionTargets/Router") as Device
+		_check_bool("release catalog unlocks secret", router.is_secret_available(), true)
+		agent.global_position = router.global_position
+		await _wait_physics_frames(2)
+		Input.action_press(&"interact")
+		_check_bool("router action begins", agent.begin_sabotage(router, router.get_next_sabotage()), true)
+		round._advance_sabotage(1.5)
+		Input.action_release(&"interact")
+		_check_bool("secret outside Sandbox grants no victory", round.round_result == null, true)
+		_check_bool("secret cannot add anger twice", not router.complete_sabotage(&"dial_up") and round.get_anger() == 115, true)
+		agent.global_position = exit_target.global_position
+		await _wait_physics_frames(2)
+		_check_bool("voluntary return accepted", round.request_interaction(), true)
+		var expected: RoundResult.Outcome = RoundResult.Outcome.PERFECT_WIN if count == 8 else RoundResult.Outcome.SECRET_WIN
+		_check_bool("catalog count selects victory", round.round_result != null and round.round_result.outcome == expected, true)
+		_check_bool("result keeps real ordinary count", round.round_result != null and round.round_result.completed_sabotages_count == count, true)
+		await _round_cleanup(round)
 
 
 func _test_anger_meter() -> void:
@@ -4042,13 +4055,15 @@ func _test_all_result_presentations() -> void:
 		RoundResult.Outcome.AGENT_CAPTURED,
 		RoundResult.Outcome.EMERGENCY_CONTAINMENT,
 		RoundResult.Outcome.SESSION_EXPIRED,
+		RoundResult.Outcome.SECRET_WIN,
 	]
 	var expected_titles: Array[String] = [
 		"AI WINS",
-		"PERFECT WIN",
+		"PERFECT WIN!",
 		"AGENT CAPTURED",
 		"EMERGENCY CONTAINMENT",
 		"SESSION EXPIRED",
+		"SECRET WIN!",
 	]
 	var expected_badges: Array[String] = [
 		"VICTORY",
@@ -4056,6 +4071,7 @@ func _test_all_result_presentations() -> void:
 		"DEVELOPER WINS",
 		"LOCKDOWN",
 		"TIME'S UP",
+		"CLASSIFIED MISCHIEF",
 	]
 	var accent_colors: Array[Color] = []
 	var expected_win_messages: Array[String] = [
@@ -4064,10 +4080,10 @@ func _test_all_result_presentations() -> void:
 	]
 	var portraits: Array[Texture2D] = []
 	var subtitles: Array[String] = []
-	var anger_values: Array[int] = [100, 115, 35, 100, 60]
-	var sabotage_counts: Array[int] = [6, 8, 2, 7, 4]
+	var anger_values: Array[int] = [100, 115, 35, 100, 60, 115]
+	var sabotage_counts: Array[int] = [7, 8, 2, 7, 4, 7]
 	for index: int in range(outcomes.size()):
-		result_screen.present(RoundResult.new(outcomes[index], anger_values[index], sabotage_counts[index], 123.4, index == 1))
+		result_screen.present(RoundResult.new(outcomes[index], anger_values[index], sabotage_counts[index], 123.4, index in [1, 5]))
 		var portrait: Texture2D = (result_screen.get_node("CenterPanel/Contents/Portrait") as TextureRect).texture
 		_check_bool("each outcome has its own character illustration", portrait != null and not portraits.has(portrait), true)
 		portraits.append(portrait)
@@ -4077,7 +4093,7 @@ func _test_all_result_presentations() -> void:
 		_check_bool("result shows the supplied anger", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Anger/Value").text == "%d%%" % anger_values[index], true)
 		_check_bool("result shows the supplied ordinary sabotage count", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value").text == str(sabotage_counts[index]), true)
 		_check_bool("result formats elapsed time without showing a countdown", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Time/Value").text == "2:03.4", true)
-		_check_bool("secret marker follows supplied result and resets on the next outcome", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Secret").visible == (index == 1), true)
+		_check_bool("secret marker follows supplied result and resets on the next outcome", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Secret").visible == (index in [1, 5]), true)
 		var restart: Button = result_screen.get_node("CenterPanel/Contents/Actions/RestartButton") as Button
 		var menu: Button = result_screen.get_node("CenterPanel/Contents/Actions/MainMenuButton") as Button
 		_check_bool("Play Again is focused and both actions are immediately enabled", restart.has_focus() and not restart.disabled and not menu.disabled, true)
@@ -4094,7 +4110,9 @@ func _test_all_result_presentations() -> void:
 		var accent_color: Color = title_label.get_theme_color("font_color")
 		_check_bool("each outcome has a distinct visual accent", not accent_colors.has(accent_color), true)
 		accent_colors.append(accent_color)
-		if index < expected_win_messages.size():
+		if index == 5:
+			_check_bool("secret win message matches GDD", message_label.text == "Secret executed. Nothing to see here.", true)
+		elif index < expected_win_messages.size():
 			_check_bool("win message matches GDD", message_label.text == expected_win_messages[index], true)
 		else:
 			_check_bool(
@@ -5059,7 +5077,7 @@ func _test_audio_events() -> void:
 	_check_bool("Mimic warning uses SFX bus", (device.get_node("WarningPlayer") as AudioStreamPlayer2D).bus == &"SFX", true)
 	_check_bool("Sandbox warning uses SFX bus", (round.get_node("House/Sandbox/WarningPlayer") as AudioStreamPlayer2D).bus == &"SFX", true)
 	await _round_cleanup(round)
-	for outcome: RoundResult.Outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.AGENT_CAPTURED, RoundResult.Outcome.EMERGENCY_CONTAINMENT, RoundResult.Outcome.SESSION_EXPIRED]:
+	for outcome: RoundResult.Outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.SECRET_WIN, RoundResult.Outcome.AGENT_CAPTURED, RoundResult.Outcome.EMERGENCY_CONTAINMENT, RoundResult.Outcome.SESSION_EXPIRED]:
 		round = ROUND_SCENE.instantiate() as RoundController
 		root.add_child(round)
 		round.set_physics_process(false)
@@ -5069,7 +5087,7 @@ func _test_audio_events() -> void:
 		round.phase = RoundController.Phase.RESOLVING
 		round._complete_result_presentation()
 		round._complete_result_presentation()
-		var expected: AudioController.Cue = AudioController.Cue.WIN if outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN] else AudioController.Cue.LOSS
+		var expected: AudioController.Cue = AudioController.Cue.WIN if outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.SECRET_WIN] else AudioController.Cue.LOSS
 		_check_bool("each result emits exactly one matching cue", cues == [expected], true)
 		await _round_cleanup(round)
 
@@ -5125,7 +5143,7 @@ func _test_m5_final_hunt_pause() -> void:
 
 
 func _test_m5_outcome_reset() -> void:
-	for outcome: RoundResult.Outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.AGENT_CAPTURED, RoundResult.Outcome.EMERGENCY_CONTAINMENT, RoundResult.Outcome.SESSION_EXPIRED]:
+	for outcome: RoundResult.Outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.SECRET_WIN, RoundResult.Outcome.AGENT_CAPTURED, RoundResult.Outcome.EMERGENCY_CONTAINMENT, RoundResult.Outcome.SESSION_EXPIRED]:
 		for through_menu: bool in [false, true]:
 			var app: App = APP_SCENE.instantiate() as App
 			_isolate_app_audio(app)
@@ -5229,6 +5247,94 @@ func _test_m5_balance_routes() -> void:
 	await _round_cleanup(round)
 
 
+func _test_perfect_win_order_matrix() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("order matrix round activates", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var balance: GameBalance = house.balance
+	var ordinary: Array[SabotageAction] = []
+	var secret: SabotageAction
+	var router: Device
+	var sandbox: InteractionTarget = house.get_node("InteractionTargets/SandboxExitTarget") as InteractionTarget
+	for device: Device in house.get_devices():
+		if device.target_id == &"router":
+			router = device
+		for action: SabotageAction in device.definition.sabotages:
+			if action.kind == SabotageAction.Kind.SECRET:
+				secret = action
+			else:
+				ordinary.append(action)
+	_check_bool("release catalog has eight ordinary actions and router secret", ordinary.size() == 8 and secret != null and router != null, true)
+	if ordinary.size() != 8 or secret == null or router == null:
+		await _round_cleanup(round)
+		return
+	var seven_at_threshold: int = 0
+	for omitted: SabotageAction in ordinary:
+		var meter: AngerMeter = AngerMeter.new()
+		meter.balance = balance
+		var clock: RoundClock = RoundClock.new()
+		clock.configure(balance)
+		clock.start_round()
+		var starts: int = 0
+		for action: SabotageAction in ordinary:
+			if action == omitted:
+				continue
+			if meter.add_anger(action.anger_gain):
+				starts += int(clock.start_final_hunt())
+		if meter.value == balance.win_threshold:
+			seven_at_threshold += 1
+			_check_bool("seven excluding %s start hunt once" % omitted.action_id, starts == 1, true)
+			_check_bool("seven excluding %s accept secret" % omitted.action_id, meter.add_secret_bonus(secret.anger_gain), true)
+			var rules: RoundRules = RoundRules.new()
+			rules.balance = balance
+			_check_bool("seven excluding %s permit secret return" % omitted.action_id, rules.resolve_outcome(meter.value, false, true, meter.secret_completed, false, false, 7) == RoundResult.Outcome.SECRET_WIN, true)
+			_check_bool("seven excluding %s cap after secret" % omitted.action_id, not meter.add_secret_bonus(secret.anger_gain) and not meter.add_anger(omitted.anger_gain) and meter.value == balance.max_anger, true)
+		else:
+			_check_bool("seven excluding database remain below threshold", omitted.action_id == &"drop_database" and meter.value == 95 and starts == 0, true)
+			_check_bool("secret stays locked below threshold", not meter.add_secret_bonus(secret.anger_gain), true)
+			_check_bool("eighth database starts hunt", meter.add_anger(omitted.anger_gain) and clock.start_final_hunt(), true)
+			_check_bool("eighth database then permits secret", meter.add_secret_bonus(secret.anger_gain) and meter.value == balance.max_anger, true)
+	_check_bool("exactly seven seven-action combinations reach threshold", seven_at_threshold == 7, true)
+	var by_id: Dictionary[StringName, SabotageAction] = {}
+	for action: SabotageAction in ordinary:
+		by_id[action.action_id] = action
+	var orders: Array[Array] = [
+		[&"drop_database", &"break_build", &"disco_lights", &"max_volume", &"vacuum_rampage", &"midnight_alarm", &"brew_endless_coffee", &"ghost_tv"],
+		[&"break_build", &"disco_lights", &"max_volume", &"vacuum_rampage", &"midnight_alarm", &"brew_endless_coffee", &"ghost_tv", &"drop_database"],
+	]
+	for order_index: int in orders.size():
+		var meter: AngerMeter = AngerMeter.new()
+		meter.balance = balance
+		var first_hunt_action: int = 0
+		for action_index: int in orders[order_index].size():
+			var action_id: StringName = orders[order_index][action_index]
+			if not by_id.has(action_id):
+				continue
+			if meter.add_anger(by_id[action_id].anger_gain):
+				first_hunt_action = action_index + 1
+		_check_bool("order %d starts hunt at expected action" % order_index, first_hunt_action == (7 if order_index == 0 else 8), true)
+		_check_bool("order %d ordinary actions remain capped" % order_index, meter.value == balance.win_threshold, true)
+	var navigation: NavigationRegion2D = house.get_node("NavigationRegion2D") as NavigationRegion2D
+	var path: PackedVector2Array = NavigationServer2D.map_get_path(navigation.get_navigation_map(), router.global_position, sandbox.global_position, true)
+	var distance: float = 0.0
+	for index: int in range(1, path.size()):
+		distance += path[index - 1].distance_to(path[index])
+	_check_bool("router to Sandbox has a navigation path", path.size() > 1, true)
+	_check_bool("router secret and direct return fit hunt without NPC", secret.duration + distance / balance.agent_speed < balance.final_hunt_duration_seconds, true)
+	for device: Device in house.get_devices():
+		if device == router:
+			continue
+		var to_router: PackedVector2Array = NavigationServer2D.map_get_path(navigation.get_navigation_map(), device.global_position, router.global_position, true)
+		var approach_distance: float = 0.0
+		for index: int in range(1, to_router.size()):
+			approach_distance += to_router[index - 1].distance_to(to_router[index])
+		_check_bool("%s to Router has navigation path" % device.target_id, to_router.size() > 1, true)
+		_check_bool("%s to Router to Sandbox fits ideal hunt" % device.target_id, to_router.size() > 1 and (approach_distance + distance) / balance.agent_speed + secret.duration < balance.final_hunt_duration_seconds, true)
+	await _round_cleanup(round)
+
+
 func _check_m5_resource_directory(path: String) -> void:
 	for file: String in DirAccess.get_files_at(path):
 		if file.get_extension() in ["tscn", "tres"]:
@@ -5304,11 +5410,17 @@ func _test_secret_router() -> void:
 	round.request_mimic()
 	round.advance_gameplay(4.0)
 	_check_bool("completed secret stops periodic cues", cues.count(AudioController.Cue.SECRET) == cue_count, true)
+	for device: Device in (round.get_node("House") as House).get_devices():
+		if round._get_completed_sabotage_count() >= 7:
+			break
+		var action: SabotageAction = device.get_next_sabotage()
+		if action != null and action.kind == SabotageAction.Kind.ORDINARY:
+			device.complete_sabotage(action.action_id)
 	var sandbox: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
 	agent.global_position = sandbox.global_position
 	await _wait_physics_frames(2)
 	round.request_interaction()
-	_check_bool("real router secret and voluntary return yield PERFECT_WIN", round.round_result != null and round.round_result.outcome == RoundResult.Outcome.PERFECT_WIN and round.round_result.secret_completed, true)
+	_check_bool("real router secret and voluntary return yield SECRET_WIN", round.round_result != null and round.round_result.outcome == RoundResult.Outcome.SECRET_WIN and round.round_result.secret_completed, true)
 	await _round_cleanup(round)
 
 	for session_deadline: bool in [false, true]:

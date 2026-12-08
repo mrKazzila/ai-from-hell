@@ -12,7 +12,7 @@ func _initialize() -> void:
 	character_only = "--character" in OS.get_cmdline_user_args()
 	results_only = "--results" in OS.get_cmdline_user_args()
 	if results_only:
-		capture_directory = "res://build/pol-c-review/screenshots"
+		capture_directory = "res://build/secret-perfect-review/screenshots"
 	if character_only:
 		capture_directory = "res://build/pol-c-character-review/screenshots"
 	call_deferred("_run")
@@ -51,11 +51,11 @@ func _run() -> void:
 			await process_frame
 		var result: ResultScreen = load("res://game/round/result_screen.tscn").instantiate() as ResultScreen
 		root.add_child(result)
-		for outcome: int in range(1, 6):
-			var anger_values: Array[int] = [100, 115, 35, 100, 60]
-			var sabotage_counts: Array[int] = [6, 8, 2, 7, 4]
-			var elapsed_values: Array[float] = [123.4, 158.7, 42.6, 145.0, 360.0]
-			var result_data: RoundResult = RoundResult.new(outcome as RoundResult.Outcome, anger_values[outcome - 1], sabotage_counts[outcome - 1], elapsed_values[outcome - 1], outcome == 2)
+		for outcome: int in range(1, 7):
+			var anger_values: Array[int] = [100, 115, 35, 100, 60, 115]
+			var sabotage_counts: Array[int] = [7, 8, 2, 7, 4, 7]
+			var elapsed_values: Array[float] = [123.4, 158.7, 42.6, 145.0, 360.0, 151.2]
+			var result_data: RoundResult = RoundResult.new(outcome as RoundResult.Outcome, anger_values[outcome - 1], sabotage_counts[outcome - 1], elapsed_values[outcome - 1], outcome in [2, 6])
 			result.present(result_data)
 			await _inspect(result, "result_%s" % RoundResult.Outcome.keys()[outcome].to_lower(), resolution)
 		result.queue_free()

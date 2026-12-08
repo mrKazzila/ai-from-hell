@@ -10,7 +10,8 @@ func resolve_outcome(
 	sandbox_entry_confirmed: bool,
 	secret_completed: bool,
 	session_expired: bool = false,
-	final_hunt_expired: bool = false
+	final_hunt_expired: bool = false,
+	completed_sabotages_count: int = 0
 ) -> RoundResult.Outcome:
 	if session_expired:
 		return RoundResult.Outcome.SESSION_EXPIRED
@@ -21,5 +22,11 @@ func resolve_outcome(
 	if not sandbox_entry_confirmed or anger < balance.win_threshold:
 		return RoundResult.Outcome.NONE
 	if anger >= balance.max_anger and secret_completed:
-		return RoundResult.Outcome.PERFECT_WIN
-	return RoundResult.Outcome.AI_WINS
+		if completed_sabotages_count == 8:
+			return RoundResult.Outcome.PERFECT_WIN
+		if completed_sabotages_count == 7:
+			return RoundResult.Outcome.SECRET_WIN
+		return RoundResult.Outcome.NONE
+	if not secret_completed:
+		return RoundResult.Outcome.AI_WINS
+	return RoundResult.Outcome.NONE

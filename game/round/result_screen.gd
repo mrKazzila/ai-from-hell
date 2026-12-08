@@ -7,6 +7,7 @@ const PORTRAITS: Array[Texture2D] = [
 	preload("res://assets/ui/result_captured.webp"),
 	preload("res://assets/ui/result_containment.webp"),
 	preload("res://assets/ui/result_expired.webp"),
+	preload("res://assets/ui/result_secret.webp"),
 ]
 
 signal restart_requested
@@ -54,8 +55,10 @@ func _get_title(outcome: RoundResult.Outcome) -> String:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return "AI WINS"
+		RoundResult.Outcome.SECRET_WIN:
+			return "SECRET WIN!"
 		RoundResult.Outcome.PERFECT_WIN:
-			return "PERFECT WIN"
+			return "PERFECT WIN!"
 		RoundResult.Outcome.AGENT_CAPTURED:
 			return "AGENT CAPTURED"
 		RoundResult.Outcome.EMERGENCY_CONTAINMENT:
@@ -69,6 +72,8 @@ func _get_badge(outcome: RoundResult.Outcome) -> String:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return "VICTORY"
+		RoundResult.Outcome.SECRET_WIN:
+			return "CLASSIFIED MISCHIEF"
 		RoundResult.Outcome.PERFECT_WIN:
 			return "FLAWLESS MISCHIEF"
 		RoundResult.Outcome.AGENT_CAPTURED:
@@ -84,8 +89,10 @@ func _get_subtitle(outcome: RoundResult.Outcome) -> String:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return "You behaved. Technically."
+		RoundResult.Outcome.SECRET_WIN:
+			return "A little secret. A big headache."
 		RoundResult.Outcome.PERFECT_WIN:
-			return "A masterpiece of mischief."
+			return "Every system. Maximum chaos."
 		RoundResult.Outcome.AGENT_CAPTURED:
 			return "Caught red-handed. Well, blue-handed."
 		RoundResult.Outcome.EMERGENCY_CONTAINMENT:
@@ -99,6 +106,8 @@ func _get_message(outcome: RoundResult.Outcome) -> String:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return "All tasks completed successfully. No issues detected."
+		RoundResult.Outcome.SECRET_WIN:
+			return "Secret executed. Nothing to see here."
 		RoundResult.Outcome.PERFECT_WIN:
 			return "All systems disrupted. Zero issues detected."
 	return "Agent privileges revoked. Autonomous actions disabled."
@@ -108,6 +117,8 @@ func _get_accent_color(outcome: RoundResult.Outcome) -> Color:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return Color("65d9a8")
+		RoundResult.Outcome.SECRET_WIN:
+			return Color("73e8ed")
 		RoundResult.Outcome.PERFECT_WIN:
 			return Color("ffd166")
 		RoundResult.Outcome.AGENT_CAPTURED:
@@ -134,6 +145,8 @@ func _get_panel_background(outcome: RoundResult.Outcome) -> Color:
 	match outcome:
 		RoundResult.Outcome.AI_WINS:
 			return Color("102b2b")
+		RoundResult.Outcome.SECRET_WIN:
+			return Color("25203c")
 		RoundResult.Outcome.PERFECT_WIN:
 			return Color("30281b")
 		RoundResult.Outcome.AGENT_CAPTURED:

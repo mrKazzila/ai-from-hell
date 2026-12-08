@@ -388,7 +388,8 @@ func _enter_sandbox() -> bool:
 		true,
 		anger_meter.secret_completed,
 		round_clock.is_session_expired(),
-		round_clock.is_final_hunt_expired()
+		round_clock.is_final_hunt_expired(),
+		_get_completed_sabotage_count()
 	)
 	if outcome == RoundResult.Outcome.NONE:
 		_sandbox.begin_visit()
@@ -568,7 +569,7 @@ func _complete_result_presentation() -> void:
 		return
 	phase = Phase.FINISHED
 	round_finished.emit(round_result)
-	var won: bool = round_result.outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN]
+	var won: bool = round_result.outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.SECRET_WIN]
 	audio_cue_requested.emit(AudioController.Cue.WIN if won else AudioController.Cue.LOSS)
 
 
