@@ -379,6 +379,7 @@ theme_type_variation = &"HudButton"
 layout_mode = 2
 custom_minimum_size = Vector2(0, 30)
 text = "Fullscreen"
+action_mode = 0
 focus_mode = 0
 
 [node name="AudioButton" type="Button" parent="Utilities"]

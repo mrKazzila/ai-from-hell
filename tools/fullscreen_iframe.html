@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Fullscreen iframe regression</title>
+<style>body { margin: 0; background: #222; color: white; } iframe { width: 960px; height: 540px; border: 0; }</style>
+<p>Cross-origin fullscreen test. <a href="index.html" target="_blank" rel="noopener">Open standalone</a></p>
+<iframe title="AI from Hell" allow="fullscreen" allowfullscreen></iframe>
+<script>
+// Copy next to the Web export. Serve on 127.0.0.1 to test a different origin.
+const game = new URL('index.html', location.href);
+game.hostname = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+const frame = document.querySelector('iframe');
+if (new URLSearchParams(location.search).has('deny')) {
+    frame.removeAttribute('allowfullscreen');
+    frame.allow = "fullscreen 'none'";
+}
+frame.src = game.href;
+</script>
+</html>

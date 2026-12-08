@@ -35,6 +35,7 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("Fullscreen requests once on mouse press", Callable(self, "_test_fullscreen_input"))
 	await _run_test("Developer thought bubbles follow context and yield to danger", Callable(self, "_test_developer_thoughts"))
 	await _run_test("ambient devices preserve live perception and damage", Callable(self, "_test_ambient_devices"))
 	await _run_test("ambient patrol opportunities and preemption", Callable(self, "_test_developer_ambient"))
@@ -5295,6 +5296,30 @@ func _test_audio_events() -> void:
 		var expected: AudioController.Cue = AudioController.Cue.WIN if outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.SECRET_WIN] else AudioController.Cue.LOSS
 		_check_bool("each result emits exactly one matching cue", cues == [expected], true)
 		await _round_cleanup(round)
+
+
+func _test_fullscreen_input() -> void:
+	var viewport: SubViewport = SubViewport.new()
+	viewport.size = Vector2i(960, 540)
+	root.add_child(viewport)
+	var hud: RoundHUD = load("res://game/round/round_hud.tscn").instantiate()
+	viewport.add_child(hud)
+	await process_frame
+	await process_frame
+	var requests: Array[int] = [0]
+	hud.fullscreen_requested.connect(func() -> void: requests[0] += 1)
+	var button: Button = hud.get_node("Utilities/FullscreenButton")
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.position = button.get_global_rect().get_center()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	viewport.push_input(event, true)
+	_check_bool("fullscreen is requested synchronously on press", requests[0] == 1, true)
+	event.pressed = false
+	viewport.push_input(event, true)
+	_check_bool("release does not toggle fullscreen a second time", requests[0] == 1, true)
+	viewport.queue_free()
+	await process_frame
 
 
 func _test_hud_layout_clearance() -> void:
