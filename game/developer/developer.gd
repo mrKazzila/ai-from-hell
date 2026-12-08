@@ -38,6 +38,26 @@ var difficulty_profile: DifficultyProfile
 var _visual_animation_elapsed_seconds: float = 0.0
 
 
+func _ready() -> void:
+	brain.ambient_finished.connect(_on_ambient_finished)
+
+
+func _on_ambient_finished() -> void:
+	_has_navigation_target = false
+	_emotions.set_activity(DeveloperBrain.Activity.NONE)
+
+
+func _nearby_ambient_devices() -> Dictionary[StringName, Vector2]:
+	var points: Dictionary[StringName, Vector2] = {}
+	for id: StringName in [&"coffee_machine", &"television", &"smart_speaker"]:
+		var device: Device = _devices_by_id.get(id)
+		if is_instance_valid(device) and not device.needs_repair():
+			var point: Vector2 = device.get_inspection_position()
+			if global_position.distance_to(point) <= 200.0:
+				points[id] = point
+	return points
+
+
 func start_at(
 	work_position: Vector2,
 	patrol_points: Array[Marker2D],
@@ -128,6 +148,9 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 	if was_detected != _perception.detection_confirmed:
 		_present_detection(_perception.detection_confirmed)
 
+	var ambient_device: Device = _devices_by_id.get(brain.ambient_device_id)
+	if not brain.ambient_device_id.is_empty() and (not is_instance_valid(ambient_device) or ambient_device.needs_repair()):
+		brain.cancel_ambient()
 	var target_position: Vector2 = brain.choose_task(delta)
 	var previous_state: DeveloperBrain.State = brain.state
 	var task_changed: bool = state_at_step_start != brain.state
@@ -137,8 +160,17 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 	var investigating_last_known: bool = brain.is_investigating_last_known_position()
 	if navigation_status == NavigationStatus.REACHED:
 		brain.reach_target()
+		if previous_state == DeveloperBrain.State.PATROL and brain.state == DeveloperBrain.State.PATROL and not _perception.target_visible:
+			brain.try_ambient(global_position, _nearby_ambient_devices())
+		elif brain.ambient_at_target:
+			if is_instance_valid(ambient_device):
+				facing_direction = global_position.direction_to(ambient_device.global_position)
+				_update_direction_marker()
+			_emotions.set_activity(brain.activity)
 		if previous_state == DeveloperBrain.State.CHASE or investigating_last_known:
 			_clear_detection()
+	elif navigation_status == NavigationStatus.UNAVAILABLE and brain.state == DeveloperBrain.State.AMBIENT:
+		brain.cancel_ambient()
 	elif navigation_status == NavigationStatus.UNREACHABLE:
 		brain.skip_unreachable_target()
 		if previous_state == DeveloperBrain.State.CHASE or investigating_last_known:

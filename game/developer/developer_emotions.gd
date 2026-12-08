@@ -12,6 +12,8 @@ const TIER_NAMES: Array[String] = ["CALM", "ANNOYED", "SUSPICIOUS", "FURIOUS", "
 
 var tier: DifficultyProfile.Tier = DifficultyProfile.Tier.CALM
 var reaction: Reaction = Reaction.NONE
+var activity: DeveloperBrain.Activity = DeveloperBrain.Activity.NONE
+var _sip_seconds: float = 0.0
 var _remaining_seconds: float = 0.0
 
 
@@ -32,7 +34,20 @@ func react(value: Reaction) -> void:
 	queue_redraw()
 
 
+func set_activity(value: DeveloperBrain.Activity) -> void:
+	if activity == value:
+		return
+	activity = value
+	_sip_seconds = 1.4 if value == DeveloperBrain.Activity.COFFEE_BREAK else 0.0
+	queue_redraw()
+
+
 func advance(delta: float) -> void:
+	if _sip_seconds > 0.0:
+		var before: int = ceili(_sip_seconds * 4.0)
+		_sip_seconds = maxf(0.0, _sip_seconds - maxf(delta, 0.0))
+		if before != ceili(_sip_seconds * 4.0):
+			queue_redraw()
 	if reaction == Reaction.NONE:
 		return
 	var previous_frame: int = ceili(_remaining_seconds * 12.0)
@@ -89,5 +104,19 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, lift))
 	var caption: String = get_caption() if reaction != Reaction.NONE else TIER_NAMES[tier]
 	var font: Font = ThemeDB.fallback_font
+	if activity != DeveloperBrain.Activity.NONE and reaction == Reaction.NONE:
+		match activity:
+			DeveloperBrain.Activity.COFFEE_BREAK:
+				var hand_y: float = 2 if _sip_seconds > 0.4 else 6
+				draw_rect(Rect2(7, hand_y, 7, 6), Color("f5dabd"))
+				draw_rect(Rect2(14, hand_y + 1, 3, 3), Color("f5dabd"), false, 1)
+				draw_line(Vector2(8, hand_y), Vector2(13, hand_y), Color("644030"), 1)
+			DeveloperBrain.Activity.TV_BREAK:
+				draw_circle(Vector2(11, -9), 2.5, color)
+				draw_line(Vector2(13, -9), Vector2(13, -17), color, 2)
+				draw_line(Vector2(13, -17), Vector2(17, -15), color, 2)
+			DeveloperBrain.Activity.THINKING:
+				for x: int in range(3):
+					draw_circle(Vector2(8 + x * 4, -13), 1.4, color)
 	var width: float = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	draw_string(font, Vector2(-width * 0.5, -47), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)

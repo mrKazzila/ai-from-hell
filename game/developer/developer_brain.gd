@@ -1,7 +1,19 @@
 extends RefCounted
 class_name DeveloperBrain
 
-enum State { WORK, PATROL, INVESTIGATE, INSPECT, CHASE, CAPTURE, REPAIR }
+enum State { WORK, PATROL, INVESTIGATE, INSPECT, CHASE, CAPTURE, REPAIR, AMBIENT }
+enum Activity { NONE, COFFEE_BREAK, TV_BREAK, THINKING }
+
+signal ambient_finished
+
+var activity: Activity = Activity.NONE
+var ambient_device_id: StringName
+var ambient_at_target: bool = false
+var ambient_cooldown: float = 0.0
+var ambient_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _last_activity: Activity = Activity.NONE
+var _ambient_remaining: float = 0.0
+var _next_patrol_target: Vector2
 
 var state: State = State.WORK
 var current_target_position: Vector2
@@ -30,6 +42,10 @@ func start(
 	work_position: Vector2, patrol_points: Array[Vector2], difficulty_profile: DifficultyProfile,
 	initial_patrol_delay_seconds: float = INF
 ) -> void:
+	cancel_ambient()
+	ambient_rng.randomize()
+	ambient_cooldown = 0.0
+	_last_activity = Activity.NONE
 	_difficulty_profile = difficulty_profile
 	_work_position = work_position
 	_patrol_points.clear()
@@ -53,6 +69,9 @@ func start(
 
 func set_profile(difficulty_profile: DifficultyProfile) -> void:
 	_difficulty_profile = difficulty_profile
+	if difficulty_profile != null and (difficulty_profile.tier >= DifficultyProfile.Tier.SUSPICIOUS
+			or (activity == Activity.TV_BREAK and difficulty_profile.tier != DifficultyProfile.Tier.CALM)):
+		cancel_ambient()
 	if (
 		_difficulty_profile != null
 		and _difficulty_profile.is_berserk()
@@ -97,6 +116,7 @@ func submit_event(
 	if source_id.is_empty() or state == State.CAPTURE:
 		return false
 
+	cancel_ambient()
 	var assigned_sequence: int = event_sequence
 	if assigned_sequence <= 0:
 		assigned_sequence = reserve_event_sequence()
@@ -139,6 +159,11 @@ func reserve_event_sequence() -> int:
 
 
 func choose_task(delta: float) -> Vector2:
+	ambient_cooldown = maxf(0.0, ambient_cooldown - maxf(delta, 0.0))
+	if state == State.AMBIENT and ambient_at_target:
+		_ambient_remaining -= maxf(delta, 0.0)
+		if _ambient_remaining <= 0.0:
+			cancel_ambient()
 	if state == State.WORK and _difficulty_profile != null:
 		if _difficulty_profile.is_berserk() and not _patrol_points.is_empty():
 			_start_patrol()
@@ -153,6 +178,51 @@ func choose_task(delta: float) -> Vector2:
 			_start_patrol()
 
 	return current_target_position
+
+
+# Called once after advancing past a successfully reached patrol waypoint.
+func try_ambient(position: Vector2, device_points: Dictionary[StringName, Vector2]) -> void:
+	if state != State.PATROL or ambient_cooldown > 0.0 or _difficulty_profile == null:
+		return
+	if _difficulty_profile.tier >= DifficultyProfile.Tier.SUSPICIOUS or ambient_rng.randf() >= 0.35:
+		return
+	var choices: Array[Activity] = [Activity.THINKING]
+	if device_points.has(&"coffee_machine"):
+		choices.append(Activity.COFFEE_BREAK)
+	var media: Array[StringName] = []
+	for id: StringName in [&"television", &"smart_speaker"]:
+		if device_points.has(id):
+			media.append(id)
+	if not media.is_empty() and _difficulty_profile.tier == DifficultyProfile.Tier.CALM:
+		choices.append(Activity.TV_BREAK)
+	if choices.size() > 1:
+		choices.erase(_last_activity)
+	activity = choices[ambient_rng.randi_range(0, choices.size() - 1)]
+	_last_activity = activity
+	_next_patrol_target = current_target_position
+	state = State.AMBIENT
+	var minimum: float = 2.0
+	match activity:
+		Activity.COFFEE_BREAK:
+			ambient_device_id = &"coffee_machine"
+			minimum = 4.0
+		Activity.TV_BREAK:
+			ambient_device_id = media[ambient_rng.randi_range(0, media.size() - 1)]
+			minimum = 3.0
+	_ambient_remaining = ambient_rng.randf_range(minimum, minimum + 2.0)
+	ambient_cooldown = ambient_rng.randf_range(25.0, 40.0)
+	current_target_position = device_points.get(ambient_device_id, position)
+
+
+func cancel_ambient() -> void:
+	if state != State.AMBIENT:
+		return
+	state = State.PATROL
+	current_target_position = _next_patrol_target
+	activity = Activity.NONE
+	ambient_device_id = &""
+	ambient_at_target = false
+	ambient_finished.emit()
 
 
 func reach_target() -> void:
@@ -244,6 +314,7 @@ func finish_repair() -> void:
 
 
 func begin_capture_return(return_position: Vector2) -> void:
+	cancel_ambient()
 	state = State.CAPTURE
 	_returning_to_work = false
 	_clear_events()
@@ -262,7 +333,12 @@ func get_move_speed() -> float:
 
 
 func _complete_target(reached: bool) -> void:
-	if state == State.INVESTIGATE:
+	if state == State.AMBIENT:
+		if reached:
+			ambient_at_target = true
+		else:
+			cancel_ambient()
+	elif state == State.INVESTIGATE:
 		if reached and _current_event != null and _current_event.requires_inspection():
 			state = State.INSPECT
 		else:
@@ -297,6 +373,7 @@ func _leave_chase() -> void:
 
 
 func _enter_chase(target_position: Vector2) -> void:
+	cancel_ambient()
 	if state != State.CHASE:
 		_discard_stale_search_events()
 		if _current_event != null:

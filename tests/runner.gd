@@ -35,6 +35,9 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("Developer thought bubbles follow context and yield to danger", Callable(self, "_test_developer_thoughts"))
+	await _run_test("ambient devices preserve live perception and damage", Callable(self, "_test_ambient_devices"))
+	await _run_test("ambient patrol opportunities and preemption", Callable(self, "_test_developer_ambient"))
 	await _run_test("M5-02 release routes and Final Hunt return budget", Callable(self, "_test_m5_balance_routes"))
 	await _run_test("perfect win sabotage order matrix", Callable(self, "_test_perfect_win_order_matrix"))
 	await _run_test("POL-D transitions, optional audio and pause lifecycle", Callable(self, "_test_pol_d_presentation"))
@@ -588,6 +591,81 @@ func _test_shuffled_patrol() -> void:
 	_check_bool("empty route remains safe", brain.state == DeveloperBrain.State.WORK, true)
 
 
+func _test_developer_thoughts() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate()
+	root.add_child(round)
+	await _wait_for_round_active(round)
+	round.set_physics_process(false)
+	round.set_process(false)
+	var npc: Developer = round.get_node("Actors/Developer")
+	var bubble: DeveloperThought = round.get_node("Interface/DeveloperThought")
+	var camera: RoomCamera = round.get_node("Camera2D")
+	camera.configure(npc)
+	var frame: Rect2 = camera.config.world_frame
+	bubble.rng.seed = 32
+	var recent: Array[String] = []
+	var initial_target: Vector2 = npc.brain.current_target_position
+	var ambient_seed_state: int = npc.brain.ambient_rng.state
+	for index: int in range(24):
+		bubble.advance(20.0, npc, frame, Rect2(), true)
+		_check_bool("Work thought appears without ambient", bubble.visible and not bubble.text.is_empty(), true)
+		_check_bool("five recent lines excluded", recent.has(bubble.text), false)
+		recent.append(bubble.text)
+		if recent.size() > 5:
+			recent.pop_front()
+		_check_bool("thought layout inside world frame", frame.encloses(bubble.get_rect()), true)
+		_check_bool("interval in range", bubble._until_next >= 12 and bubble._until_next <= 20, true)
+		bubble.advance(1.99, npc, frame, Rect2(), true)
+		_check_bool("readable for at least two seconds", bubble.visible, true)
+		bubble.advance(1.02, npc, frame, Rect2(), true)
+		_check_bool("line expires by three seconds", bubble.visible or not bubble.text.is_empty(), false)
+	var anchor: Vector2 = npc.get_global_transform_with_canvas().origin
+	var edge_frame: Rect2 = Rect2(anchor - Vector2(25, 26), Vector2(260, 140))
+	bubble.advance(20.0, npc, edge_frame, Rect2(), true)
+	_check_bool("top corner uses space below NPC", bubble.visible and edge_frame.encloses(bubble.get_rect()) and bubble.position.y > anchor.y, true)
+	var shown: Array[String] = bubble._recent.duplicate()
+	bubble.advance(20.0, npc, edge_frame, edge_frame, true)
+	_check_bool("device UI has priority without consuming history", not bubble.visible and bubble._recent == shown, true)
+	_check_vector("thoughts preserve navigation target", npc.brain.current_target_position, initial_target)
+	_check_bool("thoughts preserve activity RNG", ambient_seed_state == npc.brain.ambient_rng.state, true)
+	npc.brain.choose_task(20)
+	round._process(20)
+	_check_bool("Patrol thought appears through Round", bubble.visible and npc.brain.state == DeveloperBrain.State.PATROL, true)
+	npc.brain.observe(true, true, Vector2.RIGHT)
+	round._process(0)
+	_check_bool("Chase interrupts a visible line", bubble.visible, false)
+	round._process(20)
+	_check_bool("no new line during Chase", bubble.visible, false)
+	npc.brain.start(npc.global_position, [], npc.difficulty_profile)
+	round.phase = RoundController.Phase.FINAL_HUNT
+	round._process(20)
+	_check_bool("Final Hunt suppresses even an idle NPC", bubble.visible, false)
+	round.phase = RoundController.Phase.ACTIVE
+	for anger: int in [0, 25, 50, 75]:
+		npc.set_difficulty_profile(round._house.balance.get_difficulty_profile(anger))
+		npc.get_node("Emotions").advance(1.0)
+		round._process(20)
+		var tier: DifficultyProfile.Tier = npc.difficulty_profile.tier
+		var expected: Array = DeveloperThought.WORK + DeveloperThought.GENERAL
+		if tier == DifficultyProfile.Tier.FURIOUS:
+			expected = DeveloperThought.FURIOUS
+		elif tier >= DifficultyProfile.Tier.ANNOYED:
+			expected = DeveloperThought.GRUMBLE + DeveloperThought.GENERAL
+		_check_bool("line fits anger tier %d" % tier, bubble.visible and expected.has(bubble.text), true)
+	for activity: DeveloperBrain.Activity in [DeveloperBrain.Activity.THINKING, DeveloperBrain.Activity.COFFEE_BREAK, DeveloperBrain.Activity.TV_BREAK]:
+		var expected: Array = DeveloperThought.DEBUG
+		if activity == DeveloperBrain.Activity.COFFEE_BREAK:
+			expected = DeveloperThought.COFFEE
+		elif activity == DeveloperBrain.Activity.TV_BREAK:
+			expected = DeveloperThought.MEDIA
+		var pool: Array = DeveloperThought.lines_for(DeveloperBrain.State.AMBIENT, activity, DifficultyProfile.Tier.CALM)
+		_check_bool("break draws from matching lines", pool == expected + DeveloperThought.GENERAL, true)
+	npc.get_node("Emotions").react(DeveloperEmotions.Reaction.DETECTED)
+	round._process(0)
+	_check_bool("detection reaction immediately clears thought", bubble.visible, false)
+	await _round_cleanup(round)
+
+
 func _test_developer_emotions() -> void:
 	var emotions: DeveloperEmotions = DeveloperEmotions.new()
 	root.add_child(emotions)
@@ -666,12 +744,141 @@ func _test_developer_initial_patrol() -> void:
 	await process_frame
 
 
+func _test_ambient_devices() -> void:
+	for device_name: String in ["CoffeeMachine", "Television"]:
+		# Each interruption starts at the same open-floor sight line. A damage
+		# investigation can already move the NPC during its first step.
+		for interrupt: String in ["damage", "vision"]:
+			var round: RoundController = ROUND_SCENE.instantiate()
+			root.add_child(round)
+			await _wait_for_round_active(round)
+			round.set_physics_process(false)
+			var npc: Developer = round.get_node("Actors/Developer")
+			var agent: AIAgent = round.get_node("Actors/AIAgent")
+			var device: Device = round.get_node("House/InteractionTargets/" + device_name)
+			var emotions: DeveloperEmotions = npc.get_node("Emotions")
+			# Use open floor to isolate the perception cone from furniture geometry.
+			npc.global_position = Vector2(100, 100)
+			device.global_position = Vector2(140, 100)
+			var points: Dictionary[StringName, Vector2] = {}
+			points[device.target_id] = npc.global_position
+			npc.brain.start(npc.global_position, [Vector2(224, 112)], npc.difficulty_profile, 0)
+			npc.brain.choose_task(0)
+			npc.brain.ambient_rng.seed = 19
+			for attempt: int in range(60):
+				npc.brain.try_ambient(npc.global_position, points)
+				if npc.brain.ambient_device_id == device.target_id:
+					break
+				npc.brain.cancel_ambient()
+				npc.brain.choose_task(40.0)
+			round.advance_gameplay(0.01)
+			_check_bool(device_name + " arrives and presents activity", npc.brain.ambient_at_target and emotions.activity != DeveloperBrain.Activity.NONE, true)
+			if interrupt == "damage":
+				device.complete_sabotage(device.get_next_sabotage().action_id)
+				round.advance_gameplay(0.01)
+				_check_bool("damage immediately ends " + device_name, emotions.activity == DeveloperBrain.Activity.NONE and device.needs_repair(), true)
+				device.finish_repair()
+			else:
+				agent.location_state = AIAgent.LocationState.FREE
+				agent.global_position = Vector2(128, 100)
+				round.advance_gameplay(npc.difficulty_profile.detection_duration)
+				_check_bool("visible AI interrupts " + device_name, npc.brain.state == DeveloperBrain.State.CHASE and emotions.activity == DeveloperBrain.Activity.NONE, true)
+			var expected_count: int = 1 if interrupt == "damage" else 0
+			_check_bool("only explicit sabotage changes device progress", device.get_completed_sabotage_count() == expected_count and round.get_anger() == 0 and round.round_result == null, true)
+			await _round_cleanup(round)
+
+
+func _test_developer_ambient() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	await _wait_for_round_active(round)
+	round.set_physics_process(false)
+	var npc: Developer = round.get_node("Actors/Developer")
+	var house: House = round.get_node("House")
+	var coffee: Device = house.get_node("InteractionTargets/CoffeeMachine")
+	npc.global_position = coffee.get_inspection_position()
+	var points: Dictionary[StringName, Vector2] = npc._nearby_ambient_devices()
+	_check_bool("kitchen offers working coffee and speaker", points.has(&"coffee_machine") and points.has(&"smart_speaker"), true)
+	var brain: DeveloperBrain = npc.brain
+	var resume: Vector2 = Vector2(704, 160)
+	var seen: Dictionary = {}
+	var skips: int = 0
+	for seed_value: int in range(120):
+		brain.start(Vector2.ZERO, [resume], npc.difficulty_profile, 0.0)
+		brain.choose_task(0.0)
+		brain.ambient_rng.seed = seed_value
+		brain.try_ambient(npc.global_position, points)
+		if brain.activity == DeveloperBrain.Activity.NONE:
+			skips += 1
+			continue
+		seen[brain.activity] = true
+		_check_bool("cooldown starts with activity", brain.ambient_cooldown >= 25 and brain.ambient_cooldown <= 40, true)
+		var selected: DeveloperBrain.Activity = brain.activity
+		brain.try_ambient(npc.global_position, points)
+		brain.choose_task(12.0)
+		_check_bool("walk does not consume dwell or reroll", brain.activity == selected and not brain.ambient_at_target, true)
+		if seed_value % 2 == 0:
+			brain.reach_target()
+			npc.get_node("Emotions").set_activity(selected)
+		match seed_value % 5:
+			0:
+				brain.observe(true, true, Vector2.LEFT)
+				_check_bool("vision preempts ambient", brain.state == DeveloperBrain.State.CHASE, true)
+				brain.known_sandbox_entry()
+			1:
+				brain.investigate_device(&"router", Vector2.ONE)
+				brain.reach_target()
+				_check_bool("witnessed entry reaches Inspect", brain.state == DeveloperBrain.State.INSPECT, true)
+			2:
+				brain.begin_capture_return(Vector2.ZERO)
+				_check_bool("capture preempts ambient", brain.state == DeveloperBrain.State.CAPTURE, true)
+			3:
+				brain.set_profile(house.balance.get_difficulty_profile(100))
+				_check_bool("Final Hunt resumes patrol", brain.state == DeveloperBrain.State.PATROL, true)
+			4:
+				if brain.ambient_at_target:
+					var minimum: float = 4 if selected == DeveloperBrain.Activity.COFFEE_BREAK else 3 if selected == DeveloperBrain.Activity.TV_BREAK else 2
+					brain.choose_task(minimum - 0.01)
+					_check_bool("activity lasts its minimum dwell", brain.activity == selected, true)
+					brain.choose_task(2.02)
+				else:
+					brain.skip_unreachable_target()
+				_check_vector("completion or blocked path restores patrol", brain.current_target_position, resume)
+		_check_bool("ambient visuals and state clear", brain.activity == DeveloperBrain.Activity.NONE and npc.get_node("Emotions").activity == DeveloperBrain.Activity.NONE, true)
+		if brain.state == DeveloperBrain.State.PATROL and seed_value % 5 != 3:
+			brain.try_ambient(npc.global_position, points)
+			_check_bool("cooldown rejects immediate retry", brain.activity == DeveloperBrain.Activity.NONE, true)
+			brain.choose_task(40.0)
+			for attempt: int in range(100):
+				brain.try_ambient(npc.global_position, points)
+				if brain.activity != DeveloperBrain.Activity.NONE:
+					break
+			_check_bool("fresh opportunity selects another type", brain.activity != DeveloperBrain.Activity.NONE and brain.activity != selected, true)
+	_check_bool("fixed seeds cover all types and declined opportunities", seen.size() == 3 and skips > 0, true)
+	_check_bool("ambient preserves round and device progress", round.get_anger() == 0 and round.round_result == null and coffee.get_completed_sabotage_count() == 0, true)
+	coffee.complete_sabotage(coffee.get_next_sabotage().action_id)
+	_check_bool("broken machine excluded", npc._nearby_ambient_devices().has(&"coffee_machine"), false)
+	for anger: int in [25, 50, 75, 100]:
+		brain.start(Vector2.ZERO, [resume], house.balance.get_difficulty_profile(anger), 0.0)
+		brain.choose_task(0.0)
+		brain.ambient_rng.seed = 123
+		for attempt: int in range(50):
+			brain.try_ambient(Vector2.ZERO, points)
+		if anger == 25:
+			_check_bool("Annoyed allows coffee or thinking", brain.activity in [DeveloperBrain.Activity.COFFEE_BREAK, DeveloperBrain.Activity.THINKING], true)
+		else:
+			_check_bool("high tiers forbid ambient", brain.state == DeveloperBrain.State.PATROL, true)
+	await _round_cleanup(round)
+
+
 func _test_developer_patrol_route() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
 	_check_bool("patrol setup waits for the active Round", await _wait_for_round_active(round), true)
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	# This fixture measures the uninterrupted baseline route.
+	developer.brain.ambient_cooldown = INF
 	var house: House = round.get_node("House") as House
 	var navigation_agent: NavigationAgent2D = developer.get_node("NavigationAgent2D") as NavigationAgent2D
 	var patrol_points: Array[Marker2D] = house.get_patrol_points()

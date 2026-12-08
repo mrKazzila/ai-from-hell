@@ -28,6 +28,8 @@ enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 @onready var _pause_menu: PauseMenu = $Interface/PauseMenu
 @onready var _result_screen: ResultScreen = $Interface/ResultScreen
 @onready var _tutorial: Tutorial = $Interface/Tutorial
+@onready var _camera: RoomCamera = $Camera2D
+@onready var _thought: DeveloperThought = $Interface/DeveloperThought
 @onready var _device_caption: DeviceCaption = $Interface/DeviceCaption
 
 var phase: Phase = Phase.READY
@@ -44,7 +46,7 @@ var _round_initialized: bool = false
 var _last_audio_reaction: DeveloperEmotions.Reaction = DeveloperEmotions.Reaction.NONE
 
 func _ready() -> void:
-	_device_caption.camera = $Camera2D
+	_device_caption.camera = _camera
 	_device_caption.agent = _agent
 	_device_caption.developer = _developer
 	final_hunt_started.connect(_house.start_final_hunt_presentation)
@@ -64,8 +66,8 @@ func _ready() -> void:
 	for device: Device in _house.get_devices():
 		device.inspection_requested.connect(_on_device_inspection_requested.bind(device))
 	start_round()
-	($Camera2D as RoomCamera).configure(_agent)
-	($Interface/CameraOverlay as CameraOverlay).configure($Camera2D as RoomCamera, _developer)
+	_camera.configure(_agent)
+	($Interface/CameraOverlay as CameraOverlay).configure(_camera, _developer)
 
 
 func start_round() -> void:
@@ -114,7 +116,13 @@ func _try_activate_round() -> bool:
 	return true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var mimic: Device = _agent.current_mimic_device
+	var safe: bool = phase == Phase.ACTIVE and not _detected and not _sandbox.is_warning_active()
+	if mimic != null and (mimic.is_mimic_warning_active() or mimic.is_suspicion_warning_active()):
+		safe = false
+	var reserved: Rect2 = _device_caption.get_rect() if _device_caption.visible else Rect2()
+	_thought.advance(delta, _developer, _camera.config.world_frame, reserved, safe)
 	if phase == Phase.FINISHED and Input.is_action_just_pressed(&"restart"):
 		restart_requested.emit()
 
@@ -132,6 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func request_pause() -> bool:
 	if not _is_gameplay_active() or get_tree().paused:
 		return false
+	_thought.dismiss()
 	_pause_menu.show()
 	get_tree().paused = true
 	_owns_pause = true
@@ -512,6 +521,8 @@ func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = fa
 		return
 
 	phase = Phase.RESOLVING
+	_thought.dismiss()
+	_developer.brain.cancel_ambient()
 	_device_caption.present(null, "", "")
 	_cancel_sabotage()
 	round_clock.stop()

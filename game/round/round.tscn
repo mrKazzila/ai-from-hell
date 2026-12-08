@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://game/round/round.gd" id="1_round"]
 [ext_resource type="PackedScene" path="res://game/house/house.tscn" id="2_house"]
@@ -13,6 +13,8 @@
 [ext_resource type="Resource" path="res://game/config/experimental_camera.tres" id="10_camera_config"]
 [ext_resource type="Script" path="res://game/camera/camera_overlay.gd" id="11_overlay"]
 [ext_resource type="Script" path="res://game/interaction/device_caption.gd" id="12_caption"]
+
+[ext_resource type="Script" path="res://game/developer/developer_thought.gd" id="13_thought"]
 
 [node name="Round" type="Node2D"]
 process_mode = 1
@@ -34,6 +36,10 @@ script = ExtResource("9_camera")
 config = ExtResource("10_camera_config")
 
 [node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="DeveloperThought" type="Label" parent="Interface"]
+visible = false
+script = ExtResource("13_thought")
 
 [node name="DeviceCaption" type="PanelContainer" parent="Interface"]
 mouse_filter = 2
