@@ -1,105 +1,107 @@
 # AI from Hell — Developer Ambient Activities
 
+[Original in Russian](DEVELOPER_AMBIENT_ACTIVITIES.ru.md)
+
 **ID:** `M5-03-FB-01`
-**Источник:** отзыв по итогам External Playtesting (`M5-03`)
-**Тип:** согласованное UX/game-feel улучшение, **не** технический багфикс
-**Статус:** `DONE`
-**Внедрение:** отдельная небольшая итерация до финальной стабилизации `M5-04`; не переоткрывать `POL-D`
+**Source:** Feedback from External Playtesting (`M5-03`)
+**Type:** Approved UX and game-feel improvement. Technical bug fixes are out of scope.
+**Status:** `DONE`
+**Implementation:** A small separate iteration before `M5-04` final stabilization. Keep `POL-D` closed.
 
-## 1. Проблема
+## 1. Problem
 
-Сейчас Developer преимущественно сидит за компьютером или ходит по маршруту патрулирования. С точки зрения механики он функционирует, но воспринимается как охранник, а не как разработчик, живущий в доме. Из-за этого слабее читаются характер NPC, юмор и реакция на проделки AI.
+The Developer mostly sits at the computer or follows a patrol route. This works mechanically, but he comes across as a guard instead of a developer who lives in the house. That makes his character, the humor, and his reactions to AI's antics less apparent.
 
-## 2. Цель и критерий успеха
+## 2. Goal and success criteria
 
-Создать 2–3 короткие, наблюдаемые бытовые активности и небольшие контекстные мысли/ворчание, чтобы NPC казался живее, **без изменения основного игрового цикла**.
+Add 2–3 short, observable everyday activities and brief contextual thoughts or grumbles. Make the NPC feel more alive while **preserving the core gameplay loop**.
 
-Игрок должен хотя бы иногда видеть, что Developer самостоятельно занимается своими делами, и понимать его намерения по перемещению и короткой анимации. При этом NPC остаётся опасным: он может заметить AI и немедленно переключиться на реакцию.
+Players should sometimes see the Developer going about his own business and understand his intent from movement and a short animation. The NPC remains dangerous and can spot AI and react immediately.
 
-### Не входит в задачу
+### Out of scope
 
-- Новые диверсии, ремонт устройств, новая экономика гнева или наград.
-- Изменение радиусов обнаружения, скорости, баланса, таймеров, маршрутов для целей преследования.
-- Полноценная симуляция потребностей (сон, голод, расписание по часам).
-- Новые исходы игры, изменения `SECRET WIN` / `PERFECT WIN`.
-- Переработка главного меню и экранов результатов.
+- New sabotages, device repairs, or changes to anger and rewards.
+- Changes to detection ranges, speed, balance, timers, or pursuit routes.
+- A full needs simulation for sleep, hunger, or time-of-day schedules.
+- New outcomes or changes to `SECRET WIN` / `PERFECT WIN`.
+- Redesigns of Main Menu or the result screens.
 
-## 3. Три активности
+## 3. Three activities
 
-| ID | Активность | Где | Базовая длительность **на месте** | Анимация/сигнал | Условие |
+| ID | Activity | Where | Base duration **on site** | Animation / cue | Condition |
 |---|---|---|---|---|---|
-| `COFFEE_BREAK` | Сделать/выпить кофе | Kitchen, кофемашина | **4–6 с** | Пауза у машины, кружка/пар, короткое довольное или усталое выражение | Устройство доступно для бытового использования, точка достижима |
-| `TV_BREAK` | Посмотреть TV / послушать музыку | Living Room, телевизор **или** колонка | **3–5 с** | Поворот к устройству, короткая расслабленная поза/нота | Выбранное устройство доступно, точка достижима |
-| `THINKING` | Задуматься над сложной задачей | У рабочего места либо в подходящей точке патруля | **2–4 с** | Поза раздумья, `…` или короткая мысль/ворчание | Нет более приоритетных событий |
+| `COFFEE_BREAK` | Make or drink coffee | Kitchen, Coffee Machine | **4–6 s** | Pause at the machine, mug or steam, brief satisfied or tired expression | Device available for everyday use and destination reachable |
+| `TV_BREAK` | Watch TV or listen to music | Living Room, Television **or** Smart Speaker | **3–5 s** | Turn toward the device, a brief relaxed pose or a musical note | Selected device available and destination reachable |
+| `THINKING` | Think through a hard problem | Workstation or a suitable patrol point | **2–4 s** | Thinking pose, `…`, or a short thought or grumble | No higher-priority events |
 
-**Важно:** длительность не включает физическое перемещение NPC до устройства. Нельзя мгновенно телепортировать Developer к сцене активности. Если путь недоступен или перемещение явно ухудшает существующий патруль, пропустить попытку и вернуться к штатной логике.
+**Important:** The duration excludes travel to the device. The Developer must walk to the activity. Skip the attempt and resume ordinary behavior if the path is unavailable or travel clearly disrupts the existing patrol.
 
-`TV_BREAK` — **один тип** активности с двумя возможными объектами. Не требуется вводить отдельные сложные системы просмотра и прослушивания.
+`TV_BREAK` is **one activity type** with two possible targets. No separate complex systems for watching and listening are needed.
 
-### Пример коротких мыслей (оригинальные реплики)
+### Sample short thoughts (original lines)
 
 - Calm: `"One more fix..."`, `"Coffee first."`, `"Looks fine to me."`
 - Annoyed: `"Why is this failing?"`, `"It worked yesterday..."`, `"Where are my logs?"`
 - Thinking: `"Race condition?"`, `"Maybe the cache..."`, `"One more test."`
 
-Тексты — примеры, а не обязательный диалог. Короткие облачка должны быть читаемы на фактическом зуме камеры и не перекрывать подсказки игрока.
+These lines illustrate the tone. Short bubbles must remain readable at the actual camera zoom and clear of player prompts.
 
-## 4. Правила поведения
+## 4. Behavior rules
 
-### Приоритеты
+### Priorities
 
-**Capture / Chase / Final Hunt > Investigate / Inspect > Ambient Activity > обычный Patrol/Work.**
+**Capture / Chase / Final Hunt > Investigate / Inspect > Ambient Activity > ordinary Patrol/Work.**
 
-На практике ambient-активность разрешена **только** при отсутствии цели/события более высокого приоритета. Проверки обнаружения и реакций не отключаются во время действий. При появлении тревоги NPC обязан прервать активность, убрать визуальные элементы и продолжить существующую FSM без задержки.
+Ambient activity is available **only** when no higher-priority target or event is pending. Detection and reactions remain active during activities. On alert, the NPC must immediately cancel the activity, clear its visuals, and continue the existing FSM.
 
-Не создавать отдельную независимую FSM, которая конкурирует с основной. Предпочтительна маленькая компонента/планировщик, интегрированный с существующей логикой NPC. Конкретную структуру выбрать после изучения реального кода.
+Use a small component or scheduler integrated with the existing NPC behavior to avoid a competing independent FSM. Choose the exact structure after inspecting the code.
 
-### Контекст настроения
+### Mood context
 
-| Состояние/настроение | Ambient-поведение |
+| State/mood | Ambient behavior |
 |---|---|
-| Спокоен (`Calm`) | Все три активности допустимы |
-| Раздражён (`Annoyed`) | Кофе и короткое обдумывание допустимы; TV реже или пропущен |
-| Подозревает / ищет AI (`Suspicious` или активный Investigate) | Бытовые активности не запускаются; никаких пауз, мешающих расследованию |
-| Ярость (`Furious`, `Berserk`) | Бытовые активности не запускаются; эмоции можно показывать существующей системой |
-| `Final Hunt`, `Chase`, `Capture` | Строго запрещены; активность сразу прерывается |
+| Calm (`Calm`) | All three activities allowed |
+| Annoyed (`Annoyed`) | Coffee and brief Thinking remain available. TV is less frequent or skipped |
+| Suspicious or searching for AI (`Suspicious` or active Investigate) | Do not start activities or pause an investigation |
+| Fury (`Furious`, `Berserk`) | Do not start activities. Emotions can appear through the existing system |
+| `Final Hunt`, `Chase`, `Capture` | Activities forbidden and canceled immediately |
 
-Не вводить новые игровые состояния гнева, если в коде используются другие названия: сопоставить с существующими.
+Map these moods to the existing states if code names differ. Keep the existing set of anger states.
 
-### Управляемая случайность
+### Controlled randomness
 
-Предлагаемые **стартовые** параметры (после playtest их можно корректировать только с отдельным согласованием):
+Proposed **starting** settings. Changes after playtesting require separate approval.
 
-- Проверять возможность активности **на безопасном переходе** между точками Patrol/Work, а не каждый кадр.
-- Вероятность выбрать активность при подходящей возможности: **30–40%**.
-- Глобальный cooldown между стартами активностей: **25–40 с** (разброс, не фиксированный ритм).
-- Не повторять один тип активности два раза подряд, если есть другие подходящие варианты.
-- Не запускать одновременно более одной активности.
-- Если устройства/точки недоступны, пропускать без повторных попыток каждый кадр.
-- В тестах можно использовать управляемый RNG seed или подменяемый генератор; в игре поведение не должно быть абсолютно предсказуемым.
+- Check activity eligibility at a **safe transition** between Patrol/Work waypoints, avoiding per-frame checks.
+- Probability of choosing an activity at an eligible opportunity: **30–40%**.
+- Global cooldown between activity starts: **25–40 s**, with variation to avoid a fixed rhythm.
+- Avoid repeating the same activity type twice in a row when other eligible options exist.
+- Run at most one activity at a time.
+- Skip unavailable devices or destinations without retrying every frame.
+- Use a controlled RNG seed or replaceable generator in tests. Real play should retain variation.
 
-Это не требование «точно раз в N секунд». У NPC могут быть длинные промежутки без бытовых действий; приоритет gameplay выше разнообразия.
+The rule allows long gaps between activities. Gameplay takes priority over variety.
 
-### Связь с интерактивными устройствами
+### Interaction with devices
 
-- Если кофемашина/TV/колонка саботированы, **не воспроизводить** беззаботную бытовую анимацию на неисправном устройстве.
-- Если уже существует реакция на саботаж (Inspect/Investigate), допустимо использовать **имеющийся** механизм приоритета; не дублировать реакцию и не начислять повторно гнев.
-- Новые бытовые действия не должны считать устройство посещённым игроком, выполнять диверсии, сбрасывать прогресс или менять игровые флаги.
+- If the Coffee Machine, TV, or speaker was sabotaged, skip relaxed ambient animations on the broken device.
+- If the game already reacts to sabotage through Inspect/Investigate, use that priority mechanism without duplicating the reaction or awarding anger again.
+- Ambient actions must not mark a device as visited by the player, perform sabotage, reset progress, or change gameplay flags.
 
-## 5. Визуал и звук
+## 5. Visuals and audio
 
-- Сохранить каноничный образ Developer: волосы, очки, **оранжево-коричневая одежда**, узнаваемый силуэт во всех анимациях.
-- Минимальные позы (поворот, наклон, работа с кружкой, задумчивое выражение) предпочтительнее тяжёлых новых систем анимации.
-- Thought bubble — лёгкая, небольшая, кратковременная и отличимая от сигналов обнаружения AI. Не показывать мысли непрерывно на протяжении всей активности.
-- Повторить визуальный язык существующего HUD/главного меню, не копировать случайные внешние ассеты.
-- Звук — только при наличии соответствующего lightweight-ресурса; добавить настройку громкости/выключение через существующий Audio UI. Не вводить обязательные озвученные реплики.
-- В Web версии не допускать увеличения количества постоянных процессов и дорогих эффектов.
+- Preserve the Developer's canonical hair, glasses, **orange-brown clothes**, and identifiable silhouette across animations.
+- Favor small poses, such as a turn, lean, mug gesture, or thoughtful expression.
+- Keep thought bubbles light, small, brief, and distinct from AI detection cues. Avoid showing a thought throughout an entire activity.
+- Use the visual language of the existing HUD and Main Menu, without copying unrelated outside assets.
+- Add sound only if a suitable lightweight asset is available, with volume and mute through the existing Audio UI. Voice lines are optional.
+- Keep the count of persistent Web processes and expensive effects from increasing.
 
-## 6. Предлагаемый технический контракт
+## 6. Proposed technical contract
 
-**Адаптировать к существующей архитектуре после инспекции кода, не создавать классы буквально ради документа.**
+**Inspect the existing architecture first and adapt this outline to it.**
 
-Условный поток:
+Example flow:
 
 ```mermaid
 flowchart TD
@@ -119,112 +121,112 @@ flowchart TD
   G --> A
 ```
 
-Если выбранная активность — `THINKING`, стадия перехода к устройству может отсутствовать.
+With `THINKING` selected, movement toward a device can be skipped.
 
-Для всех промежуточных стадий (выбор, движение к цели, анимация, завершение) гарантировать корректное прерывание; никакие await/timer не должны вернуть управление устаревшей активности после перехода в Chase/Final Hunt. При необходимости использовать cancellation token / generation id.
+Support cancellation at every intermediate phase: selection, travel, animation, and completion. No await or timer should resume a stale activity after switching into Chase or Final Hunt. A cancellation token or generation ID can be used if necessary.
 
-## 7. Риски и как их ограничить
+## 7. Risks and mitigations
 
-1. **Изменение stealth-баланса.** Дополнительные переходы между комнатами и паузы создают новые окна для диверсий. Ограничить частоту и длительность; отдельно сравнить обычный патруль с включённым ambient.
-2. **Несправедливое обнаружение.** Не телепортироваться, не выключать детектор при короткой анимации, не менять скорость/агро.
-3. **Сломанная FSM.** Гарантировать cancel по тревоге и правильное восстановление Patrol/Work.
-4. **Избыточное UI.** Облачка не перекрывают HUD, подсказки, персонажа AI или сигналы тревоги; ограниченная частота и длина фраз.
-5. **Недоступные устройства.** Корректно пропускать активность без зависания и повторных path-запросов.
-6. **Ложный характер NPC.** При высоком гневе он не должен спокойно слушать музыку.
+1. **Stealth balance changes.** More room transitions and breaks create new sabotage windows. Limit their frequency and duration and compare regular patrol with ambient activity enabled.
+2. **Unfair detection.** Preserve normal movement, detection during short animations, speed, and aggro behavior.
+3. **FSM breakage.** Cancel on alert and restore Patrol/Work correctly.
+4. **UI clutter.** Keep bubbles clear of HUD, prompts, AI, and alert signals. Limit line length and frequency.
+5. **Unreachable devices.** Skip cleanly without stalling or issuing repeated path requests.
+6. **Out-of-character behavior.** The Developer should not listen to music calmly at high anger.
 
 ## 8. Acceptance Criteria
 
-- **AC-01:** в спокойном состоянии наблюдаются `COFFEE_BREAK`, `TV_BREAK` и `THINKING` при доступных условиях.
-- **AC-02:** поведение варьируется между сессиями; нет постоянного повторения одного сценария или фиксированного тайм-слота.
-- **AC-03:** NPC физически приходит к устройству, использует существующую навигацию и возвращается к штатному режиму.
-- **AC-04:** недоступные/саботированные устройства исключаются; не начисляется повторный гнев, прогресс саботажей не меняется.
-- **AC-05:** во время активности Developer сохраняет способность реагировать на AI; `Chase`, `Investigate`, `Final Hunt` и `Capture` прерывают действие без заметной задержки.
-- **AC-06:** после отмены не остаётся зависших облачков, невидимых блокировок движения, запоздалых callback и испорченных маршрутов.
-- **AC-07:** визуал соответствует каноничному персонажу и текущей стилистике; подписи не конфликтуют с HUD.
-- **AC-08:** обычная победа, `SECRET WIN`, `PERFECT WIN`, поражения, Sandbox, Mimic, таймеры и маршруты остаются корректными.
-- **AC-09:** Godot import, полный test runner, Web export и доступный browser smoke пройдены; ограничения перечислены честно.
-- **AC-10:** итоговый build можно вручную пройти с включёнными активностями; game-feel и баланс не ухудшились заметно.
+- **AC-01:** `COFFEE_BREAK`, `TV_BREAK`, and `THINKING` can be observed in the calm state when conditions allow.
+- **AC-02:** Behavior varies between sessions, without constant repetition or a fixed time slot.
+- **AC-03:** The NPC walks to the device through existing navigation and returns to ordinary behavior.
+- **AC-04:** Unavailable and sabotaged devices are excluded. Neither anger nor sabotage progress changes again.
+- **AC-05:** The Developer can react to AI during an activity. `Chase`, `Investigate`, `Final Hunt`, and `Capture` interrupt it without perceptible delay.
+- **AC-06:** Cancellation leaves no stuck bubbles, invisible movement blocks, late callbacks, or broken routes.
+- **AC-07:** Visuals follow the canonical character and current style. Labels stay clear of the HUD.
+- **AC-08:** Regular win, `SECRET WIN`, `PERFECT WIN`, losses, Sandbox, Mimic, timers, and routes still work.
+- **AC-09:** Godot import, the full test runner, Web export, and available browser smoke tests pass. State verification limits.
+- **AC-10:** The finished build is manually playable with activities enabled, without a noticeable decline in game feel or balance.
 
-## 9. Тест-план
+## 9. Test plan
 
-### Автоматизация
+### Automation
 
-- Кандидаты по состоянию (`Calm`, `Annoyed`, `Suspicious`, `Furious`, `Final Hunt`).
-- Cooldown, RNG с фиксированным seed, запрет повторов и одновременных действий.
-- Недоступный target / sabotaged device / blocked path: корректный fallback.
-- Прерывание во время: (а) выбора, (б) движения, (в) самой анимации.
-- Не остаются таймеры/сигналы от отменённой активности.
-- Не изменяются anger/sabotage/outcome и существующие приоритеты NPC.
+- State-dependent candidates for `Calm`, `Annoyed`, `Suspicious`, `Furious`, and `Final Hunt`.
+- Cooldown, fixed RNG seed, and no repeated or simultaneous activities.
+- Correct fallback for unreachable targets, sabotaged devices, and blocked paths.
+- Interruption during (a) selection, (b) movement, and (c) animation.
+- Canceled activity leaves no timers or signals.
+- Anger/sabotage/outcome and existing NPC priorities remain unchanged.
 
-### Ручной browser playtest
+### Manual browser playtest
 
-- 2–3 отдельных запуска: увидеть разные активности, а не строгую последовательность.
-- Приблизиться к Developer во время Coffee и TV: проверить реакцию и восстановление NPC.
-- Саботировать кофемашину/TV до возможной активности: проверить отказ от «бытового» использования неисправного устройства.
-- Начать Final Hunt во время или перед ambient: NPC должен немедленно переключиться.
-- Проверить плавность анимации/подсказок на реальном зуме и отсутствие неприятной просадки FPS.
-- Сравнить субъективную сложность и маршрут NPC с baseline M5-02 / M5-03.
+- In 2–3 separate starts, look for different activities without a strict sequence.
+- Approach the Developer during Coffee and TV to check his response and recovery.
+- Sabotage the Coffee Machine or TV before a possible activity and check that he skips use of the broken device.
+- Start Final Hunt during or just before ambient activity. The NPC should switch immediately.
+- Check animation and prompt smoothness at the actual zoom and look for noticeable FPS drops.
+- Compare subjective difficulty and NPC routing with the M5-02 / M5-03 baseline.
 
-## 10. Изменяемые материалы и сдача
+## 10. Artifacts and handoff
 
-Точки кода и названия файлов определить **по текущему репозиторию**, не угадывать заранее. Обновить:
+Inspect the **current repository** to identify the relevant code and filenames. Update:
 
-- Текущий `docs/ROADMAP.md` / playtest follow-up, добавив `M5-03-FB-01` только в рамках согласованного scope, если проектная конвенция это допускает.
-- `docs/DEVLOG.md` — что реально реализовано, тесты, известные ограничения.
-- Этот документ — как спецификацию в `docs/qa/DEVELOPER_AMBIENT_ACTIVITIES.md` либо в принятый в проекте каталог для design notes.
-- Автотесты и минимальные ручные QA-сценарии.
+- Current `docs/ROADMAP.md` / playtest follow-up with `M5-03-FB-01` only within the approved scope and if it follows project conventions.
+- `docs/DEVLOG.md` with actual implementation, tests, and known limitations.
+- This specification under `docs/qa/DEVELOPER_AMBIENT_ACTIVITIES.md` or the project's established design notes directory.
+- Automated tests and minimal manual QA scenarios.
 
-**Сдать на REVIEW:** diff и список файлов; демонстрационные screenshots / короткие recordings для трёх действий, если доступно; число проверок; browser build; честный список непроверенного; ожидаемые изменения баланса и рекомендации.
+**Handoff for REVIEW:** Diff and file list, illustrative screenshots or short recordings of all three activities if available, number of checks, browser build, open verification items, expected balance effects, and recommendations.
 
-Не выполнять commit без разрешения. **Не начинать M5-04/M5-05 автоматически.** Финальное принятие — за автором игры.
+Commits require permission. **Wait for approval to start M5-04/M5-05.** The project owner decides final acceptance.
 
-## 11. Реализация
+## 11. Implementation
 
-В игровой FSM добавлено состояние `AMBIENT`. Developer передаёт Brain координаты исправных устройств в пределах 200 мировых пикселей от достигнутой точки патруля. Близость ограничивает выбор цели, движение идёт по существующей навигационной карте. Кофе, TV/музыка и обдумывание имеют равный вес среди доступных типов после исключения предыдущего типа при наличии альтернативы. При Annoyed музыка и TV исключаются. Попытка на подходящей точке имеет шанс 35%, интервал между началами ограничен снизу случайным cooldown 25–40 с. Длительности на месте соответствуют §3.
+The gameplay FSM adds `AMBIENT`. Developer passes Brain the coordinates of functioning devices within 200 world pixels of the reached patrol waypoint. Proximity limits target selection, and movement uses the existing navigation map. Coffee, TV/music, and Thinking have equal weights among eligible types after excluding the previous type if there is an alternative. Annoyed excludes music and TV. An attempt at an eligible waypoint has a 35% chance. A random 25–40 s cooldown sets the minimum interval between starts. On-site durations follow §3.
 
-Достигнув устройства, Developer поворачивается к нему. В руке видна чашка либо рядом с головой появляется нота; обдумывание обозначается многоточием. После визуальной приёмки реплики вынесены в отдельную подпись рядом с NPC. Условия и интервалы показа описаны в §12. Реакция опасности имеет приоритет. Завершение, тревога, смена уровня угрозы и окончание раунда снимают активность. Следующая точка исходного патруля сохраняется. Таймеры используют игровой шаг.
+After reaching a device, the Developer turns to face it. A mug appears in his hand or a note appears near his head. An ellipsis indicates Thinking. After visual review, spoken thoughts moved into a separate label next to the NPC. §12 documents conditions and display intervals. Threat reactions have priority. Completion, alerts, threat-tier changes, and round end clear the activity. The original next patrol point is saved. Timers use the gameplay step.
 
-### Сравнение маршрутов
+### Route comparison
 
-Три пары прогонов по 360 игровых секунд. В каждой паре одна карта, одинаковый seed патруля, Calm и AI в Sandbox. В контрольном прогоне попытки отключены через cooldown тестовой фикстуры. Последние два столбца показывают суммарное время NPC в радиусе 100 px от Work PC.
+Three pairs of runs with 360 seconds of game time each. Each pair uses one map, the same patrol seed, Calm, and AI inside the Sandbox. A test-fixture cooldown disables attempts in the control run. The last two columns report total time the NPC spent within 100 px of Work PC.
 
-| Seed патруля | Активностей | Подходы, с | Действия на месте, с | У ПК без активностей, с | У ПК с активностями, с |
+| Patrol seed | Activities | Travel time, s | On-site time, s | Near PC without activities, s | Near PC with activities, s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 11 | 7 | 1,0 | 22,5 | 175,1 | 163,6 |
-| 12 | 7 | 1,6 | 22,2 | 174,3 | 170,6 |
-| 13 | 6 | 2,0 | 22,6 | 182,0 | 158,9 |
+| 11 | 7 | 1.0 | 22.5 | 175.1 | 163.6 |
+| 12 | 7 | 1.6 | 22.2 | 174.3 | 170.6 |
+| 13 | 6 | 2.0 | 22.6 | 182.0 | 158.9 |
 
-Во всех трёх парах NPC провёл у Work PC меньше времени, разница 3,7–23,1 с за шесть минут. У игрока могут появиться дополнительные окна в кабинете. Прогоны измеряют присутствие, а фактическое время в поле зрения зависит также от стен, направления взгляда и действий игрока. Для оценки сложности нужна ручная попытка по одному маршруту в двух сборках.
+The NPC spent less time near Work PC in each pair, by 3.7–23.1 s over six minutes. This can create more opportunities for the player in the study. The runs measure presence, while actual time in view also depends on walls, facing, and player actions. To assess difficulty, manually play the same route in both builds.
 
-Нативные снимки игрового viewport 960×540 получены в двух запусках с фиксированными seed. Для съёмки камера следовала за NPC; в сборке она следует за AI. Артефакты лежат в `build/ambient-review/` под именами `COFFEE_BREAK.png`, `TV_BREAK.png` и `THINKING.png`. Сборка находится в `build/ambient-web/`. Порядок ручной приёмки приведён в [MANUAL_CHECKLIST.md](MANUAL_CHECKLIST.md#m5-03-fb-01--developer-ambient-activities).
+Native 960×540 gameplay captures came from two fixed-seed runs. The capture camera follows the NPC. In the build it follows AI. Artifacts in `build/ambient-review/` are `COFFEE_BREAK.png`, `TV_BREAK.png`, and `THINKING.png`. The build is in `build/ambient-web/`. See [MANUAL_CHECKLIST.md](MANUAL_CHECKLIST.md#m5-03-fb-01--developer-ambient-activities) for manual acceptance steps.
 
-### Проверки сборки
+### Build checks
 
-| Проверка | Результат |
+| Check | Result |
 | --- | --- |
 | Godot 4.7.2, headless import | PASS, exit 0 |
-| Полный runner | PASS, 114 групп, 2838 проверок, 0 ошибок проверок |
+| Full runner | PASS, 114 groups, 2838 checks, 0 failures |
 | Web release export | PASS, exit 0 |
-| Chrome headless, WebGL 2, 960×540 | PASS, загрузка меню и переход мышью через Play в раунд с HUD |
-| Короткая выборка кадров браузера в раунде | 42,8 вызова requestAnimationFrame/с за 4 с в headless Chrome со SwiftShader. Для оценки плавности на целевом GPU требуется ручной прогон |
-| Ручное прохождение и субъективная сложность | Ожидают приёмки |
+| Chrome headless, WebGL 2, 960×540 | PASS, menu loads and clicking Play starts a round with HUD |
+| Short browser frame sample during round | 42.8 requestAnimationFrame calls/s over 4 s in headless Chrome with SwiftShader. Smoothness on the target GPU requires manual playtesting |
+| Manual playthrough and subjective difficulty | Awaiting acceptance |
 
-Логи import, runner, export, browser smoke и парных прогонов сохранены в `build/ambient-review/`. В runner присутствует ожидаемая диагностика намеренно повреждённого файла настроек аудио. В Godot встречаются известные локальные предупреждения о регистре каталога Godot/godot.
+Import, runner, export, browser smoke, and paired-run logs are in `build/ambient-review/`. The runner includes expected diagnostics from a deliberately corrupted audio settings file. Godot can emit known local Godot/godot directory case warnings.
 
-Изменённые файлы итерации: `game/developer/developer.gd`, `game/developer/developer_brain.gd`, `game/developer/developer_emotions.gd`, `game/round/round.gd`, `tests/runner.gd`, `docs/ROADMAP.md`, `docs/DEVLOG.md`, `docs/qa/MANUAL_CHECKLIST.md` и этот документ.
+Files changed in this iteration: `game/developer/developer.gd`, `game/developer/developer_brain.gd`, `game/developer/developer_emotions.gd`, `game/round/round.gd`, `tests/runner.gd`, `docs/ROADMAP.md`, `docs/DEVLOG.md`, `docs/qa/MANUAL_CHECKLIST.md`, and this document.
 
-## 12. Повторная визуальная приёмка — Thought Bubbles
+## 12. Follow-up visual acceptance — Thought Bubbles
 
-Отдельный UI-компонент `DeveloperThought` читает состояние Developer и использует собственный генератор случайных чисел. Первая мысль возможна через 2–4 с, пока NPC ещё у Work PC. Между началами последующих реплик проходит 12–20 с при наличии безопасного места на экране. Показ длится 2–3 с и может закончиться раньше при смене контекста.
+A separate `DeveloperThought` UI component reads Developer state and uses its own random generator. The first thought can appear after 2–4 s while the NPC is still at Work PC. Subsequent lines start 12–20 s apart when there is a safe position on screen. They last 2–3 s and may disappear sooner on a context change.
 
-В одном каталоге собраны 34 английские фразы. Work и Patrol используют разные спокойные реплики. Thinking, Coffee и TV/Music получают свои варианты после прибытия к цели. При Annoyed и Suspicious появляются жалобы, при Furious — короткие эмоциональные фразы. Пять последних показанных реплик исключены из следующего выбора. Тексты предупреждений и подпись уровня угрозы по-прежнему видны независимо от мысли.
+A single catalog contains 34 English lines. Work and Patrol use different calm lines. Thinking, Coffee, and TV/Music get their own variations after arrival. Annoyed and Suspicious give complaints, and Furious gives short emotional lines. The last five lines shown are excluded from the next draw. Warnings and the threat-level label remain visible independently of thoughts.
 
-Доступность ограничена безопасными Work, Patrol и паузой на месте. Во время Chase, Capture, Investigate, Inspect, Repair, Final Hunt, разрешения исхода и предупреждений Sandbox/Mimic мысли скрыты. Пауза закрывает текущую реплику. Панель с тонкой рамкой рисуется в координатах HUD внутри области карты. При нехватке места сверху она помещается ниже NPC, уступает место подсказке устройства и сокращает слишком длинный текст многоточием.
+Thoughts are limited to safe Work, Patrol, and on-site breaks. They stay hidden during Chase, Capture, Investigate, Inspect, Repair, Final Hunt, outcome resolution, and Sandbox/Mimic warnings. Pause closes the current line. The thin-framed panel is drawn in HUD coordinates inside the map area. If room above is insufficient, it appears below the NPC, yields to device prompts, and adds an ellipsis to long text.
 
-Сборка находится в `build/thought-web/`. Из корня проекта запустить `python3 -m http.server 8042 --bind 127.0.0.1 --directory build/thought-web` и открыть <http://127.0.0.1:8042/>. Для ручной приёмки понаблюдать за началом раунда и патрулём, прочитать несколько разных реплик, затем войти в обзор NPC и проверить, что предупреждение вытеснило мысль. Повторить у границы комнаты и рядом с подсказкой взаимодействия.
+The build is in `build/thought-web/`. From the project root, run `python3 -m http.server 8042 --bind 127.0.0.1 --directory build/thought-web` and open <http://127.0.0.1:8042/>. For manual acceptance, observe the start and patrol, read several distinct lines, then enter NPC vision and confirm the warning replaces the thought. Repeat near the edge of a room and beside an interaction prompt.
 
-Снимки в `build/thought-review/Thought-Bubbles.png` собраны из четырёх кадров 960×540. Верхний ряд получен в Chrome из экспортированной игры. Нижний ряд показывает Patrol и Thinking в нативной сцене с камерой, следующей за NPC для съёмки. Сравнение читабельности с другими браузерами остаётся на ручной приёмке.
+`build/thought-review/Thought-Bubbles.png` combines four 960×540 captures. The upper row came from the exported game in Chrome. The lower row shows Patrol and Thinking in a native scene with the camera following the NPC for capture. Readability across other browsers remains for manual acceptance.
 
-Файлы этой доработки: `game/developer/developer_thought.gd` и его UID, `game/developer/developer_emotions.gd`, `game/round/round.gd`, `game/round/round.tscn`, `tests/runner.gd`, этот документ, `docs/qa/MANUAL_CHECKLIST.md` и `docs/DEVLOG.md`.
+Files changed in this refinement: `game/developer/developer_thought.gd` and its UID, `game/developer/developer_emotions.gd`, `game/round/round.gd`, `game/round/round.tscn`, `tests/runner.gd`, this document, `docs/qa/MANUAL_CHECKLIST.md`, and `docs/DEVLOG.md`.
 
-Итоговые проверки доработки: Godot 4.7.2 import и Web export — PASS. Полный runner — 115 групп, 3000 проверок, 0 FAIL. Chrome headless/WebGL 2 — PASS, четыре запуска раунда, облачка проверены на кадрах браузера. Журналы находятся в `build/thought-review/`.
+Final checks for the refinement: Godot 4.7.2 import and Web export — PASS. Full runner — 115 groups, 3000 checks, 0 FAIL. Chrome headless/WebGL 2 — PASS. Four round starts, with bubbles verified in browser captures. Logs are in `build/thought-review/`.

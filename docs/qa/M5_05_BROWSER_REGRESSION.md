@@ -1,93 +1,95 @@
-# M5-05 — Browser Compatibility и регрессия после M5-04
+# M5-05 — Browser Compatibility and post-M5-04 regression
 
-**REVIEW · 2026-12-08 · ревизия 71fb863 · macOS 27.2.1 · Godot 4.7.2.** Проверен локальный однопоточный релизный экспорт Web. Игровая ревизия включает Developer Ambient Activities и Thought Bubbles. Журналы, сценарии QA и кадры сохранены в `build/m5-05-review/`, сборка — в `build/m5-05-web/`.
+[Original in Russian](M5_05_BROWSER_REGRESSION.ru.md)
 
-## Игровая регрессия
+**REVIEW · 2026-12-08 · revision 71fb863 · macOS 27.2.1 · Godot 4.7.2.** Verified the local single-threaded Web release export. The game revision includes Developer Ambient Activities and Thought Bubbles. Logs, QA scenarios, and screenshots are in `build/m5-05-review/`, and the build is in `build/m5-05-web/`.
 
-| Проверка | Наблюдаемый результат |
+## Gameplay regression
+
+| Check | Observed result |
 |---|---|
-| Импорт, полный runner, release export | Все три команды завершились с кодом 0. Runner выполнил 115 групп и 3000 проверок, 0 FAIL. В журнале ожидаемая ошибка чтения повреждённого тестового ConfigFile и известные локальные предупреждения о регистре каталога Godot. |
-| Путь к устройству и начало действия | В двух запусках с фиксированными seed Developer дошёл по карте до кофе и TV. На кадрах достигнуты Coffee в (761,154), TV в (599,384) и Thinking на патруле в (697,160). Движение NPC и восприятие работали штатно. |
-| Прерывание и маршрут | Runner подтвердил обнаружение AI во время кофе и TV, отмену при поломке, Inspect после события, расследование слышимого шума, приоритеты Chase/Capture/Berserk и восстановление следующей точки. Пройдены проверки угла, недостижимой цели и полного маршрута до Work. В этих прогонах застреваний не обнаружено. |
-| Мысли и предупреждения | Подтверждены показ во время Work/Patrol, контекст занятия и Anger, история пяти фраз, границы экрана, уступка подсказке устройства, очистка при обнаружении и подавление во время Chase и Final Hunt. |
-| Sandbox, Mimic, Anger и поражения | Runner проверил временное укрытие, выход и повторный вход, подозрение, осмотр, однократное начисление, дедлайны и приоритет исходов. Пройдены AGENT_CAPTURED, EMERGENCY_CONTAINMENT и SESSION_EXPIRED, включая сброс раунда после результата. |
+| Import, full runner, release export | All three commands exited with code 0. The runner completed 115 groups and 3000 checks with 0 FAIL. The log contains the expected read error from a corrupted test ConfigFile and known local Godot directory case warnings. |
+| Path to device and activity start | In two runs with fixed seeds, the Developer walked across the map to get coffee and watch TV. The screenshots capture Coffee at (761,154), TV at (599,384), and Thinking on patrol at (697,160). NPC movement and perception worked as expected. |
+| Interruption and route | The runner confirmed AI detection during coffee and TV, cancellation on device malfunction, Inspect after an event, investigation of audible noise, Chase/Capture/Berserk priorities, and restoration of the next waypoint. Checks for corners, unreachable destinations, and the full route to Work passed. These runs showed no stalls. |
+| Thoughts and warnings | Confirmed display during Work/Patrol, activity and Anger context, five-phrase history, screen bounds, device prompts taking priority, clearing on detection, and suppression during Chase and Final Hunt. |
+| Sandbox, Mimic, Anger, and losses | The runner checked temporary shelter, exit and re-entry, suspicion, inspection, one-time scoring, deadlines, and outcome priority. It reached AGENT_CAPTURED, EMERGENCY_CONTAINMENT, and SESSION_EXPIRED, with round reset after each outcome. |
 
-### Проходимость с действующим NPC
+### Completion with the NPC active
 
-Три отдельных автоматических прохождения на игровой сцене, seed 1. Тестовый игрок дождался бытовой паузы Developer, передвигался с помощью InputMap вдоль путей NavigationServer, удерживал взаимодействие на устройствах и запрашивал вход в Sandbox через Round. Позиции, Anger, часы и исходы задавала игра. Для ускорения headless-воспроизведения использовался `--fixed-fps 10`; физический шаг проекта оставался 60 Hz.
+Three separate automated playthroughs ran in the gameplay scene with seed 1. The test player waited for the Developer's ambient break, moved via InputMap along NavigationServer paths, held interaction at devices, and requested Sandbox entry through Round. The game determined positions, Anger, clocks, and outcomes. `--fixed-fps 10` accelerated headless playback while the project physics rate stayed at 60 Hz.
 
-| Обычные диверсии и Router | Итог после возвращения |
+| Regular sabotages and Router | Result after returning |
 |---|---|
 | Smart Light → Alarm Clock → Television → Robot Vacuum → Smart Speaker → Coffee Machine → Server | AI WINS, 7/8, 100% |
-| Тот же маршрут, затем Router | SECRET WIN, 7/8, 115% |
-| Тот же маршрут, затем Work PC и Router | PERFECT WIN, 8/8, 115% |
+| Same route, then Router | SECRET WIN, 7/8, 115% |
+| Same route, then Work PC and Router | PERFECT WIN, 8/8, 115% |
 
-Сценарии и журналы — `pilot`, `secret`, `perfect` в каталоге прогона. Для повторения, например, запустить `godot --headless --fixed-fps 10 --path . --script res://build/m5-05-review/perfect.gd`. Это подтверждает существование проходимых маршрутов с актуальным NPC. Сложность для нового игрока отдельно не оценивалась. В нативном журнале пилота движок сообщил об ошибке чтения системных CA-сертификатов macOS. Все три локальные сессии дошли до ожидаемого исхода.
+The scenarios and logs are `pilot`, `secret`, and `perfect` in the run directory. To reproduce, for example, run `godot --headless --fixed-fps 10 --path . --script res://build/m5-05-review/perfect.gd`. These runs confirm routes are completable with the current NPC. Difficulty for a new player was not assessed separately. In the native pilot log, the engine reported an error reading the macOS system CA certificates. All three local sessions reached the expected result.
 
-## Матрица браузеров
+## Browser matrix
 
-| Сценарий | Chrome 159.0.8154.59 | Safari 27.2 | Firefox |
+| Scenario | Chrome 159.0.8154.59 | Safari 27.2 | Firefox |
 |---|---|---|---|
-| Запуск и рендеринг | PASS, консоль Godot подтвердила WebGL 2, отрисованы меню и HUD | PASS, в окне Safari отрисованы меню, карта и HUD. Строка GL-драйвера отдельно не считывалась | NOT TESTED |
-| Мышь, клавиатура и камера | PASS, Play, фокус CANVAS, движение к выходу, Esc открывает и закрывает Pause | PASS, Play, Esc, Resume, D и E, камера следует после выхода, Space включает Mimic в Router | NOT TESTED |
-| Thought Bubbles | PASS, снята реплика на игровом кадре | Отдельная реплика не подтверждена | NOT TESTED |
-| Звук после ввода | Контекст WebAudio перешёл из suspended в running, 44,1 кГц | Safari показал индикатор воспроизведения во вкладке | NOT TESTED |
-| Fullscreen из HUD | Повторная проверка в обычном браузере: PASS для standalone и разрешённого iframe, вход, кнопка выхода и Escape. Исходный fullscreenerror не воспроизведён; подробности WEB-01 ниже | Повторная проверка: вход в standalone/iframe, выход кнопкой в standalone и Escape подтверждены. Причина исходного отсутствия переключения не установлена | NOT TESTED |
-| Результат с реальными счётчиками | SESSION EXPIRED, 0%, 0 диверсий, 6:00.0. После R открыт новый Sandbox, 0/8 | AGENT CAPTURED, 0%, 0 диверсий, 1:04.5. Клавиша R открыла новый раунд с 0/8 в Sandbox | NOT TESTED |
+| Startup and rendering | PASS. The Godot console confirmed WebGL 2, and the menu and HUD rendered | PASS. The menu, map, and HUD rendered in a Safari window. No separate GL driver string was collected | NOT TESTED |
+| Mouse, keyboard, and camera | PASS. Play, CANVAS focus, movement toward exit, Esc opens and closes Pause | PASS. Play, Esc, Resume, D and E. The camera follows after exit. Space activates Mimic in the Router | NOT TESTED |
+| Thought Bubbles | PASS. A line was captured in a gameplay screenshot | No individual line confirmed | NOT TESTED |
+| Audio after input | The WebAudio context changed from suspended to running, 44.1 kHz | Safari showed the audio playback indicator in the tab | NOT TESTED |
+| Fullscreen from HUD | Retest in a regular browser window: PASS for standalone and an allowed iframe, with entry, button exit, and Escape. The original fullscreenerror did not recur. See WEB-01 below | Retest confirmed entry in standalone and iframe, button exit in standalone, and Escape exit. The cause of the original failure to switch remains unknown | NOT TESTED |
+| Result with live counters | SESSION EXPIRED, 0%, 0 sabotages, 6:00.0. R opened a new Sandbox at 0/8 | AGENT CAPTURED, 0%, 0 sabotages, 1:04.5. R started a new round at 0/8 in the Sandbox | NOT TESTED |
 
-Firefox не найден среди установленных браузеров. Safari WebDriver отклонил сессию из-за отключённого Allow Remote Automation. Основные сценарии проверены через обычное окно Safari. Слуховая оценка Music/SFX и сохранение настроек после перезагрузки браузера остаются в ручном чеклисте.
+Firefox was absent from the installed browsers. Safari WebDriver rejected the session because Allow Remote Automation was off. The main scenarios ran in a regular Safari window. Listening to Music/SFX and checking settings persistence after a browser reload remain on the manual checklist.
 
-## Производительность
+## Performance
 
-Chrome headless, SwiftShader, 960×540. За 390 секунд наблюдения в журнал попали 38 средних значений частоты requestAnimationFrame за десятисекундные окна. Минимум 22,1, медиана 39,0, максимум 43,0 вызова/с. Игрок оставался в исходном Sandbox, Developer действовал самостоятельно. Сессия дошла до штатного дедлайна 6:00 и рестарта. Кадры сохранены в `deadline.png`, `result.png` и `restart.png`. Производительность активного маршрута с Chase и Final Hunt на аппаратном GPU, длительный замер в Safari и Firefox остаются для ручной приёмки.
+Chrome headless, SwiftShader, 960×540. A 390-second observation logged 38 requestAnimationFrame rate averages over ten-second windows. Minimum 22.1, median 39.0, maximum 43.0 calls per second. The player stayed in the starting Sandbox while the Developer acted independently. The session reached the normal 6:00 deadline and restarted. Captures are saved as `deadline.png`, `result.png`, and `restart.png`. An active route with Chase and Final Hunt on a hardware GPU and extended measurements in Safari and Firefox remain for manual acceptance.
 
-## WEB-01 — повторная диагностика и локальная правка (REVIEW)
+## WEB-01 — follow-up diagnosis and local fix (REVIEW)
 
-**WEB-01 · P2 · кнопка Fullscreen.** Первичный автоматизированный прогон Chrome зарегистрировал mousedown/mouseup, затем fullscreenerror при пустом document.fullscreenElement (`input.log`, `headed.log`). В Safari после попытки щелчка оставалась панель вкладок. Эти наблюдения сохраняются, но первоначальный вывод о стабильно воспроизводимом дефекте игры был слишком сильным.
+**WEB-01 · P2 · Fullscreen button.** The initial automated Chrome run recorded mousedown/mouseup followed by fullscreenerror while document.fullscreenElement was empty (`input.log`, `headed.log`). In Safari the tab strip remained after the attempted click. These observations stand. The original conclusion that the game had a reliably reproducible defect was too strong.
 
-### Что установлено
+### Findings
 
-- Цепочка `FullscreenButton.pressed` → `RoundHUD.fullscreen_requested` → `Round._on_hud_fullscreen_requested` → `DisplayServer.window_set_mode` синхронная: нет `await`, `call_deferred`, Timer или запроса из `_process`. Godot 4.7.2, однопоточный Compatibility export, штатный HTML shell, `canvas_resize_policy=2`. Настройки экспорта и глобальная обработка ввода не изменялись.
-- До правки обычные Chrome 159.0.8154.59 и Safari 27.2 успешно входили и выходили из fullscreen через HUD. Во временной диагностике на входе в `Element.requestFullscreen` наблюдались `navigator.userActivation.isActive=true`, `document.fullscreenEnabled=true`, затем `fullscreenchange=true`. Следовательно, потеря активации в старом обработчике **не доказана**.
-- Для старого Chrome fullscreenerror не сохранены имя/сообщение отклонённого Promise и состояние активации в момент вызова. Точная причина исходного отказа Chrome остаётся неустановленной. В Safari исходный вызов API или его отказ вообще не был зафиксирован; считать его тем же дефектом нельзя. Доставка одиночных кликов инструментом управления была нестабильной также на Play; это ограничение проверки, а не доказанная причина WEB-01.
-- [Документация Godot по Web](https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html) требует вызывать fullscreen из пользовательского input event. Для cross-origin iframe дополнительно требуется разрешение fullscreen со стороны страницы-хоста. Игра не может отменить запрет хоста.
+- `FullscreenButton.pressed` → `RoundHUD.fullscreen_requested` → `Round._on_hud_fullscreen_requested` → `DisplayServer.window_set_mode` is synchronous and uses no `await`, `call_deferred`, Timer, or request from `_process`. Godot 4.7.2, single-threaded Compatibility export, standard HTML shell, `canvas_resize_policy=2`. Export settings and global input handling stayed the same.
+- Before the fix, regular Chrome 159.0.8154.59 and Safari 27.2 both entered and exited fullscreen from the HUD. Temporary diagnostics at entry to `Element.requestFullscreen` observed `navigator.userActivation.isActive=true`, `document.fullscreenEnabled=true`, then `fullscreenchange=true`. These observations do not establish that the old handler lost activation.
+- The old Chrome fullscreenerror logs did not capture the rejected Promise name or message or the activation state at call time. The exact cause of the original Chrome denial remains unknown. The original Safari API call or rejection was never captured, so the two cases cannot be attributed to the same defect. Single-click delivery from the control tool was also unreliable on Play. That is a limitation of the test rather than a confirmed cause of WEB-01.
+- [Godot's Web documentation](https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html) requires fullscreen to be requested from a user input event. A cross-origin iframe also requires permission from the host page. The game cannot override a host restriction.
 
-### Изменение
+### Change
 
-У `FullscreenButton` установлен `ACTION_MODE_BUTTON_PRESS`: существующий сигнал отправляется сразу на нажатии левой кнопки, отпускание не вызывает повторного переключения. Это небольшое усиление привязки запроса к пользовательскому вводу; оно не объявляется доказанным устранением причины старого браузерного отказа. UI, обработчик режима окна, Camera2D, игровые правила и состояние Round сохранены.
+`FullscreenButton` now uses `ACTION_MODE_BUTTON_PRESS`. The existing signal fires when the left button goes down. Releasing it does not toggle the mode again. This ties the request more directly to user input without establishing the cause of the earlier browser denial. The UI, window-mode handler, Camera2D, gameplay rules, and Round state were preserved.
 
-Добавлены интеграционная проверка ввода HUD и `tools/fullscreen_iframe.html` для повторяемого cross-origin теста. Фикстура не включается в release pack; её копия `build/m5-05-web/frame.html` служит только для QA. Параметр `?deny` явно запрещает fullscreen.
+Added a HUD input integration check and `tools/fullscreen_iframe.html` for repeatable cross-origin tests. The release pack excludes the fixture. The copy at `build/m5-05-web/frame.html` is for QA only. The `?deny` argument explicitly blocks fullscreen.
 
-### Фактические проверки правки
+### Verification results
 
-| Проверка | Результат |
+| Check | Result |
 |---|---|
-| Новый тест на прежней сцене | RED: 1 группа, 2 проверки, 1 FAIL — запрос не отправлен на нажатии. Это воспроизведение старого момента сигнала, не браузерного fullscreenerror. |
-| Новый тест после правки | PASS: 1 группа, 2 проверки; запрос синхронен, отпускание не дублирует его. |
-| Полный runner | PASS: 116 групп, 3003 проверки, 0 FAIL, exit 0; `fullscreen-runner.log`. |
-| Godot import / Web export | PASS, exit 0; `fullscreen-import.log`, `fullscreen-export.log`. Финальный чистый экспорт: `fullscreen-clean-export.log`, без ERROR. Промежуточный `fullscreen-final-export.log` выявил неверные PNG-расширения у JPEG-снимков CUA; расширения исправлены, экспорт повторён. Диагностического HTML в сборке нет. |
-| Chrome, обычное окно, standalone | Вход одним нажатием HUD, выход кнопкой; canvas увеличивается до экрана и возвращается. Счётчики остаются 0%, 0/8, NPC продолжает движение. |
-| Chrome, cross-origin iframe с allowfullscreen | Вход, выход кнопкой, повторный вход и выход Escape; Pause/Resume после выхода, клавиатурное движение игрока. HUD и карта сохраняют пропорции. |
-| Chrome, iframe с fullscreen 'none' | Нажатия зарегистрированы, fullscreen не включается. Игра продолжает работать в окне. Open standalone открывает меню в отдельной вкладке; в ней fullscreen работает. |
-| Safari, обычное окно, standalone | Вход, выход кнопкой и Escape подтверждены событиями fullscreenchange. При повторном нажатии после возврата происходит новый вход; моментальный AX-снимок может ещё показывать предыдущее окно во время перехода. |
-| Safari, cross-origin iframe с allowfullscreen | Вход и выход Escape подтверждены; HUD, карта и Thought Bubble корректно масштабируются. На чистом финальном экспорте дополнительно подтверждены вход, выход кнопкой, Pause/Resume и движение игрока. |
-| Аудио | После переключений браузеры продолжают показывать индикатор воспроизведения. Прослушивание Music/SFX и отсутствие кратких щелчков/обрывов не проверены. |
-| Firefox | NOT TESTED: браузер отсутствует. |
+| New test on the old scene | RED: 1 group, 2 checks, 1 FAIL. The request did not fire on press. This reproduced the old signal timing, while the browser fullscreenerror remained unreproduced. |
+| New test after the fix | PASS: 1 group, 2 checks. The request is synchronous, with no second request on release. |
+| Full runner | PASS: 116 groups, 3003 checks, 0 FAIL, exit 0. See `fullscreen-runner.log`. |
+| Godot import / Web export | PASS, exit 0. See `fullscreen-import.log` and `fullscreen-export.log`. The final clean export in `fullscreen-clean-export.log` had no ERROR. An intermediate `fullscreen-final-export.log` found JPEG CUA captures with incorrect PNG extensions. The extensions were corrected and the export repeated. The build contains no diagnostic HTML. |
+| Chrome, regular window, standalone | Enters with one HUD press and exits from the button. The canvas expands to the screen and returns to size. Counters stay at 0%, 0/8, and the NPC keeps moving. |
+| Chrome, cross-origin iframe with allowfullscreen | Entry, button exit, re-entry and Escape exit, Pause/Resume after exit, and player keyboard movement. HUD and map retain their proportions. |
+| Chrome, iframe with fullscreen 'none' | Button presses register and fullscreen stays off. The game continues in the embedded window. Open standalone opens the menu in another tab where fullscreen works. |
+| Safari, regular window, standalone | fullscreenchange events confirm entry, button exit, and Escape exit. Pressing again after exit re-enters fullscreen. An immediate AX snapshot can still show the previous window during transition. |
+| Safari, cross-origin iframe with allowfullscreen | Entry and Escape exit confirmed, with correct scaling of HUD, map, and Thought Bubble. The clean final export also confirmed entry, button exit, Pause/Resume, and player movement. |
+| Audio | Browsers continue to show a playback indicator after toggling. Music/SFX playback and brief pops or dropouts were not checked by ear. |
+| Firefox | NOT TESTED: browser absent. |
 
-Снимки в `build/m5-05-review/`: `chrome-fullscreen-fixed.jpg`, `safari-fullscreen-fixed.jpg` (iframe), `chrome-fullscreen-standalone.jpg`, `safari-fullscreen-standalone.jpg`, `chrome-fullscreen-denied.jpg`, `safari-fullscreen-clean-exit.jpg`. В диагностическом экспортированном HTML временно логировались mousedown, активация, Promise rejection и fullscreenchange; исходники игры этим кодом не менялись. В финальном экспорте диагностического слоя нет.
+Captures in `build/m5-05-review/`: `chrome-fullscreen-fixed.jpg`, `safari-fullscreen-fixed.jpg` (iframe), `chrome-fullscreen-standalone.jpg`, `safari-fullscreen-standalone.jpg`, `chrome-fullscreen-denied.jpg`, and `safari-fullscreen-clean-exit.jpg`. The diagnostic exported HTML temporarily logged mousedown, activation, Promise rejection, and fullscreenchange without touching the game source. The final export excludes the diagnostic layer.
 
-Новых ошибок игрового кода в import/runner/export не выявлено. Сохранились локальные предупреждения о регистре каталога Godot и ожидаемый ConfigFile parse error отрицательного теста. Полный активный playtest и слуховая оценка не заменены этими проверками. WEB-01 остаётся **REVIEW**: текущие успешные переходы подтверждены, историческая причина отказа не установлена и закрытие дефекта требует приёмки автора.
+Import, runner, and export showed no new game code errors. Local Godot directory case warnings and the expected negative-test ConfigFile parse error remain. A full active playtest and listening assessment are still pending. WEB-01 remains in **REVIEW**. Current successful transitions are confirmed, the historical cause remains unknown, and closing the defect requires owner acceptance.
 
-### Встраивание и fallback
+### Embedding and fallback
 
-Страница-хост должна разрешать fullscreen у iframe (`allow="fullscreen" allowfullscreen`) и не блокировать его своей Permissions Policy. При запрете корректный fallback — продолжить игру в оконном canvas; хост может показать ссылку Open standalone. Пример ссылки есть в QA-фикстуре. Новая вкладка запускает новый экземпляр игры и не переносит текущий раунд. В release UI новая кнопка или автоматическое открытие вкладок не добавлялись.
+The host page must allow fullscreen for the iframe (`allow="fullscreen" allowfullscreen`) and permit it in its Permissions Policy. If blocked, continue in the embedded canvas. The host can offer an Open standalone link, as demonstrated in the QA fixture. A new tab starts a new game instance without transferring the current round. The release UI adds neither a separate button nor automatic tab opening.
 
-Для повторения скопировать `tools/fullscreen_iframe.html` рядом с экспортом как `frame.html`, запустить HTTP-сервер из следующего раздела. Проверить `/`, `/frame.html` и `/frame.html?deny`. Во всех разрешённых вариантах: Play → Fullscreen → выход кнопкой → повторный вход → Escape → Pause/Resume → движение между комнатами. На целевом хостинге повторить разрешённый iframe, фокус и звук. Если старый сбой повторится, сохранить сообщение rejection, `userActivation.isActive`, `fullscreenEnabled`, URL родительской страницы и её политику разрешений в момент запроса.
+To reproduce, copy `tools/fullscreen_iframe.html` beside the export as `frame.html` and start the HTTP server from the next section. Check `/`, `/frame.html`, and `/frame.html?deny`. In each allowed case, verify Play → Fullscreen → button exit → re-entry → Escape → Pause/Resume → movement between rooms. Repeat the allowed iframe case on the target host and verify focus and audio. If the old failure recurs, capture the rejection message, `userActivation.isActive`, `fullscreenEnabled`, the parent page URL, and its permissions policy at the time of the request.
 
-## Ручная приёмка
+## Manual acceptance
 
-1. Из корня запустить `python3 -m http.server 8045 --bind 127.0.0.1 --directory build/m5-05-web`, открыть <http://127.0.0.1:8045/>. Записать браузер, версию ОС, разрешение и масштаб. Начать с Firefox и повторить открытые пункты в Safari и Chrome.
-2. Нажать Play, проверить звук на слух, изменить Music/SFX, перезагрузить страницу и открыть настройки. Проверить ввод после смены фокуса, Pause/Resume и Fullscreen, затем выход клавишей Esc.
-3. Подойти вправо к двери Sandbox, нажать E, пройти между комнатами, войти и выйти из Mimic. При обычном масштабе и после изменения окна проверить границы HUD, направление DEV, реплику на патруле и её исчезновение при тревоге.
-4. Пройти маршруты из таблицы до добровольного возврата. Проверить соответствующий арт и реальные Anger, Sabotages, Time. Проверить поимку, пропуск дедлайна Hunt и истечение Session Timer. С каждого экрана проверить Play Again/R и Main Menu.
-5. Провести полный активный раунд на целевом компьютере. Зафиксировать паузы отрисовки, звук, отзывчивость и состояние после рестарта, особенно при Chase, Final Hunt и переходе на результат.
+1. From the project root, run `python3 -m http.server 8045 --bind 127.0.0.1 --directory build/m5-05-web` and open <http://127.0.0.1:8045/>. Record browser, OS version, resolution, and scaling. Start with Firefox and repeat the open items in Safari and Chrome.
+2. Press Play, listen for audio, change Music/SFX, reload the page, and open settings. Check input after focus changes, Pause/Resume, Fullscreen, and exit with Esc.
+3. Approach the right-side Sandbox door, press E, move between rooms, and enter and leave Mimic. At normal zoom and after resizing the window, check HUD bounds, the DEV direction, a patrol thought, and the thought disappearing on alert.
+4. Play the routes in the table through voluntary return. Check the matching art and actual Anger, Sabotages, and Time. Check capture, Hunt deadline expiration, and Session Timer expiration. From every result, check Play Again/R and Main Menu.
+5. Play a full active round on the target computer. Record rendering stalls, audio, input responsiveness, and the state after restart, especially during Chase, Final Hunt, and the result transition.

@@ -1,15 +1,25 @@
 # ai-from-hell
 Event Game for The Cloud9 × JetBrains Global Hackathon.
 
-## Техническая база
+[Original in Russian](README.ru.md)
 
-- Godot 4.7.2 stable, стандартная редакция без .NET (`4.7.2.stable.official.ed1daf0bf`).
-- Export templates той же версии: `4.7.2.stable`.
-- [Официальный архив Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/). Установите стандартную сборку Godot и соответствующие export templates; в редакторе templates можно установить через `Editor → Manage Export Templates → Download and Install`.
+## Project documentation
 
-## Открытие и импорт
+English is the primary language for project documentation. Russian originals are kept alongside the English files with the `.ru.md` suffix.
 
-Команды выполняются из корня репозитория:
+- [Game Design](docs/GDD.md) and [MVP Specification](docs/MVP.md)
+- [Technical Architecture](docs/ARCHITECTURE.md) and [Development Roadmap](docs/ROADMAP.md)
+- [Development Log](docs/DEVLOG.md) and [Release Checklist](docs/release/RELEASE_CHECKLIST.md)
+
+## Engine and export templates
+
+- Use standard Godot 4.7.2 stable without .NET (`4.7.2.stable.official.ed1daf0bf`).
+- Use the matching export templates, `4.7.2.stable`.
+- Install the standard build from the [official Godot 4.7.2 archive](https://godotengine.org/download/archive/4.7.2-stable/) and the matching templates. In the editor, use `Editor → Manage Export Templates → Download and Install`.
+
+## Open and import the project
+
+Run these commands from the repository root:
 
 ```bash
 godot --version
@@ -17,59 +27,59 @@ godot --editor --path .
 godot --headless --path . --editor --import
 ```
 
-Вывод `godot --version` должен соответствовать закреплённому Godot 4.7.2 stable. Импортируйте проект перед первым запуском headless-тестов, чтобы Godot зарегистрировал скриптовые классы.
+Check that `godot --version` matches the pinned Godot 4.7.2 stable release. Import the project before running headless tests for the first time so Godot can register the script classes.
 
-## Запуск и тесты
+## Run and test the game
 
 ```bash
-# Запуск стартовой сцены App
+# Launch the App startup scene
 godot --path .
 
-# Headless-тесты управления, взаимодействий, геометрии и физики
+# Headless tests for controls, interactions, geometry, and physics
 godot --headless --path . --script res://tests/runner.gd
 ```
 
-Для прицельного запуска аудиопроверок:
+To run only the audio checks:
 
 ```bash
 godot --headless --path . --script res://tests/runner.gd -- audio
 ```
 
-Аргумент после `--` фильтрует названия групп без учёта регистра; пустой результат возвращает ненулевой exit code. Тестовые App используют отдельный ConfigFile и не меняют пользовательский `settings.cfg`.
+The argument after `--` filters test group names case-insensitively. If no groups match, the runner exits with a nonzero status. Test instances of App use their own ConfigFile and leave the user's `settings.cfg` untouched.
 
-Runner печатает результат каждой проверки с `actual` и `expected`, суммарный отчёт и возвращает ненулевой код при ошибках.
+The runner prints the `actual` and `expected` values for each check, prints a summary, and exits with a nonzero status if a check fails.
 
-### Проверка единого UI
+### Check the shared UI
 
 ```bash
-# Границы и загрузка всех меню, шести результатов и HUD в трёх разрешениях
+# Check loading and bounds for all menus, six result screens, and the HUD at three resolutions
 godot --headless --path . --script res://tests/ui_preview.gd
-# Те же сцены с PNG-скриншотами (нужен графический запуск)
+# Capture the same scenes as PNG screenshots (requires a graphical session)
 godot --path . --script res://tests/ui_preview.gd -- --capture
 ```
 
-Скриншоты сохраняются в `build/ui_review/`: 960×540, 1280×720, 1920×1080.
-Общая тема — `game/ui/theme/menu_theme.tres`; компактные варианты HUD сохраняют его компоновку.
-Preview исключён из Web-экспорта и не меняет настройки звука.
+Screenshots go to `build/ui_review/` at 960×540, 1280×720, and 1920×1080.
+The shared theme is `game/ui/theme/menu_theme.tres`. Compact HUD variants preserve its layout.
+The Web export excludes the preview, which leaves audio settings untouched.
 
-### POL-D — Optional Polish (POL-09–12, принято автором)
+### POL-D — Optional Polish (POL-09–12, accepted)
 
-Свечение Sandbox следует состоянию клетки; четыре небольших световых пятна и 12 частиц пыли рисуются под объектами комнат с частотой до 12 Гц. Микропереходы панелей и уведомлений занимают 0,14 с. Закрытие сразу возвращает ввод и фокус, оставляя только затухающую неинтерактивную рамку. Restart не ждёт анимацию. Две оригинальные синтезированные реакции NPC по 0,32 с работают через SFX, с ограничением частоты и приоритетом обязательных предупреждений. FSM, баланс, коллизии и навигация не менялись.
+The Sandbox glow follows the state of the cell. Four small patches of light and 12 dust particles render beneath room objects and update at up to 12 Hz. Panel and notification transitions take 0.14 s. Closing a panel restores input and focus immediately, leaving only a fading, non-interactive border. Restart proceeds immediately. Two original 0.32 s synthesized NPC reactions play through SFX, with rate limiting and priority for mandatory alerts. The FSM, balance, collisions, and navigation were unchanged.
 
 ```bash
 godot --headless --path . --script res://tests/runner.gd -- POL-D
 mkdir -p build/pol-d-review build/pol-d-web
-# Графические снимки и сравнение стоимости двух новых мировых эффектов on/off
+# Capture screenshots and compare the cost of the two new world effects with each toggled on and off
 godot --path . --disable-vsync --max-fps 120 --script res://tools/polish_preview.gd -- --capture
 godot --headless --path . --export-release Web build/pol-d-web/index.html
 python3 -m http.server 8028 --bind 127.0.0.1 --directory build/pol-d-web
 ```
 
-Сборка: `build/pol-d-web/`; снимки и логи: `build/pol-d-review/`. Preview исключён из Web через существующий фильтр `tools/`; подготовленные состояния на снимках не являются прохождением. Результаты, ограничения и ручной сценарий — в записи POL-D в [DEVLOG](docs/DEVLOG.md). POL-B/POL-C и POL-D приняты автором 2026-12-04; Gate M5 ожидает отдельной приёмки.
+The build is in `build/pol-d-web/`, with screenshots and logs in `build/pol-d-review/`. The existing `tools/` filter excludes the preview from Web exports. Screenshots show staged states. The [DEVLOG](docs/DEVLOG.md) entry for POL-D records the results, limitations, and manual scenario. The project owner accepted POL-B/POL-C and POL-D on 2026-12-04. Gate M5 awaits separate acceptance.
 
-### POL-C — Character & HUD (POL-07/08, принято автором)
+### POL-C — Character & HUD (POL-07/08, accepted)
 
-Общая мимика мирового NPC и портрета, короткие реакции на обнаружение/потерю следа/диверсию/рост уровня/Berserk; цветная шкала с порогами и отдельным бонусным сегментом. [Отчёт и ручной чеклист](docs/qa/POL_C_CHARACTER_HUD_REVIEW.md).
+The in-world NPC and portrait share facial expressions. The Developer reacts briefly to detection, losing the trail, sabotage, a level increase, and Berserk. The color-coded meter shows thresholds and a separate bonus segment. [Report and manual checklist](docs/qa/POL_C_CHARACTER_HUD_REVIEW.md).
 
 ```bash
 godot --headless --path . --script res://tests/runner.gd -- POL-C
@@ -78,78 +88,79 @@ godot --headless --path . --export-release Web build/pol-c-character-web/index.h
 python3 -m http.server 8027 --bind 127.0.0.1 --directory build/pol-c-character-web
 ```
 
-Снимки шести значений гнева и шести реакций в трёх разрешениях: `build/pol-c-character-review/screenshots/`. Это preview представления, а не прохождение раунда. Лист `developer_reference_960x540.png` показывает все 35 сочетаний уровня/выражения HUD; [каноничный образ Developer](assets/sprites/developer_reference.md) фиксирует оранжевое худи для gameplay, HUD и result art.
+Screenshots of six anger values and six reactions at three resolutions are in `build/pol-c-character-review/screenshots/`. These are presentation previews using staged states. The `developer_reference_960x540.png` sheet shows all 35 HUD level/expression combinations. The [canonical Developer design](assets/sprites/developer_reference.md) specifies the orange hoodie for gameplay, HUD, and result artwork.
 
-### POL-C — экраны результатов (REVIEW)
+### POL-C — Result screens (REVIEW)
 
-Шесть вариантов используют общую карточку с крупными иллюстрациями AI и Developer в стиле главного меню, отдельными эмоциями, утверждёнными сообщениями GDD и реальной статистикой `RoundResult`. `Play Again` сразу получает клавиатурный фокус; доступны R, Tab/стрелки и Enter, а также мышь. PERFECT WIN выделен золотом, короной и отметкой выполненного секрета. Новые иллюстрации статичны, без задержек кнопок и дополнительных покадровых эффектов.
+The six variants share a card with large AI and Developer illustrations in the main menu's style, distinct expressions, the approved GDD messages, and actual `RoundResult` statistics. `Play Again` receives keyboard focus immediately. Players can use R, Tab or the arrow keys, Enter, and the mouse. Gold, a crown, and a secret-completed indicator mark PERFECT WIN. The illustrations are static and add no button delays or per-frame effects.
 
 ```bash
-# Только результаты: загрузка и границы в трёх разрешениях
+# Results only: check loading and bounds at three resolutions
 godot --headless --path . --script res://tests/ui_preview.gd -- --results
-# Шесть исходов × три разрешения, со скриншотами
+# Capture six outcomes at three resolutions
 godot --path . --script res://tests/ui_preview.gd -- --results --capture
-# Представление результатов и реальный Restart / Main Menu
+# Check result presentation and the actual Restart / Main Menu flows
 godot --headless --path . --script res://tests/runner.gd -- result
 godot --headless --path . --script res://tests/runner.gd -- 'M5 restart'
-# Сборка для REVIEW
+# Build for REVIEW
 mkdir -p build/pol-c-web
 godot --headless --path . --export-release Web build/pol-c-web/index.html
 python3 -m http.server 8026 --bind 127.0.0.1 --directory build/pol-c-web
 ```
 
-Снимки: `build/secret-perfect-review/screenshots/result_<outcome>_<width>x<height>.png`. Preview использует подготовленные значения и не является прохождением раунда. В обычной игре показатели приходят только из финального результата; скрытый Session Timer не добавлен в игровой HUD. [Отчёт, сценарий приёмки и список файлов](docs/qa/POL_C_RESULTS_REVIEW.md); [происхождение и prompts иллюстраций](assets/ui/result_art.md).
+Screenshots go to `build/secret-perfect-review/screenshots/result_<outcome>_<width>x<height>.png`. The preview uses staged values. In normal play, the statistics come exclusively from the final result and the Session Timer stays hidden in the HUD. [Report, acceptance scenario, and file list](docs/qa/POL_C_RESULTS_REVIEW.md) · [Artwork provenance and prompts](assets/ui/result_art.md).
 
-### Main Menu — зимний key art (REVIEW)
+### Main Menu — Winter key art (REVIEW)
 
-Крупный AI против разработчика, тёплый интерьер с саботажем и холодный снежный передний план. Иллюстрация `assets/ui/main_menu_hero.webp` — 1280×720; название, слоган, Play / `?` / Credits / Sound и диалоги остаются нативными Godot Control. Происхождение, лицензия и prompt — [assets/ui/LICENSES.md](assets/ui/LICENSES.md) и [описание key art](assets/ui/main_menu_hero_art.md).
+The artwork pits a large AI against the Developer, with sabotage in a warm interior and a cold, snowy foreground. `assets/ui/main_menu_hero.webp` is 1280×720. The title, tagline, Play, `?`, Credits, Sound, and dialogs remain native Godot Controls. [Artwork provenance and license](assets/ui/LICENSES.md) · [Key art and prompt](assets/ui/main_menu_hero_art.md).
 
-В `game/ui/main_menu/main_menu.tscn`:
-- `WinterDecor.snowfall_enabled = false` или `winter_enabled = false` — остановить анимированный снег. Снежная крыша и зимняя иллюстрация сохраняются.
-- `KeyArtEffects.animation_enabled = false` — отключить мерцание монитора, LED и движущиеся цифровые искры.
+In `game/ui/main_menu/main_menu.tscn`:
 
-Свойства доступны в Inspector и во время выполнения; после изменения сцены пересоберите Web. Для полностью статичного меню отключите оба эффекта. Прежние SVG сохранены как исходные ассеты, но новое меню их не загружает.
+- Set `WinterDecor.snowfall_enabled = false` or `winter_enabled = false` to stop animated snow. The snowy roof and winter artwork remain visible.
+- Set `KeyArtEffects.animation_enabled = false` to disable monitor flicker, LEDs, and moving digital sparks.
 
-Снег: фиксированные 64 позиции, квадраты 1–3 px; эффекты саботажа — пять искр, полоса сканирования и небольшие световые акценты. Каждый из двух декоративных Control обновляется не чаще 30 раз/с, без физики, отдельных узлов частиц, шейдеров и игровых таймеров. Маска снега защищает интерьер и заголовок; UI рисуется поверх. При скрытии меню обновления останавливаются, при Play эффекты удаляются вместе с меню. Снизить плотность можно через `FLAKE_COUNT` в `winter_decor.gd`.
+The properties are available in the Inspector and at runtime. Rebuild the Web export after editing the scene. Disable both effects for a fully static menu. The previous SVGs remain available as source assets and are no longer loaded by the menu.
+
+Snow uses 64 fixed positions and 1–3 px squares. Sabotage effects use five sparks, a scan line, and small highlights. Each of the two decorative Controls updates up to 30 times per second, with no physics, individual particle nodes, shaders, or gameplay timers. The snow mask protects the interior and title, with the UI drawn on top. Updates stop when the menu is hidden. Play frees the effects with the menu. Reduce the density via `FLAKE_COUNT` in `winter_decor.gd`.
 
 ```bash
-# Только проверки главного меню и его переходов
+# Test only the main menu and its transitions
 godot --headless --path . --script res://tests/runner.gd -- 'Main Menu'
-# Отдельная Web-сборка нового key art для REVIEW
+# Export a separate Web build for review of the new key art
 mkdir -p build/hero-web
 godot --headless --path . --export-release Web build/hero-web/index.html
 python3 -m http.server 8018 --bind 127.0.0.1 --directory build/hero-web
 ```
 
-Снимки меню: `build/hero-review/menu_960x540.png` и `menu_1920x1080.png`. Для приёмки откройте `http://127.0.0.1:8018/`, оцените читаемость персонажей/Play, откройте три диалога, затем Play → Esc → Main Menu. Автоматический runner и проверки остальных экранов в этой итерации не запускались.
+Menu screenshots are in `build/hero-review/menu_960x540.png` and `menu_1920x1080.png`. For acceptance, open `http://127.0.0.1:8018/`, check that the characters and Play are easy to see, open all three dialogs, then use Play → Esc → Main Menu. This iteration did not run the automated runner or checks of other screens.
 
-### Текущий игровой срез: M4-02–M4-07 (REVIEW; ручной playtest автора ожидается)
+### Current gameplay slice M4-02–M4-07 (REVIEW, owner playtest pending)
 
-- Восемь обычных диверсий: Server (`Drop the Database`), Work PC (`Break the Build`), Coffee Machine (`Brew Endless Coffee`), Smart Speaker (`Max Volume`), Robot Vacuum (`Vacuum Rampage`), Television (`Ghost TV`), Alarm Clock (`Midnight Alarm`) и Smart Light (`Disco Lights`). Их потенциал 115%, фактический гнев ограничен 100%. После порога Router открывает одноразовый `Dial Up` (+15%, 1,5 с), доступный рядом и из Mimic.
-- Каждое действие имеет отдельный эффект. Router до 100% служит только Mimic; затем показывает три пульсирующие дуги и примерно раз в 4 с издаёт оригинальный синтезированный dial-up. Подсказка не создаёт шума NPC и прекращается после секрета или результата. HUD считает обычные действия N / 8, выполненный секрет отмечается отдельно.
-- Пять стационарных Mimic-устройств: Router (12 с), Work PC (6 с), Smart Speaker (8 с), Television (10 с) и Alarm Clock (8 с). У каждого собственный визуальный сигнал; Robot Vacuum и Smart Light не являются укрытиями.
-- Sandbox, правила Mimic, Anger Meter, Final Hunt, шумовая модель Developer, осмотр, результаты, пауза и Restart сохранены. Временные действия по 50% используются только из `tests/fixtures/` и не входят в игровой каталог.
-- M4-04 оформляет четыре комнаты оригинальной pixel-art графикой: предметы и персонажи используют `assets/sprites/gameplay_atlas.svg`, пол и стены — `game/house/graybox_tiles.svg`. Графика создана для проекта, внешних ассетов и требований сторонней атрибуции нет; действует MIT License из `LICENSE`.
-- M4-05 добавляет стартовое Main Menu с оригинальной иллюстрированной заставкой, Play, How to Play, Credits и Audio Settings. Диалоги закрываются кнопкой или `Esc`, не создавая раунд.
-- M4-06 добавляет контекстные подсказки первого раунда, шесть различимых экранов исхода со статистикой и переходами Restart/Main Menu. Финальная цель остаётся визуальной — без текстовой инструкции вернуться в Sandbox.
-- M4-07 интегрирует `App/AudioController`, отдельные шины `Music`/`SFX`, оригинальную фоновую музыку и восемь обязательных SFX. Audio Settings из Main Menu и Pause немедленно применяет mute и сохраняет независимые `music_enabled`/`sfx_enabled` через `ConfigFile` в `user://settings.cfg`. Ошибка хранилища оставляет настройки рабочими в памяти. В Web музыка начинается после первого нажатия кнопки/клавиши; в паузе музыка продолжается, игровые SFX замирают, Restart очищает SFX предыдущего раунда. Игровой шум NPC и визуальные сигналы не зависят от микшера. Происхождение, воспроизводимые исходники и MIT-лицензия аудио — [assets/audio/LICENSES.md](assets/audio/LICENSES.md).
+- Eight standard sabotages are available: Server (`Drop the Database`), Work PC (`Break the Build`), Coffee Machine (`Brew Endless Coffee`), Smart Speaker (`Max Volume`), Robot Vacuum (`Vacuum Rampage`), Television (`Ghost TV`), Alarm Clock (`Midnight Alarm`), and Smart Light (`Disco Lights`). They have a combined potential of 115% with an actual anger cap of 100%. After reaching the threshold, the Router unlocks the one-time `Dial Up` (+15%, 1.5 s), available from nearby or inside Mimic.
+- Each action has a distinct effect. The Router serves only as a Mimic device below 100%. It then shows three pulsing arcs and plays an original synthesized dial-up sound about every 4 s. The clue creates no in-game noise for the NPC and stops when the secret or round ends. The HUD counts standard actions as N / 8 and marks the completed secret separately.
+- Five stationary devices support Mimic: Router (12 s), Work PC (6 s), Smart Speaker (8 s), Television (10 s), and Alarm Clock (8 s). Each has a distinct visual cue. The Robot Vacuum and Smart Light cannot serve as hiding places.
+- Sandbox, Mimic rules, Anger Meter, Final Hunt, the Developer's noise perception, inspections, results, pause, and Restart are preserved. Temporary actions worth 50% each exist only in `tests/fixtures/` and are excluded from the gameplay catalog.
+- M4-04 gives the four rooms original pixel art. Props and characters use `assets/sprites/gameplay_atlas.svg`. Floors and walls use `game/house/graybox_tiles.svg`. The artwork was created for the project, uses no external assets, and requires no third-party attribution. The MIT license in `LICENSE` applies.
+- M4-05 adds a startup Main Menu with original illustrated splash art, Play, How to Play, Credits, and Audio Settings. Close dialogs with their button or `Esc` without creating a round.
+- M4-06 adds contextual first-round tips, six distinct outcome screens with statistics, and Restart/Main Menu transitions. The final objective remains visual and leaves the need to return to Sandbox implicit.
+- M4-07 integrates `App/AudioController`, separate `Music`/`SFX` buses, original background music, and the eight mandatory sound effects. Audio Settings in Main Menu and Pause apply mute immediately and save independent `music_enabled`/`sfx_enabled` settings through `ConfigFile` to `user://settings.cfg`. If saving fails, the settings still work in memory. In Web, music starts after the first click or keypress and continues during pause, while gameplay SFX pause and Restart clears SFX from the previous round. NPC noise events and visual cues are independent of the audio mixer. [Audio sources, reproducible source files, and MIT license](assets/audio/LICENSES.md).
 
-### Сохранённые базовые механики M3
+### Core M3 mechanics carried forward
 
-- Сохраняются управление, навигация, обнаружение, Chase/Capture, правила раунда, результаты и Restart из M2; временные тестовые действия изолированы в `tests/fixtures/`.
-- После первого побега временный визит в Sandbox длится 30 с. HUD показывает остаток; последние 5 с сопровождаются пульсацией клетки и звуковым сигналом. Выход запускает 10-секундный cooldown; первоначальный побег и вход для финального результата его обходят.
-- По истечении Sandbox AI переселяется в ближайшее доступное устройство Mimic в стабильном порядке карты; осматриваемые и занятые cooldown устройства исключаются. Если кандидатов нет, используются проверенные точки выхода клетки. Переселение не начисляет гнев и не раскрывает NPC позицию AI.
-- `MimicSlot` хранит подозрительность и таймеры отдельно от общих Resources: подозрительность растёт внутри, предупреждает на 50%, один раз запрашивает проверку при пересечении 100%, а пустое устройство остывает на 10 п.п./с. Повторный вход в то же устройство заблокирован на 3 с; обычный предел пребывания — 15 с с предупреждением за 2 с и безопасным принудительным выходом.
-- Developer исследует источник слышимого шума, подозрительное устройство или последнюю увиденную позицию AI. По пути к точке осмотра захвата через устройство нет; по окончании осмотра NPC проверяет его занятость.
-- Playtest-дополнение (REVIEW): шумные неисправности повторяют игровой сигнал раз в 4 активные секунды до ремонта с прежним радиусом слышимости; тихие действия и секрет Router остаются тихими. Каждый обход перемешивает различные авторские позиции без немедленного повтора на стыке; прерванный обход продолжается. Прицельные регрессии: `godot --headless --path . --script res://tests/runner.gd -- 'adaptive NPC'` (в этой итерации не запускались).
-- Пять профилей сложности от Calm до Berserk меняют скорость, обзор и интервал патруля. Первое достижение 100% запускает Final Hunt на 25 с один раз; Berserk немедленно применяет к занятому Mimic предел 5 с с учётом уже проведённого времени и удваивает рост подозрительности. Скрытый Session Timer длится 360 с.
-- `RoundRules` разрешает шесть исходов в порядке приоритета Architecture §11.3; тайм-ауты возвращают AI в Sandbox, а результат фиксируется однократно. HUD показывает отсчёт Final Hunt, не показывая Session Timer или прямую подсказку о возвращении.
-- HUD показывает процент и уровень гнева, дополнительный сегмент после 100%, прогресс диверсии, состояние укрытий и предупреждения об обнаружении или осмотре. `Esc` ставит активный раунд на паузу; `Esc` или `Resume` возобновляют игру без потери игрового времени.
-- Runner проверяет временные границы без ожидания 360 с, конфликты исходов, паузу, Restart и регрессии M2–M4. Тестовые определения не подменяют игровые Resources; Gate M3 и M4 остаются на приёмке автора.
+- Controls, navigation, detection, Chase/Capture, round rules, results, and Restart carry over from M2. Temporary test actions remain isolated in `tests/fixtures/`.
+- After the first escape, a temporary Sandbox visit lasts 30 s. The HUD shows the time remaining, and the cell pulses with an audio alert in the final 5 s. Leaving starts a 10-second cooldown. The initial escape and entry for a final result bypass it.
+- When the Sandbox stay expires, the AI relocates to the nearest available Mimic device, using a stable map order. Devices under inspection or on cooldown are excluded. If there are no candidates, the AI uses validated Sandbox exit points. Relocation grants no anger and keeps the AI's position hidden from the NPC.
+- `MimicSlot` holds suspicion and timers separately from shared Resources. Suspicion rises while occupied, warns at 50%, requests one inspection on crossing 100%, and falls by 10 percentage points per second while empty. Re-entry into the same device is blocked for 3 s. The normal stay limit is 15 s, with a warning 2 s before a safe forced exit.
+- The Developer investigates audible noise, a suspicious device, or the AI's last seen location. The Developer cannot capture the AI through an occupied device while approaching it and checks occupancy when the inspection ends.
+- Playtest follow-up (REVIEW) has noisy malfunctions repeat their gameplay signal every 4 active seconds until repaired, with the same hearing radius. Quiet actions and the Router secret remain quiet. Each patrol shuffles distinct hand-authored points and avoids an immediate repeat across two patrols. An interrupted patrol resumes. Targeted regression command: `godot --headless --path . --script res://tests/runner.gd -- 'adaptive NPC'` (not run in this iteration).
+- Five difficulty profiles from Calm to Berserk change speed, vision, and patrol frequency. First reaching 100% triggers the 25-second Final Hunt once. Berserk immediately applies a 5-second limit to an occupied Mimic device, counting time already spent, and doubles suspicion gain. The hidden Session Timer lasts 360 s.
+- `RoundRules` resolves six outcomes in the order defined in ARCHITECTURE §11.3. Timeouts return the AI to Sandbox. The outcome is set once. The HUD shows the Final Hunt countdown and keeps the Session Timer and explicit return instructions hidden.
+- The HUD shows anger percentage and level, a bonus segment above 100%, sabotage progress, hiding-place state, and detection or inspection warnings. `Esc` pauses an active round. `Esc` or `Resume` resumes it without losing gameplay time.
+- The runner checks timing boundaries without waiting 360 s, along with conflicting outcomes, pause, Restart, and M2–M4 regressions. Tests use their own definitions and leave gameplay Resources intact. Gate M3 and M4 await the project owner's acceptance.
 
-## Web-сборка и ручной smoke-тест
+## Web build and manual smoke test
 
-Для экспорта установите export templates `4.7.2.stable` той же версии, что и Godot. Preset `Web` использует Compatibility renderer, выключенные threads и исключает runner, baker, валидатор геометрии, fixture probe и локальные артефакты `build/` из PCK.
+Install export templates `4.7.2.stable` to match Godot. The `Web` preset uses the Compatibility renderer with threads disabled and excludes the runner, baker, geometry validator, fixture probe, and local `build/` artifacts from the PCK.
 
 ```bash
 mkdir -p build/web
@@ -157,35 +168,35 @@ godot --headless --path . --export-release Web build/web/index.html
 python3 -m http.server 8000 --bind 127.0.0.1 --directory build/web
 ```
 
-Откройте `http://127.0.0.1:8000/` в настольном браузере и проверьте игровой срез M4:
+Open `http://127.0.0.1:8000/` in a desktop browser to check the M4 gameplay slice:
 
-1. При запуске появляется Main Menu. Откройте `?`, Credits и Audio Settings; закройте каждое окно кнопкой или `Esc`. Переключите Music отдельно от Sound Effects, затем нажмите Play. Первый раунд начинается в Sandbox и показывает подсказку управления; выходите через E.
-2. Выполните восемь обычных действий, включая `Disco Lights` в спальне вместо `Delete All Logs`. Проверьте отдельные эффекты и отмену удержания E. Все обычные действия вместе оставляют гнев на 100%.
-3. На Server доступен только `Drop the Database`. До 100% у Router нет E-подсказки, но Space позволяет прятаться. Повторные и отменённые действия не начисляют гнев.
-4. Выполните `Brew Endless Coffee` в пределах 96 px от Developer, оставаясь вне прямого обзора: NPC должен расследовать координаты кофемашины, а не текущую позицию AI. Проверьте также, что тихие действия не генерируют шум.
-5. Войдите через Space в каждое из пяти укрытий. Наблюдайте отдельные сигналы: Router — мигание LED; Work PC — экранный glitch; Smart Speaker — пульсация кольца; Television — помехи; Alarm Clock — меняющиеся цифры. Скорость подозрительности — соответственно 12, 6, 8, 10 и 8 секунд до 100%.
-6. Проверьте добровольный выход и повторный вход: то же устройство заблокировано на 3 с, другие укрытия доступны, подозрительность не сбрасывается. Оставаясь внутри, проверьте предупреждение за 2 с и принудительный выход на пределе 15 с; тесты дополнительно проверяют безопасные запасные выходы.
-7. Дождитесь осмотра занятого Mimic: если AI остаётся внутри до конца проверки, Developer ловит его; выход до конца проверки предотвращает захват через пустое устройство. Замеченный вход должен отправить NPC проверять именно это устройство.
-8. При достижении 100% начинается единственный Final Hunt 25 с. Вернитесь в Sandbox для `AI WINS` либо выполните `Dial Up` на Router и самостоятельно вернитесь при 115%: 7/8 обычных диверсий дают `SECRET WIN`, 8/8 — `PERFECT WIN`. Секрет не продлевает охоту; проверьте его изнутри Mimic, отмену, паузу, SFX mute и сброс при Restart.
-9. На экране результата проверьте причину исхода, гнев, число диверсий, время, Restart и Main Menu. Выполните оба перехода; Restart должен создать чистый раунд, а Main Menu — вернуть стартовую сцену без паузы.
-10. Повторите проверки Sandbox 30/10 с, свободного/занятого осмотра, паузы и чистого `Restart`. Таймеры и подозрительность должны останавливаться при `Esc` и продолжаться без сброса после `Resume`.
+1. Main Menu appears on launch. Open `?`, Credits, and Audio Settings, then close each via its button or `Esc`. Toggle Music independently of Sound Effects and press Play. The first round starts in Sandbox with a controls tip. Press E to leave.
+2. Perform all eight standard actions, including `Disco Lights` in the bedroom in place of `Delete All Logs`. Check their distinct effects and cancel an action by releasing E. All standard actions together leave anger at 100%.
+3. The Server offers only `Drop the Database`. The Router has no E prompt below 100%, but Space lets you hide inside it. Repeated and canceled actions award no anger.
+4. Trigger `Brew Endless Coffee` within 96 px of the Developer while outside direct line of sight. The NPC must investigate the coffee machine coordinates. Verify that quiet actions generate no noise.
+5. Press Space to enter each of the five hiding places. Check the distinct cues: a blinking LED for Router, a screen glitch for Work PC, a pulsing ring for Smart Speaker, static for Television, and changing digits for Alarm Clock. Suspicion reaches 100% in 12, 6, 8, 10, and 8 seconds, respectively.
+6. Check voluntary exit and re-entry. The same device is blocked for 3 s, other hiding places remain available, and suspicion persists. While inside, check the warning 2 s before the 15 s limit and the forced exit at the limit. The tests also check safe fallback exits.
+7. Wait for the Developer to inspect an occupied Mimic device. If the AI stays inside until the inspection ends, the Developer catches it. Leaving earlier prevents capture through the empty device. If the Developer sees the AI enter, the NPC should inspect that device.
+8. Reaching 100% starts the one-time 25-second Final Hunt. Return to Sandbox for `AI WINS`, or complete `Dial Up` on Router and return voluntarily at 115%. With 7/8 standard sabotages the result is `SECRET WIN`; with 8/8 it is `PERFECT WIN`. The secret leaves the Hunt timer unchanged. Check the secret from inside Mimic, cancellation, pause, SFX mute, and reset on Restart.
+9. On the result screen, verify the outcome reason, anger, sabotage count, time, Restart, and Main Menu. Try both transitions. Restart creates a clean round. Main Menu restores the startup scene with pause cleared.
+10. Repeat the checks for Sandbox 30/10 s, occupied and empty inspections, pause, and a clean `Restart`. Timers and suspicion should freeze on `Esc` and continue from the same values after `Resume`.
 
-### Проверка аудио M4-07
+### M4-07 audio check
 
-1. Откройте свежий Web-билд по HTTP. До ввода пользователя музыка не стартует; нажмите SOUND. Выключите только Music: SFX должны остаться включёнными. Перезагрузите страницу и снова откройте SOUND — значения должны сохраниться. Повторите с обратной комбинацией; проверяйте на том же origin/порту с доступным хранилищем браузера.
-2. Начните раунд, нажмите Esc → Audio Settings. Переключите звук, закройте окно кнопкой или Esc: должен остаться PAUSED. Только Resume/Esc из меню паузы продолжает раунд. Музыка продолжает играть в паузе, игровые one-shot SFX приостанавливаются.
-3. При включённых SFX проверьте короткое подтверждение взаимодействия, восходящий сигнал успеха диверсии, тревогу обнаружения, нисходящий/восходящий сигналы входа/выхода Mimic, низкий сигнал Berserk и разные мелодии победы/поражения. Отдельно проверьте предупреждения Sandbox/Mimic. Визуальные прогресс, эффекты устройств, индикаторы обнаружения, HUD и экраны результата должны объяснять события и с обоими выключенными каналами.
-4. Выключите Sound Effects и выполните шумную диверсию рядом с Developer вне его обзора: NPC должен расследовать источник по обычным правилам. Проверьте Restart и Main Menu после результата — настройки сохраняются, музыка не запускается вторым слоем, SFX старого раунда не переносятся.
+1. Open a fresh Web build over HTTP. Music waits for user input. Click SOUND and turn off only Music. SFX should stay on. Reload the page and open SOUND again. The values should persist. Repeat with the opposite combination on the same origin and port with browser storage available.
+2. Start a round and press Esc → Audio Settings. Change an audio setting, then close the dialog using its button or Esc. The game should still show PAUSED. Resume or Esc from the pause menu resumes the round. Music continues during pause, and gameplay one-shot SFX pause.
+3. With SFX on, check the brief interaction confirmation, ascending sabotage success cue, detection alert, descending and ascending Mimic enter and exit cues, low Berserk cue, and distinct victory and defeat tunes. Check Sandbox and Mimic warnings separately. With both channels muted, visual progress, device effects, detection indicators, the HUD, and result screens should communicate the same events.
+4. Turn off Sound Effects and trigger noisy sabotage near the Developer while outside its view. The NPC should investigate the source as usual. Check Restart and Main Menu after an outcome. Settings persist, music does not start a second layer, and SFX from the previous round do not carry over.
 
-Автоматизированные проверки и экспорт не заменяют ручную проверку управления, читаемости, поведения NPC и звука в браузере автором. Статус Gate и `DONE` подтверждает только автор.
+The project owner manually verifies controls, readability, NPC behavior, and audio in the browser in addition to automated checks and export. Only the project owner confirms Gate status and `DONE`.
 
-Не открывайте `index.html` напрямую через `file://`. Остановите HTTP-сервер сочетанием `Ctrl+C`; экспортированные файлы находятся в игнорируемом Git каталоге `build/web/`. Автоматизированный `NavigationProbe` проверяет физический маршрут, но не является NPC и не заменяет ручной проход игроком.
+Serve `index.html` over HTTP to avoid the browser’s `file://` restrictions. Stop the HTTP server with `Ctrl+C`. The exported files are in the Git-ignored `build/web/` directory. The automated `NavigationProbe` checks the physical route using a test fixture. A manual playthrough is still required.
 
-Для перепекания сохранённой навигации после изменения статической геометрии сначала импортируйте проект, затем выполните `godot --headless --path . --script res://tests/bake_navigation.gd`; проверка запечённого ресурса и прохода выполняется runner-командой выше.
+To rebake the saved navigation after editing static geometry, import the project first and then run `godot --headless --path . --script res://tests/bake_navigation.gd`. Use the runner command above to check the baked resource and that the route is traversable.
 
 ## CI
 
-Workflow `.github/workflows/ci.yml` закрепляет Godot `4.7.2.stable.official.ed1daf0bf`, затем импортирует проект и запускает headless runner. Локальный эквивалент CI:
+The `.github/workflows/ci.yml` workflow pins Godot `4.7.2.stable.official.ed1daf0bf`, imports the project, and runs the headless runner. The local CI equivalent is:
 
 ```bash
 godot --version
@@ -193,101 +204,100 @@ godot --headless --path . --editor --import
 godot --headless --path . --script res://tests/runner.gd
 ```
 
-Для экспорта Web дополнительно нужны export templates `4.7.2.stable`; CI проверки импорта и runner их не используют.
+Web exports also require the `4.7.2.stable` export templates. CI import and runner checks work without them.
 
-## Лицензия
+## License
 
-В корне репозитория зафиксирована MIT License; полный текст и copyright notice находятся в [LICENSE](LICENSE).
+The project uses the MIT License. See [LICENSE](LICENSE) at the repository root for the full text and copyright notice.
 
-## Проверки Gate M0
+## Gate M0 checks
 
-- **Godot и Rider:** откройте проект в Godot `4.7.2` и JetBrains Rider. Headless-импорт и запуск сцены проверяют проект технически, но не заменяют открытие проекта в GUI этих приложений.
-- **Headless runner:** выполните импорт и команду тестов выше; runner должен сообщить результаты с `actual` / `expected` и завершиться с `failures=0`. При ошибках он обязан вернуть ненулевой код.
-- **Web и управление:** экспортируйте сборку, раздайте `build/web/` через локальный HTTP-сервер и проверьте в настольном браузере, что стартовая сцена появляется после загрузки и персонаж перемещается WASD или стрелками. HTTP 200 для файлов экспорта сам по себе не подтверждает запуск сцены или работу ввода.
-- **CI:** проверьте результат workflow в GitHub Actions. Успешные локальные команды импорта и runner являются локальным эквивалентом проверок workflow, но не доказывают запуск workflow на GitHub.
+- **Godot and Rider:** Open the project in Godot `4.7.2` and JetBrains Rider. Headless import and a scene launch provide technical checks. Open the project in the GUI of both applications as well.
+- **Headless runner:** Run the import and test commands above. The runner must report `actual` / `expected` values and finish with `failures=0`. It must exit with a nonzero status on failure.
+- **Web and controls:** Export the build, serve `build/web/` over local HTTP, and verify in a desktop browser that the startup scene loads and WASD or arrow keys move the character. Verify scene startup and input separately from the export files returning HTTP 200.
+- **CI:** Check the GitHub Actions workflow result. Local import and runner commands match the local checks. The workflow run itself is confirmed on GitHub.
 
-## Проверки Gate M1
+## Gate M1 checks
 
-- **Карта и игрок:** runner проверяет CanvasItem bounds всей House через canvas transform и фактический viewport, точки Sandbox и `PatrolPoints`; негативные проверки подтверждают обнаружение зума камеры и визуального объекта за кадром.
-- **Навигация:** runner ждёт синхронизации NavigationServer, сравнивает сохранённый полигон с независимым свежим bake всех препятствий House и физически проводит test fixture через комнаты и альтернативный вход; проверяет столкновения, скачки и недостижимую цель. Это подтверждает геометрию/тестовую петлю, но не прохождение реальным игроком.
-- **Web и авторская приёмка:** успешный экспорт и Chrome smoke подтверждают запуск Web-сборки и технические действия браузера; они не подтверждают полный проход или читаемость карты. Выполните ручные шаги выше в настольном браузере: Gate M1 не считается принятым до решения автора.
+- **Map and player:** The runner checks CanvasItem bounds across the House with the canvas transform and actual viewport, as well as Sandbox points and `PatrolPoints`. Negative checks confirm that it detects camera zoom and off-screen visuals.
+- **Navigation:** The runner waits for NavigationServer to synchronize, compares the saved polygon with an independent fresh bake of all House obstacles, and physically moves a test fixture through the rooms and the alternate entrance. It checks collisions, position jumps, and an unreachable target. This confirms geometry and the fixture route. A player playthrough is a separate check.
+- **Web and owner acceptance:** Export and Chrome smoke confirm that the Web build starts and basic browser interactions work. Use the manual steps above in a desktop browser to evaluate the full route and map readability. The project owner determines whether Gate M1 is accepted.
 
-## Проверки Gate M2
+## Gate M2 checks
 
-- **Победа и поимка:** runner проверяет обычную победу при 100% и свободный/скрытый захват; при capture результат показывается после возврата AI в Sandbox.
-- **Диверсии и обнаружение:** runner проверяет однократное начисление, отмену, обзор/препятствия, уход от преследования, проверку замеченного Mimic и отсутствие раскрытия скрытой позиции.
-- **Результат и Restart:** runner проверяет экраны `AI WINS`/`AGENT CAPTURED`, статистику, кнопку и клавишу `R`, создающие чистый `Round`.
-- **Авторская приёмка:** браузерный сценарий выше включает регрессии M2. Технические проверки и экспорт не заменяют ручной проход.
+- **Win and capture:** The runner checks a standard win at 100%, capture in the open, and capture while hidden. After capture, the result appears once the AI is back in Sandbox.
+- **Sabotage and detection:** The runner checks one-time credit, cancellation, vision and obstacles, escaping pursuit, inspection of a witnessed Mimic entry, and protection of the hidden AI's location.
+- **Result and Restart:** The runner checks the `AI WINS` and `AGENT CAPTURED` screens, statistics, and the button and `R` key, both of which create a clean `Round`.
+- **Owner acceptance:** The browser scenario above covers M2 regressions. Run the manual playthrough in addition to technical checks and export.
 
-## Проверки среза M3-05/06
+## M3-05/06 slice checks
 
-- Headless runner проверяет Session Timer, однократный Final Hunt, точные границы таймеров, приоритет одновременных дедлайнов/поимки/победы, автоизоляцию при тайм-ауте, заморозку на паузе, применение Berserk к занятому Mimic, все пять исходов и однократную фиксацию результата.
-- Тесты используют управляемый `delta` и временную копию каталога для восьми диверсий; тестовая конфигурация не входит в стандартный баланс или Web PCK.
-- Для Web smoke раздайте `build/web/` по `http://127.0.0.1:8000/`. Headless Chrome `159.0.8154.33` загрузил сцену (`canvas 756×413`); `D` переместила AI вправо примерно на 31 px, после отпускания видна подсказка `E`. Это технический smoke, авторская проверка в обычном настольном браузере и ручной playtest остаются необходимыми.
+- The headless runner checks the Session Timer, a single Final Hunt, exact timer boundaries, priority for simultaneous deadlines/capture/win, automatic containment on timeout, freezing while paused, Berserk applied to an occupied Mimic device, all five outcomes, and one-time outcome resolution.
+- Tests use controlled `delta` and a temporary copy of the eight-sabotage catalog. The test configuration stays outside the default balance and Web PCK.
+- For Web smoke testing, serve `build/web/` at `http://127.0.0.1:8000/`. Headless Chrome `159.0.8154.33` loaded the scene (`canvas 756×413`). Pressing `D` moved the AI about 31 px right, and the `E` prompt was visible after release. The project owner still needs a normal desktop browser check and a manual playtest.
 
-## Передача Gate M3 / M3-09
+## Gate M3 / M3-09 handoff
 
-- [Матрица технических проверок и сценарии ручного playtest Gate M3](docs/GATE_M3_PLAYTEST.md).
-- Статус Gate и `DONE` определяет автор после ручной оценки; чекбоксы `ROADMAP.md` не отмечены агентом.
+- [Technical check matrix and Gate M3 manual playtest scenarios](docs/GATE_M3_PLAYTEST.md).
+- The project owner determines Gate and `DONE` status after manual evaluation. The agent left `ROADMAP.md` checkboxes untouched.
 
-## Передача Gate M4 / M4-08
+## Gate M4 / M4-08 handoff
 
-- [Технический отчёт и чеклист ручной приёмки Gate M4](docs/GATE_M4_PLAYTEST.md). Web-сборка: `build/web/index.html`; откройте её через локальный HTTP-сервер по команде выше. Gate остаётся в статусе REVIEW до решения автора.
+- The Web build is at `build/web/index.html`. Use the local HTTP server command above. The Gate remains in REVIEW pending the project owner's decision. [Technical report and manual acceptance checklist for Gate M4](docs/GATE_M4_PLAYTEST.md).
 
-## M4-01 — планировка карты (REVIEW)
+## M4-01 — Map layout (REVIEW)
 
-Карта сохраняет четыре зоны GDD §4.1. Размещение и геометрия девяти маркеров M4-01 сохранены; задачи M4-02/M4-03 заменили интерактивные маркеры игровыми Resources диверсий и пятью стационарными Mimic-устройствами, Smart Light теперь выполняет Disco Lights. Автоматически проверяются достижимость всех устройств из кабинета, полный маршрут NPC, стены и мебель как физические/обзорные препятствия.
+The map retains the four zones in GDD §4.1 and the placement and geometry of the nine M4-01 markers. M4-02/M4-03 replaced interactive markers with gameplay sabotage Resources and five stationary Mimic devices. Smart Light now performs Disco Lights. Automated checks cover device reachability from the study, the full NPC route, and walls and furniture as physical and line-of-sight obstacles.
 
-Для ручной проверки экспортируйте Web-сборку командами из раздела выше и откройте её по HTTP:
+For manual verification, use the commands above to export the Web build and open it over HTTP:
 
-1. Осмотрите всю карту: кабинет (`SERVER`, `WORK PC`, `ROUTER`), кухню (`COFFEE MACHINE`, `SMART SPEAKER`), гостиную (`TELEVISION`, `ROBOT VACUUM`) и спальню (`SMART LIGHT`, `ALARM CLOCK`). Убедитесь, что Sandbox и точки выхода в кабинете видны.
-2. Пройдите кольцо: кабинет → кухня → гостиная → спальня → кабинет. Затем проверьте альтернативный возврат через южный проход спальни и западный проход кабинета; не должно быть комнаты без выхода.
-3. Пересеките дверные проёмы в обоих направлениях. Проверьте, что AI и Developer упираются в стены и крупную мебель, но свободно проходят в проёмах; Developer обходит препятствия на всех патрульных точках и возвращается к рабочему ПК.
-4. Проверьте обзор через открытый проём и за стеной/крупной мебелью: препятствия должны прерывать прямую видимость. Убедитесь, что маркеры устройств не перекрывают проходы и не создают дополнительных подсказок взаимодействия.
-5. Проверьте прежний старт в Sandbox, выход через `E` и доступность новых устройств из раздела M4-02/M4-03; сама планировка не должна менять состояния, таймеры, гнев или результат раунда.
+1. Inspect the entire map: the study (`SERVER`, `WORK PC`, `ROUTER`), kitchen (`COFFEE MACHINE`, `SMART SPEAKER`), living room (`TELEVISION`, `ROBOT VACUUM`), and bedroom (`SMART LIGHT`, `ALARM CLOCK`). Verify that Sandbox and its exit points are visible in the study.
+2. Walk the loop from study → kitchen → living room → bedroom → study. Then check the alternate route through the bedroom's southern passage and the study's western passage. Each room should have an exit.
+3. Cross doorways in both directions. Check that the AI and Developer collide with walls and large furniture and move freely through doorways. The Developer should navigate obstacles at all patrol points and return to the Work PC.
+4. Check line of sight through an open doorway and behind walls and large furniture. Obstacles should block direct sight. Verify that device markers leave passages clear and create no extra interaction prompts.
+5. Check the existing Sandbox start, exit with `E`, and availability of the new M4-02/M4-03 devices. The layout itself should leave state, timers, anger, and round outcomes unchanged.
 
-Web-сборка и автоматические проверки не заменяют этот ручной проход и приёмку карты автором. Gate M3 и M4-01 остаются в `REVIEW`; эта запись не отмечает Gate или AC как принятые. M4-02 и M4-03 также переданы автору в `REVIEW`.
+Manual play and map acceptance by the project owner follow the Web build and automated checks. Gate M3 and M4-01 remain in `REVIEW`. This entry records no Gate or AC acceptance. M4-02 and M4-03 were also handed over in `REVIEW`.
 
-## M4-04 — игровая графика (REVIEW)
+## M4-04 — Gameplay art (REVIEW)
 
-Для визуальной приёмки экспортируйте Web-сборку командами выше и откройте её по HTTP в настольном браузере:
+For visual acceptance, use the commands above to export the Web build and open it over HTTP in a desktop browser:
 
-1. Осмотрите четыре комнаты: плитки и мебель должны различаться по назначению, а Sandbox — выделяться цифровым свечением. Проверьте, что карта и её маркеры остаются в кадре при масштабировании окна.
-2. Проследите за AI во время игры: его периодический glitch должен отличаться от устойчивого спрайта Developer. При патруле Developer меняет шаг, при расследовании и преследовании показывает тревожную мимику; направление обзора остаётся отдельным индикатором.
-3. Осмотрите девять интерактивных устройств, включая Smart Light и секрет Router: каждый объект должен быть узнаваем по силуэту, а имя и состояние — читаться рядом со спрайтом. Завершите действия и проверьте отдельные пиктограммы эффекта.
-4. Войдите в пять Mimic-устройств, наблюдайте их аномалии и текстовые индикаторы состояния/подозрительности. Безопасность, подозрение, обнаружение и осмотр не должны различаться только цветом.
+1. Inspect all four rooms. Tiles and furniture should be distinguishable by function, and Sandbox should stand out with its digital glow. Check that the map and its markers stay in frame when resizing the window.
+2. Watch the AI during play. Its periodic glitch should be distinct from the stable Developer sprite. The Developer changes stride during patrol and shows an alert expression while investigating or chasing. View direction has a separate indicator.
+3. Inspect the nine interactive devices, including Smart Light and the Router secret. Each object should be recognizable by silhouette, with readable name and state near the sprite. Complete the actions and verify that each has a distinct effect icon.
+4. Enter the five Mimic devices and observe their anomalies and text indicators for state and suspicion. Safety, suspicion, detection, and inspection should each have cues beyond color.
 
-Оригинальные растровые формы собраны из пиксельных векторных примитивов в SVG; сторонние изображения не использовались. Проверка Chrome и экспорт подтверждают техническую загрузку Web-сцены, но не заменяют ручную оценку читаемости, масштабирования и игровых состояний автором. M4-04 передан в `REVIEW`; Gate и `DONE` не отмечены.
+The original raster-style shapes use pixel-based vector primitives in SVG and no third-party imagery. Chrome smoke and export confirm that the Web scene loads. The project owner still needs to assess readability, scaling, and game states manually. M4-04 was handed over in `REVIEW`; Gate and `DONE` remain unmarked.
 
+## Experimental camera — REVIEW
 
-## Экспериментальная камера — REVIEW
+At the project owner's request, the camera follows the AI and shows about one room and part of the next. The world occupies the frame between fixed HUD panels. The `DEV` marker points toward the off-screen Developer at all times, even before the AI is detected. NPC rules, navigation, collisions, and interactions were unchanged.
 
-По запросу автора камера следует за AI, показывает примерно одну комнату и часть соседней. Мир занимает рамку между панелями HUD; интерфейс остаётся неподвижным. Указатель `DEV` постоянно показывает направление на разработчика вне рамки, ещё до обнаружения AI. Правила NPC, навигация, коллизии и взаимодействия не изменены.
+Settings in `game/config/experimental_camera.tres`:
 
-Настройка: `game/config/experimental_camera.tres`:
-- `magnification = 1.35` — масштаб мира (полезный обзор около 510×252 мировых px).
-- `smoothing_speed = 7.0` — скорость плавного следования.
-- `house_bounds` — внешние границы дома; `world_frame` — игровая рамка в логических 960×540.
-- `relocation_snap_distance = 180` — перенос без пролёта камеры при большом скачке позиции AI.
-- `follow_enabled = false` — восстановить исходный фиксированный полный обзор, скрыть рамку и указатель. Перезапустите раунд после изменения Resource.
+- `magnification = 1.35` sets the world zoom (a usable view of about 510×252 world px).
+- `smoothing_speed = 7.0` sets follow smoothing speed.
+- `house_bounds` defines the outer house bounds, and `world_frame` defines the gameplay frame in logical 960×540 coordinates.
+- `relocation_snap_distance = 180` snaps the camera when the AI makes a large jump in position.
+- `follow_enabled = false` restores the original fixed full view and hides the frame and marker. Restart the round after editing the Resource.
 
-Базовый полный обзор сохранён в Git: HEAD до эксперимента `e0b1310`, последний коммит сцены камеры `4bad355`. Незакоммиченные правки автора сохранены; откат всей рабочей папки для переключения камеры не нужен.
+The baseline full view is in Git. HEAD before the experiment was `e0b1310`, and the last camera scene commit was `4bad355`. The project owner's uncommitted changes were preserved. The camera can be switched through the setting without reverting the working tree.
 
 ```bash
-# Проверки камеры во всех трёх разрешениях
+# Camera checks at all three resolutions
 godot --headless --path . --script res://tests/camera_preview.gd
-# Дополнительно PNG, при наличии графического окружения
+# Also capture PNGs if a graphical environment is available
 godot --path . --script res://tests/camera_preview.gd -- --capture
-# Подготовленная экспериментальная Web-сборка
+# Serve the prepared experimental Web build
 python3 -m http.server 8016 --bind 127.0.0.1 --directory build/camera-web
 ```
 
-Откройте http://127.0.0.1:8016/. Пройдите через четыре комнаты и вдоль внешних стен: AI и устройства должны оставаться видимыми в игровой рамке, камера плавно следовать, HUD сохранять размер. Проверьте указатель DEV до обнаружения, погоню и осмотр Mimic с выключенными SFX; исчезновение указателя означает, что NPC уже в кадре. Проверьте принудительное переселение Sandbox, паузу, Restart и возврат в Main Menu. Повторите при 960×540, 1280×720 и 1920×1080. Ручная оценка читаемости и удобства остаётся за автором; эксперимент не меняет статус Gate.
-
+Open http://127.0.0.1:8016/. Walk through the four rooms and along outer walls. The AI and devices should remain visible within the gameplay frame, the camera should follow smoothly, and HUD size should stay fixed. With SFX off, check the DEV marker before detection, the chase, and a Mimic inspection. If the marker disappears, the NPC should already be in frame. Check forced Sandbox relocation, pause, Restart, and return to Main Menu. Repeat at 960×540, 1280×720, and 1920×1080. The project owner assesses readability and usability manually. The experiment leaves Gate status unchanged.
 
 ### POL-B — Environment (REVIEW)
 
-Декор четырёх комнат расположен на существующей мебели. Router/Server показывают спокойную индикацию; TV меняет изображение, при поломке появляются помехи. Mimic и секрет Router сохраняют отдельные сигналы. Завершение диверсии обозначено короткими угловыми вспышками; значок поломки слегка движется до ремонта. Пауза замораживает эффекты.
+Decor in all four rooms sits on existing furniture. Router and Server display idle indicators. The TV changes images and shows static when broken. Mimic and the Router secret keep distinct cues. Short angular flashes mark completed sabotage. The malfunction icon moves slightly until repair. Pause freezes the effects.
 
 ```bash
 godot --headless --path . --script res://tests/runner.gd -- POL-B
@@ -296,10 +306,10 @@ godot --headless --path . --export-release Web build/pol-b/index.html
 python3 -m http.server 8020 --bind 127.0.0.1 --directory build/pol-b
 ```
 
-Сборка: http://127.0.0.1:8020/. Скриншоты: `build/pol-b-story-review/{study,kitchen,living_room,bedroom,sabotage}.png`; фактические проверки и ограничения — POL-B в `docs/DEVLOG.md`. Для приёмки осмотрите четыре комнаты, выполните диверсию, сравните обычную индикацию с Mimic, дождитесь ремонта и проверьте остановку анимаций на паузе.
+The build is at http://127.0.0.1:8020/. Screenshots are in `build/pol-b-story-review/{study,kitchen,living_room,bedroom,sabotage}.png`. See the POL-B entry in `docs/DEVLOG.md` for actual checks and limitations. For acceptance, inspect all four rooms, perform a sabotage, compare idle indicators with Mimic, wait for repairs, and verify that animations stop on pause.
 
 ### SECRET WIN / PERFECT WIN — REVIEW
 
-При 115% и секрете: 7/8 обычных диверсий дают SECRET WIN!, 8/8 — PERFECT WIN!. Обе требуют добровольного возврата до дедлайнов. Новый арт сохраняет образ персонажей главного меню.
+At 115% with the secret complete, 7/8 standard sabotages yield SECRET WIN!, and 8/8 yield PERFECT WIN!. Both require a voluntary return before the deadlines. New artwork carries forward the characters' main menu designs.
 
-Сборка: `build/secret-perfect-web/index.html`. Запуск: `python3 -m http.server 8034 --bind 127.0.0.1 --directory build/secret-perfect-web`, затем `http://127.0.0.1:8034/`. Сравнение: `build/secret-perfect-review/comparison.png`. На снимках подготовленные preview-данные; в игре статистика берётся из RoundResult. Подробности и ограничения: [отчёт](docs/qa/SECRET_PERFECT_WIN_REVIEW.md).
+The build is at `build/secret-perfect-web/index.html`. Run `python3 -m http.server 8034 --bind 127.0.0.1 --directory build/secret-perfect-web`, then open `http://127.0.0.1:8034/`. The comparison is at `build/secret-perfect-review/comparison.png`. Screenshots show staged preview data. In normal play, the statistics come from RoundResult. [Report with details and limitations](docs/qa/SECRET_PERFECT_WIN_REVIEW.md).

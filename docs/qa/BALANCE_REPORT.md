@@ -1,42 +1,44 @@
 # M5-02 — Game Balance
 
-**Статус:** REVIEW, 2026-12-04. Основа: `main` / `f633671` и незакоммиченная проверка M5-02. Числа баланса и игровые правила не менялись. POL-A–POL-D учтены в текущем состоянии проекта. Ручные прохождения автором ещё не выполнены, поэтому интересность, справедливость и отсутствие всех тупиков пока не подтверждены.
+[Original in Russian](BALANCE_REPORT.ru.md)
 
-## Фактическая конфигурация
+**Status:** REVIEW, 2026-12-04. Based on `main` / `f633671` and an uncommitted M5-02 verification pass. Balance values and gameplay rules are unchanged. The current project state includes POL-A–POL-D. Manual playthroughs by the owner remain pending, so enjoyment, fairness, and the absence of all dead ends remain unverified.
 
-- В рабочем каталоге восемь обычных диверсий с потенциалом 115%, ограничением 100% и секрет `Dial Up` на Router после порога. Секрет реализован и проверен на сцене; предположения о его будущей реализации не нужны.
-- Скорость AI 120 px/с; гнев 0/25/50/75/100 включает Calm/Annoyed/Suspicious/Furious/Berserk. Скорость обычного хода NPC относительно AI: 0,55/0,65/0,75/0,85/0,95; преследования: 0,8/0,85/0,9/0,95/1,0. Обзор 160/180/200/220/240 px, ожидание патруля 20/12/7/3/0 с. Угол 90°, обнаружение 0,4 с, захват 16 px во всех профилях. При Berserk скорость преследования сравнивается со скоростью AI: запас для ошибки игрока отсутствует.
-- Session 360 с от начала раунда; Final Hunt 25 с; временный Sandbox 30 с и cooldown 10 с; Mimic 15 с, в Berserk 5 с, повторный вход 3 с. Следящая камера включена (`experimental_camera.tres`), указатель DEV показывает внекадрового NPC; восприятие NPC от камеры не зависит.
+## Actual configuration
 
-## Маршруты для ручного playtest
+- The working catalog has eight regular sabotages with 115% potential and a 100% cap, plus the hidden `Dial Up` action at the Router after the threshold. The secret is implemented and verified in the scene.
+- AI moves at 120 px/s. Anger at 0/25/50/75/100 activates Calm/Annoyed/Suspicious/Furious/Berserk. NPC walking speed relative to AI is 0.55/0.65/0.75/0.85/0.95 and chase speed is 0.8/0.85/0.9/0.95/1.0. Vision range is 160/180/200/220/240 px and the patrol wait is 20/12/7/3/0 s. The vision angle is 90°, detection takes 0.4 s, and capture range is 16 px in every profile. In Berserk the NPC's chase speed matches AI's speed, leaving no margin for player error.
+- Session lasts 360 s from round start, Final Hunt 25 s, temporary Sandbox 30 s with a 10 s cooldown, and Mimic 15 s or 5 s in Berserk with a 3 s re-entry cooldown. The follow camera is enabled (`experimental_camera.tres`). The DEV indicator points to the offscreen NPC. NPC perception is independent of the camera.
 
-Запуск: из корня репозитория `python3 -m http.server 8030 --bind 127.0.0.1 --directory build/m5-02-web`, затем `http://127.0.0.1:8030/`. Играть с меню Play. WASD/стрелки — движение, удерживать E — диверсия, Space — Mimic, Esc — пауза. После каждого результата Restart создаёт новый раунд. Время и причины неудач записывать по обычному таймеру вне игры; скрытый Session Timer не должен появляться в HUD.
+## Manual playtest routes
 
-| Сценарий | Последовательность после побега из Sandbox | Ожидание |
+From the repository root, run `python3 -m http.server 8030 --bind 127.0.0.1 --directory build/m5-02-web` and open `http://127.0.0.1:8030/`. Enter through Play. Use WASD/arrow keys to move, hold E to sabotage, Space for Mimic, and Esc to pause. Restart creates a new round after each result. Record times and reasons for failure using an external timer. The hidden Session Timer must remain absent from the HUD.
+
+| Scenario | Sequence after escaping the Sandbox | Expected result |
 | --- | --- | --- |
-| Обычный A, через кухню и гостиную | Work PC 15 → Smart Speaker 15 → Robot Vacuum 15 → Alarm Clock 15 → Coffee Machine 10 → Television 10 → Server 20 | Перед Server 80%; после него 100% и 25 с; войти в Sandbox через E. `AI_WINS`, 7/8. Проверить, что шумные действия ведут NPC к источнику, а не к текущей позиции AI. |
-| Обычный B, через спальню | Work PC 15 → Smart Light 15 → Alarm Clock 15 → Robot Vacuum 15 → Smart Speaker 15 → Coffee Machine 10 → Server 20 | Перед Server 85%; после него 100%; войти в Sandbox. `AI_WINS`, 7/8. Это иной набор и порядок, с другим выбором тихих и шумных действий. |
-| PERFECT WIN | Любой маршрут выше; после Server подойти к Router, удержать E для `Dial Up` 1,5 с; затем вернуться в Sandbox | 115%, отдельная отметка секрета, `PERFECT_WIN`. Final Hunt не перезапускается и не продлевается. Не выполнять восьмую обычную диверсию. |
-| Возврат из дальних комнат | В отдельном прохождении довести гнев до 80–95%, оставить последнюю диверсию в Kitchen, Living Room или Bedroom; запустить Final Hunt там и немедленно вернуться в Study | Из каждой комнаты достижим Sandbox до 25 с при отсутствии столкновения. Отдельно повторить с NPC на пути: проверить кольцевой обход через соседнюю комнату, отсутствие неизбежной блокировки. |
+| Regular A, through the kitchen and living room | Work PC 15 → Smart Speaker 15 → Robot Vacuum 15 → Alarm Clock 15 → Coffee Machine 10 → Television 10 → Server 20 | 80% before Server and 100% with 25 s afterward. Enter the Sandbox with E. `AI_WINS`, 7/8. Confirm noisy actions send the NPC toward their source rather than AI's current location. |
+| Regular B, through the bedroom | Work PC 15 → Smart Light 15 → Alarm Clock 15 → Robot Vacuum 15 → Smart Speaker 15 → Coffee Machine 10 → Server 20 | 85% before Server and 100% afterward. Enter the Sandbox. `AI_WINS`, 7/8. This route uses a different set and order of actions, with a different mix of quiet and noisy ones. |
+| PERFECT WIN | Either route above. After Server, approach the Router and hold E for `Dial Up` for 1.5 s, then return to the Sandbox | 115%, separate secret badge, `PERFECT_WIN`. Final Hunt neither restarts nor extends. Leave the eighth regular sabotage undone. |
+| Return from distant rooms | In a separate attempt, take anger to 80–95%, leave the last sabotage in Kitchen, Living Room, or Bedroom, start Final Hunt there, and immediately return to Study | Reach the Sandbox within 25 s from each room without a collision. Repeat with the NPC on the path to check the loop detour through an adjacent room and confirm the route is not inevitably blocked. |
 
-Для оценки исследований: в каждом маршруте проверить читаемость проходов, подписи объектов и положение NPC/указателя DEV при входе в Study, Kitchen, Living Room, Bedroom. Несколько раз укрыться в Work PC, Speaker, TV, Alarm Clock и Router: замерить пользу укрытия, предупреждение подозрительности, выход и 3-секундный cooldown. При 100% проверить сокращение уже начатого Mimic до 5 с. Оценить, можно ли сознательно уйти из поля зрения за стену, избежать NPC через кольцевой проход и исправить ошибочный маршрут без безвыходной ситуации. Отдельно оставить AI в стартовой клетке до 360 с и проверить `SESSION_EXPIRED`; повторить с активным движением и с паузой.
+To assess exploration, check doorway readability, object labels, and the NPC's position or DEV indicator when entering Study, Kitchen, Living Room, and Bedroom on each route. Hide in Work PC, Speaker, TV, Alarm Clock, and Router several times. Note the benefit of hiding, suspicion warnings, exit, and the 3-second cooldown. At 100%, check that an ongoing Mimic reduces to the 5 s limit. Assess whether you can deliberately break line of sight behind a wall, evade the NPC via a loop, and recover from a wrong turn. Separately, leave AI in the starting cell for 360 s and confirm `SESSION_EXPIRED`. Repeat with active movement and a pause.
 
-**Запись каждой попытки:** сценарий, победа/поражение, длительность до 100%, остаток Final Hunt при входе, использованные Mimic, где NPC обнаружил AI, где игрок не понял проход/сигнал, возникший тупик. Не использовать телепортацию, редактирование Resources или тестовые сцены. Если маршрут не проходит, приложить точную последовательность действий и место/время сбоя для M5-04.
+**Record for each attempt:** Scenario, win/loss, time to 100%, Final Hunt time left on entry, Mimic devices used, where the NPC detected AI, where a route or cue was unclear, and any dead end. Use normal play without teleportation, resource edits, or test scenes. If a route fails, record the exact sequence and failure time/location for M5-04.
 
-## Автоматизированные результаты и пределы
+## Automated results and limitations
 
-| Проверка | Результат |
+| Check | Result |
 | --- | --- |
-| Импорт `godot --headless --path . --editor --import` | PASS, exit 0. |
-| `runner.gd -- M5-02` | PASS: 1 тест, 33 проверки. Проверены релизные 360/25 с и включённая следящая камера, реальные action IDs и очки двух маршрутов, запуск Final Hunt лишь на последнем действии, наличие секрета, навигационный путь из четырёх комнат. Расчёт времени движения по навигационной сетке: Study 0,33 с, Kitchen 4,55 с, Living Room 4,61 с, Bedroom 2,67 с. Это идеальный путь без остановок, взаимодействия и NPC; он не доказывает победу. |
-| `runner.gd -- secret` | PASS: 2 теста, 43 проверки. Проверены открытие Router, отмена/завершение, пауза, дедлайны и `PERFECT_WIN` в управляемом сценарии. |
-| `runner.gd -- anger selects` / `developer perception` | PASS: 67 / 18 проверок. Профили, пороги, прямой обзор и потеря контакта. |
-| `runner.gd -- Mimic enforces` / `round deadlines` / `M5 Final Hunt pause` | PASS: 19 / 26 / 7 проверок. Ограничения Mimic, приоритеты дедлайнов и пауза. |
-| `runner.gd -- graybox ring routes` | PASS: 10 проверок проходов и блокирующих стен. |
-| `godot --headless --path . --export-release Web build/m5-02-web/index.html` | PASS, exit 0. В браузере эта новая сборка ещё не запускалась. |
+| Import `godot --headless --path . --editor --import` | PASS, exit 0. |
+| `runner.gd -- M5-02` | PASS: 1 test, 33 checks. Checked release 360/25 s timers, the active follow camera, real action IDs and points for two routes, Final Hunt starting only on the last action, the secret, and a navigation path from four rooms. Travel time estimates from the navigation mesh: Study 0.33 s, Kitchen 4.55 s, Living Room 4.61 s, Bedroom 2.67 s. These estimates use an ideal route without stops, interaction, or NPC interference and do not establish that it wins. |
+| `runner.gd -- secret` | PASS: 2 tests, 43 checks. Checked Router unlock, cancellation/completion, pause, deadlines, and `PERFECT_WIN` in a controlled scenario. |
+| `runner.gd -- anger selects` / `developer perception` | PASS: 67 / 18 checks. Profiles, thresholds, line of sight, and loss of contact. |
+| `runner.gd -- Mimic enforces` / `round deadlines` / `M5 Final Hunt pause` | PASS: 19 / 26 / 7 checks. Mimic limits, deadline priorities, and pause. |
+| `runner.gd -- graybox ring routes` | PASS: 10 checks of passages and blocking walls. |
+| `godot --headless --path . --export-release Web build/m5-02-web/index.html` | PASS, exit 0. The new build has yet to run in a browser. |
 
-Headless-проверки работают с реальными сценами и Resources, но не воспроизводят целые человеческие прохождения с действующим NPC. Полный runner, ручной playtest, браузерный smoke и проверка разных браузеров в этой итерации не выполнены. Godot выводит предупреждение о регистре локального пути к editor settings и export templates; экспорт завершился успешно.
+Headless checks use real scenes and Resources. Full human playthroughs with the active NPC remain outside their coverage. The full runner, manual playtest, browser smoke, and cross-browser checks were not run in this iteration. Godot warned about the case of the local editor settings and export template paths. Export completed successfully.
 
-## Предлагаемые решения после playtest
+## Proposed decisions after playtesting
 
-Изменения чисел сейчас **не предлагаются**: найденных воспроизводимых балансовых провалов пока нет. Если возврат из дальних комнат с патрулирующим Berserk стабильно невозможен, сперва зафиксировать место блокировки и маршрут NPC, затем рассмотреть геометрию прохода или стартовую точку финальной диверсии; численную правку 25 с обсуждать только по нескольким фактическим попыткам. Если 360 с истекают при нормальном исследовании до 100%, собрать время и причины задержек по комнатам до решения о таймере. Отдельно проверить, не делает ли постоянный указатель DEV поведение NPC чрезмерно предсказуемым. Все такие решения требуют согласования автора и относятся к M5-04; M5-03 не начиналась.
+No numeric changes are proposed yet. There are no reproducible balance failures so far. If a patrolling Berserk consistently prevents returning from distant rooms, first record the obstruction and the NPC route, then consider the passage geometry or the starting point of the final sabotage. Consider changing the 25 s only after several actual attempts. If 360 s expires during normal exploration before 100%, record the delays by room and their causes before deciding on the timer. Separately, check whether the permanent DEV marker makes the NPC too predictable. These decisions require the project owner's approval and belong to M5-04. M5-03 has yet to start.

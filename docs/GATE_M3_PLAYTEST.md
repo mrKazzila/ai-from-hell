@@ -1,12 +1,14 @@
-# Gate M3 — техническая матрица и ручной playtest
+# Gate M3 — technical matrix and manual playtest
 
-**Статус передачи:** `REVIEW`. Gate M3 не принят, `DONE` не выставлен; к M4 не приступали.
+[Original in Russian](GATE_M3_PLAYTEST.ru.md)
 
-## Проверенная сборка
+**Handoff status:** `REVIEW`. Gate M3 awaits acceptance. `DONE` has yet to be set and M4 has yet to start.
 
-- Godot `4.7.2.stable.official.ed1daf0bf`, export preset `Web`, Compatibility renderer, threads выключены.
-- Результат экспорта: `build/web/index.html` (локальный игнорируемый каталог).
-- Команды из корня проекта:
+## Verified build
+
+- Godot `4.7.2.stable.official.ed1daf0bf`, `Web` export preset, Compatibility renderer, threads disabled.
+- Export output: `build/web/index.html` in a local ignored directory.
+- Commands from the project root:
 
 ```bash
 godot --headless --path . --editor --import
@@ -16,48 +18,48 @@ godot --headless --path . --export-release Web build/web/index.html
 python3 -m http.server 8000 --bind 127.0.0.1 --directory build/web
 ```
 
-- В браузере открыть `http://127.0.0.1:8000/`; проверять именно HTTP, не `file://`.
-- Выполненный smoke: Chrome `159.0.8154.33`, `http://127.0.0.1:60571/`, canvas `960×453`. Экспортированные `index.html`, `index.js`, `index.wasm` и `index.pck` загрузились с HTTP `200`.
+- Open `http://127.0.0.1:8000/` in a browser. Use HTTP and avoid `file://`.
+- Smoke test completed in Chrome `159.0.8154.33`, at `http://127.0.0.1:60571/`, with a `960×453` canvas. The exported `index.html`, `index.js`, `index.wasm`, and `index.pck` all loaded with HTTP `200`.
 
-## Матрица технической проверки
+## Technical verification matrix
 
-| Область | Проверка | Результат |
+| Area | Check | Result |
 | --- | --- | --- |
-| Пять исходов | `AI_WINS`, `PERFECT_WIN`, `AGENT_CAPTURED`, `EMERGENCY_CONTAINMENT`, `SESSION_EXPIRED` в управляемых runner-сценариях | PASS |
-| `PERFECT_WIN` | Временная тестовая конфигурация с восемью действиями; не текущий Web-каталог | PASS в runner; недоступен на временном Web-контенте |
-| Порядок событий | Приоритет дедлайнов, поимки и победы по Architecture §11.3; однократная фиксация результата | PASS в runner |
-| Sandbox | Начальный выход, 30 с временного укрытия, предупреждение последних 5 с, cooldown 10 с, переселение и сохранение прогресса | PASS в runner |
-| Mimic | Подозрительность, пороги 50%/100%, охлаждение, лимиты 15/3 с, предупреждение и Berserk-лимит 5 с с ×2 подозрительностью | PASS в runner |
-| Developer NPC | Обнаружение, шум, Investigate/Inspect, проверка занятого устройства, Chase/Capture и ограничения знания позиции | PASS в runner; поимка также достигнута в Chrome |
-| Final Hunt | Однократный запуск при 100%, 25 с, HUD без Session Timer и без прямой подсказки возврата; усиление Mimic в Berserk | PASS в runner |
-| Пауза / Resume | Игровые счётчики и NPC заморожены в runner; в Chrome кадры до/после ожидания на паузе совпали | PASS |
-| Restart | Новый чистый `Round`, начальная Sandbox, `CALM`, сброшенные состояние, HUD и таймеры | PASS в runner и Chrome (`R`) |
-| Web smoke: обычная победа | Выход из Sandbox после начала патруля, обе диверсии, `SANDBOX 25s`, возврат в клетку, `AI WINS` (`100%`, 2 диверсии, `31.5 s`), чистый Restart | PASS на свежем экспорте в Chrome; runtime exceptions `0`, console errors `0` |
-| Web smoke: первичный прогон | Выход из Sandbox, обнаружение, `AGENT CAPTURED` примерно через `6.8 s`, Restart, пауза и Resume | PASS на предыдущем экспорте в Chrome |
-| Runner после исправлений | `godot --headless --path . --script res://tests/runner.gd` | 74 теста, 962 проверки, 0 отказов |
+| Five outcomes | `AI_WINS`, `PERFECT_WIN`, `AGENT_CAPTURED`, `EMERGENCY_CONTAINMENT`, and `SESSION_EXPIRED` in controlled runner scenarios | PASS |
+| `PERFECT_WIN` | Temporary test configuration with eight actions, separate from the current Web catalog | PASS in the runner, unavailable in the temporary Web content |
+| Event order | Deadline, capture, and victory priority per Architecture §11.3. Commit the result once | PASS in the runner |
+| Sandbox | Initial escape, 30 s temporary shelter, final 5 s warning, 10 s cooldown, relocation, and preserved progress | PASS in the runner |
+| Mimic | Suspicion, 50%/100% thresholds, decay, 15/3 s limits, warning, and 5 s Berserk limit with ×2 suspicion | PASS in the runner |
+| Developer NPC | Detection, noise, Investigate/Inspect, inspection of an occupied device, Chase/Capture, and limits on location knowledge | PASS in the runner. Capture also occurred in Chrome |
+| Final Hunt | Starts once at 100%, lasts 25 s, HUD without Session Timer or explicit return instructions, stricter Mimic limits in Berserk | PASS in the runner |
+| Pause / Resume | Gameplay counters and NPC freeze in the runner. In Chrome, frames before and after the paused wait matched | PASS |
+| Restart | New clean `Round`, starting Sandbox, `CALM`, and reset state, HUD, and timers | PASS in the runner and Chrome (`R`) |
+| Web smoke: regular win | Escape the Sandbox after patrol begins, complete both sabotages, see `SANDBOX 25s`, re-enter the cell, reach `AI WINS` (`100%`, 2 sabotages, `31.5 s`), and restart into a clean round | PASS on a fresh Chrome export. `0` runtime exceptions and `0` console errors |
+| Web smoke: initial run | Escape the Sandbox, get detected, reach `AGENT CAPTURED` in about `6.8 s`, restart, pause, and resume | PASS on an earlier Chrome export |
+| Runner after fixes | `godot --headless --path . --script res://tests/runner.gd` | 74 tests, 962 checks, 0 failures |
 
-Автоматический набор не ждёт реальные 360 с: `SESSION_EXPIRED` и граничные совпадения таймеров проверяются контролируемым временем. E2E-10 проверен в части игрового состояния/паузы; открытие `Audio Settings` относится к M4 и в этом срезе не заявляется как выполненное.
+The automated suite uses controlled time for `SESSION_EXPIRED` and simultaneous deadlines, without waiting a real 360 s. E2E-10 was checked for gameplay state and pause behavior. Opening `Audio Settings` belongs to M4 and remains outside this slice's coverage.
 
-## Сценарии для ручного playtest автора
+## Scenarios for the project owner's manual playtest
 
-Сначала экспортировать и запустить сборку командами выше; после каждого исхода использовать `Restart (R)` либо перезагрузить страницу, если текущая попытка застряла. Записывать маршрут, результат, время и непонятные визуальные/звуковые сигналы; игровые правила и баланс без согласования не менять.
+First export and serve the build with the commands above. After each result, use `Restart (R)`, or reload the page if the attempt gets stuck. Record the route, result, time, and any unclear visual or audio cues. Changes to rules or balance require agreement.
 
-1. **Старт и управление.** Убедиться, что раунд начинается в Sandbox, скрытый Session Timer отсутствует в HUD, `WASD`/стрелки двигают AI, `E` выводит из клетки. После выхода должна оставаться одна цель `Enrage the Developer`.
-2. **Sandbox и cooldown.** До 100% вернуться в клетку. Проверить локальный отсчёт 30 с, визуальный/звуковой сигнал последних 5 с, добровольный выход, блокировку немедленного повторного входа и доступность входа после 10 с.
-3. **Переселение и Mimic.** Снова войти в Sandbox и дождаться 30 с. Проверить автоматический переход в доступное устройство без изменения гнева/результата; войти/выйти через `Space`, наблюдать подозрительность, предупреждение, безопасный выход на лимите и 3-секундный cooldown того же устройства.
-4. **Developer и осмотр.** Выполнить шумное действие у `Test Device`, оторвать линию видимости и проследить Investigate/Inspect. Сравнить поведение при выходе из Mimic до завершения осмотра и при оставании внутри; NPC не должен захватывать AI сквозь стены или получать скрытую позицию.
-5. **Final Hunt и обычная победа.** Два временных действия дают 100%; проверить однократный `SANDBOX 25s` с пиктограммой, возврат до дедлайна и результат `AI_WINS`. В отдельном запуске не входить в Sandbox до истечения Final Hunt и проверить `EMERGENCY_CONTAINMENT`.
-6. **Поимка, пауза и Restart.** Позволить Developer догнать свободного или осматриваемого AI и убедиться в `AGENT CAPTURED`. В активной игре нажать `Esc`, подождать несколько секунд и возобновить через `Esc`/`Resume`; на экране результата нажать `R` и проверить чистые начальные значения.
-7. **Истечение Session Timer (E2E-06).** Начать новый раунд и не выходить из начальной Sandbox. Оставить вкладку активной, не ставить игру на паузу; через 360 секунд активного времени проверить результат `SESSION_EXPIRED`. Отсчёта в HUD быть не должно. В runner время управляемое.
-8. **Идеальная победа.** `PERFECT_WIN` недоступен на временном Web-каталоге; проверять runner-командой с управляемой конфигурацией из восьми действий, не меняя баланс сборки.
+1. **Start and controls.** Confirm the round starts in the Sandbox, the hidden Session Timer stays off the HUD, `WASD`/arrow keys move AI, and `E` exits the cell. After exiting, the only objective should be `Enrage the Developer`.
+2. **Sandbox and cooldown.** Return to the cell before 100%. Check the local 30 s countdown, the visual and audio cue for the final 5 s, voluntary exit, immediate re-entry lock, and re-entry after 10 s.
+3. **Relocation and Mimic.** Enter the Sandbox again and wait 30 s. Check that AI automatically moves to an available device without changing anger or the outcome. Use `Space` to enter and leave. Check suspicion, the warning, safe exit at the limit, and the same device's 3-second cooldown.
+4. **Developer and inspection.** Perform a noisy action at the `Test Device`, break line of sight, and observe Investigate/Inspect. Compare leaving Mimic before the inspection completes with staying inside. NPC capture must respect walls and AI's hidden position must remain unknown.
+5. **Final Hunt and a regular win.** Two temporary actions reach 100%. Check that `SANDBOX 25s` and its icon appear once, return before the deadline, and reach `AI_WINS`. In a separate attempt, stay outside the Sandbox until Final Hunt expires and check for `EMERGENCY_CONTAINMENT`.
+6. **Capture, pause, and restart.** Let the Developer catch AI while free or inside a device being inspected and confirm `AGENT CAPTURED`. During active play, press `Esc`, wait a few seconds, and resume with `Esc`/`Resume`. Press `R` on the result screen and confirm the starting values reset.
+7. **Session Timer expiration (E2E-06).** Start a new round and stay in the starting Sandbox. Keep the tab active and leave the game unpaused. After 360 seconds of active time, check for `SESSION_EXPIRED`. The HUD must show no countdown. The runner uses controlled time.
+8. **Perfect Win.** `PERFECT_WIN` is unavailable with the temporary Web catalog. Run the runner with the controlled eight-action configuration to test it while keeping the build's balance intact.
 
-## Наблюдения и ограничения
+## Observations and limitations
 
-- Во время первичного Web-smoke выход из клетки привёл к `DETECTED!`; если оставить AI без движения, Developer захватил его примерно через `6.8 s`. Это наблюдение передано автору для оценки читаемости начальной угрозы и баланса, а не объявлено дефектом правил.
-- В победном прогоне ожидание в стартовой клетке до ухода Developer на патруль дало окно для обеих диверсий подряд. Пиктограмма, отсчёт и пульсация клетки были различимы. Чтобы вернуться, нужно приблизиться к правой границе клетки и нажать `E`: у точки появления после побега вход ещё недоступен. Этот маршрут показывает, что победа достижима с запасом, но не заменяет оценки баланса автором.
-- Browser-smoke обнаружил два перекрывающихся текста цели. Причина — старые узлы HUD, продублированные в `round.tscn` рядом с компонентом `round_hud.tscn`; копии удалены. Повторный кадр после выхода показал одну актуальную цель.
-- В Web-каталоге пока одно устройство и два действия по 50%; полноценную идеальную победу и баланс восьми действий на этой сборке оценить нельзя.
-- Браузер технически проверен только в Chrome `159.0.8154.33`; Firefox, Safari, опубликованная страница и авторская оценка управления, читаемости, звука и баланса не проверялись.
-- Godot сообщает о несовпадении регистра пути к локальным файлам `Application Support/Godot` на macOS; runner также сообщает об утечках RID/ObjectDB при завершении, при этом команды завершаются с кодом `0`. Эти предупреждения не отнесены к проверке экспортированных ресурсов проекта.
+- During the first Web smoke test, leaving the cell triggered `DETECTED!`. With AI motionless, the Developer caught it in about `6.8 s`. This was reported to the project owner for assessment of threat readability and early balance, without classifying it as a rules defect.
+- In the winning run, waiting in the starting cell until the Developer began patrolling created an opening for both sabotages in succession. The icon, countdown, and cell pulse were visible. To re-enter, move close to the right edge of the cell and press `E`. Entry is still unavailable at the point where AI spawns after escape. The route shows victory is reachable with time to spare. The owner still needs to assess balance.
+- The browser smoke test found two overlapping objective texts. Older HUD nodes duplicated in `round.tscn` alongside the `round_hud.tscn` component caused the overlap. The copies were removed. A new frame after leaving showed one current objective.
+- The Web catalog still has one device and two 50% actions. A full Perfect Win and eight-action balance cannot be assessed on this build.
+- The technical browser check covered only Chrome `159.0.8154.33`. Firefox, Safari, the published page, and the project owner's assessment of controls, readability, sound, and balance remain pending.
+- Godot reports a case mismatch in the local `Application Support/Godot` path on macOS, and the runner reports RID/ObjectDB leaks on exit. The commands still exit with code `0`. These warnings were treated separately from verification of exported project resources.
 
-**Решение автора:** ручной playtest и приёмка Gate M3 ожидаются. После решения автора можно планировать следующий этап; M4 до подтверждения не начинать.
+**Project owner decision:** Manual playtest and Gate M3 acceptance are pending. The next milestone can be planned after the owner decides. M4 requires confirmation before it starts.

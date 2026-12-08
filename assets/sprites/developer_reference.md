@@ -1,32 +1,34 @@
-# Developer — каноничный образ
+# Developer — canonical design
 
-POL-C, REVIEW. Основной референс — Developer в `assets/ui/main_menu_hero.webp`: молодой нервный разработчик в тёплом оранжевом худи, с растрёпанными тёмно-коричневыми волосами, тёмными очками и тёмной внутренней футболкой. Игровая версия упрощает этот образ до pixel art; HUD сохраняет тот же костюм и лицо.
+[Original in Russian](developer_reference.ru.md)
 
-## Палитра плоской графики
+POL-C, REVIEW. The main reference is the Developer in `assets/ui/main_menu_hero.webp`, a young, nervous developer in a warm orange hoodie with tousled dark-brown hair, dark glasses, and a dark undershirt. The in-game sprite simplifies this design into pixel art. The HUD retains the same clothes and face.
 
-| Элемент | Hex | Применение |
+## Flat-art palette
+
+| Element | Hex | Usage |
 | --- | --- | --- |
-| Худи | `#cf7138` | Основной оранжевый корпус |
-| Свет худи | `#f29a50` | Рукава и край капюшона |
-| Тень худи | `#8d452b` | Капюшон и складки |
-| Шнурки | `#f2c076` | Тёплые светлые акценты |
-| Футболка / брюки | `#252a38` | Небольшие тёмные участки |
-| Волосы | `#332735` | Тёмно-коричневые, неровная верхняя линия |
-| Кожа | `#e2a577` | Базовый тон лица |
-| Очки | `#202b3b` | Тёмная оправа, два различимых стекла и перемычка |
+| Hoodie | `#cf7138` | Main orange body |
+| Hoodie highlight | `#f29a50` | Sleeves and hood edge |
+| Hoodie shadow | `#8d452b` | Hood and folds |
+| Drawstrings | `#f2c076` | Warm light accents |
+| Shirt / trousers | `#252a38` | Small dark areas |
+| Hair | `#332735` | Dark brown with an uneven top edge |
+| Skin | `#e2a577` | Base face tone |
+| Glasses | `#202b3b` | Dark frame with two distinct lenses and a bridge |
 
-Силуэт: объёмный верх с капюшоном, тёмный низ, крупная голова, волосы и очки. В HUD оправа округлая; в спрайте 32×32 — ступенчатое пиксельное упрощение. Лицо может быть спокойным, напряжённым, удивлённым или злым; идентичность и одежда сохраняются во всех эмоциях. Цвета Anger Meter и эмоциональной плашки обозначают уровень угрозы и не перекрашивают костюм.
+The silhouette has a bulky hooded top, a dark lower half, a large head, hair, and glasses. The HUD frame is round. The 32×32 sprite uses a stepped pixel approximation. The face can look calm, tense, surprised, or angry. The character's identity and clothes stay consistent across expressions. Anger Meter and emotion badge colors indicate the threat level without recoloring the outfit.
 
-Иллюстративные main menu/result WebP используют тот же оранжевый костюм с художественным светом, без требования побитового совпадения цветов с пиксельной палитрой. Холодное ночное освещение SESSION EXPIRED допустимо: худи остаётся оранжевым. Синяя внешняя одежда не является вариантом персонажа.
+Main menu and result WebP illustrations use the same orange outfit with artistic lighting. The colors need not match the pixel palette bit for bit. Cool nighttime lighting is appropriate for SESSION EXPIRED provided the hoodie still reads as orange. Blue outerwear is outside the character design.
 
-## Представления
+## Representations
 
-- `game/round/developer_portrait.gd`: палитра и рисунок HUD; один костюм для всех пяти уровней и шести кратких реакций.
-- `assets/sprites/gameplay_atlas.svg`: группы `developer`, `developer-walk`, `developer-alert`, `developer-alert-walk`; одинаковая палитра, очки, капюшон и шнурки во всех кадрах. Регион 32×32 и положение кадров сохраняются.
-- `assets/ui/main_menu_hero.webp`: основной художественный референс.
-- `assets/ui/result_{win,perfect,captured,containment,expired}.webp`: проверены все пять, костюм уже соответствует референсу.
-- `assets/ui/main_menu_splash.svg`: сохранённый прежний исходник также согласован с палитрой. `main_menu_winter.svg` содержит только зимнее окружение; старые `result_*.svg` изображают AI, без Developer.
+- `game/round/developer_portrait.gd` defines the HUD palette and drawing, with one outfit for all five levels and six short reactions.
+- `assets/sprites/gameplay_atlas.svg` groups `developer`, `developer-walk`, `developer-alert`, and `developer-alert-walk` use the same palette, glasses, hood, and drawstrings in every frame. Keep the 32×32 region and frame positions.
+- `assets/ui/main_menu_hero.webp` is the primary art reference.
+- `assets/ui/result_{win,perfect,captured,containment,expired}.webp` were all checked. The outfit already matches the reference.
+- The retained earlier source `assets/ui/main_menu_splash.svg` also follows the palette. `main_menu_winter.svg` contains only the winter environment. The older `result_*.svg` files depict AI without the Developer.
 
-Проверка всех сочетаний HUD: `godot --path . --script res://tests/ui_preview.gd -- --character --capture`. Лист 5 уровней × 7 выражений: `build/pol-c-character-review/screenshots/developer_reference_960x540.png`. При подготовке новых изображений использовать main menu и этот документ вместе: менять позу и эмоции, сохранять костюм, волосы и очки.
+To check all HUD combinations, run `godot --path . --script res://tests/ui_preview.gd -- --character --capture`. The 5 levels × 7 expressions sheet is at `build/pol-c-character-review/screenshots/developer_reference_960x540.png`. Use the main menu and this document together for new artwork. Vary pose and expression while keeping the outfit, hair, and glasses.
 
-Палитра, геометрия портрета и SVG правки оригинальные, созданы Codex для проекта; лицензия MIT из `LICENSE`. Происхождение WebP сохранено в `assets/ui/LICENSES.md` и `result_art.md`.
+Codex created the original palette, portrait geometry, and SVG edits for the project. The MIT license in `LICENSE` applies. WebP provenance is documented in `assets/ui/LICENSES.md` and `result_art.md`.

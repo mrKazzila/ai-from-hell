@@ -1,317 +1,319 @@
 # AI from Hell — Polish Backlog
 
-| Параметр | Значение |
+[Original in Russian](POLISH_BACKLOG.ru.md)
+
+| Parameter | Value |
 | --- | --- |
-| Версия | 0.1.0 |
-| Статус документа | Утвержден|
-| Этап | M5 — Release Candidate |
-| Приоритет | Стабильность и читаемость выше декоративных улучшений |
-| Связанные документы | [`ROADMAP.md`](../ROADMAP.md), [`MVP.md`](../MVP.md), [`GDD.md`](../GDD.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`AGENTS.md`](../../AGENTS.md) |
+| Version | 0.1.0 |
+| Document status | Approved |
+| Milestone | M5 — Release Candidate |
+| Priority | Stability and readability take precedence over decorative improvements |
+| Related documents | [`ROADMAP.md`](../ROADMAP.md), [`MVP.md`](../MVP.md), [`GDD.md`](../GDD.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`AGENTS.md`](../../AGENTS.md) |
 
-## 1. Назначение
+## 1. Purpose
 
-Этот документ фиксирует дополнительный backlog стабилизации и визуальной полировки **AI from Hell** в рамках этапа M5. Он не заменяет основной `docs/ROADMAP.md`, матрицу приёмки или утверждённые игровые спецификации.
+This document records the additional stabilization and visual polish backlog for **AI from Hell** during M5. `docs/ROADMAP.md`, the acceptance matrix, and the approved game specifications retain their authority.
 
-Цель — повысить надёжность и читаемость игрового процесса после перехода от обзора всего дома к камере `Camera2D`, следующей за AI, не раздувая MVP.
+The goal is to make gameplay more reliable and easier to read after switching from a whole-house view to a `Camera2D` that follows the AI, while keeping the MVP scope intact.
 
-Область работ: текущий дом с четырьмя комнатами, его камера, точки появления, устройства, Developer NPC, HUD и Web-сборка. Главное зимнее меню и существующий игровой цикл сохраняются.
+Work covers the existing four-room house, its camera, spawn points, devices, the Developer NPC, the HUD, and the Web build. The winter main menu and the existing gameplay loop remain in place.
 
-### 1.1. Источники истины
+### 1.1. Sources of Truth
 
-- **GDD:** игровые механики, значения баланса и UX-правила.
-- **MVP:** обязательный функционал P0, критерии приёмки и сквозные сценарии.
-- **ARCHITECTURE:** сцены, компоненты, интерфейсы, порядок событий и проверки.
-- **ROADMAP:** этапы M0–M6, Gate и общий процесс сдачи работы.
-- **AGENTS.md:** требования к агентам, тестам, Git и отчётности.
-- **Этот backlog:** только конкретные задачи polish с идентификаторами `POL-01`–`POL-12`.
+- **GDD** defines game mechanics, balance values, and UX rules.
+- **MVP** defines required P0 functionality, acceptance criteria, and end-to-end scenarios.
+- **ARCHITECTURE** defines scenes, components, interfaces, event order, and checks.
+- **ROADMAP** defines milestones M0–M6, gates, and the overall review and acceptance process.
+- **AGENTS.md** defines requirements for agents, tests, Git, and reporting.
+- **This backlog** covers only the specific polish tasks `POL-01`–`POL-12`.
 
-Если задача требует изменить утверждённые правила, баланс, таймеры, интерфейсы компонентов или scope, агент сначала выносит изменение на решение автора. Backlog сам по себе такого изменения не разрешает.
+If a task requires changing approved rules, balance, timers, component interfaces, or scope, bring the proposed change to the project owner for a decision first. This backlog alone grants no approval for such changes.
 
-## 2. Правила исполнения
+## 2. Working Rules
 
-1. Задачи выполняются небольшими итерациями. Одна итерация — отдельная агентная сессия; баги, обнаруженные при её приёмке, исправляются в той же сессии.
-2. Начинать с **P0**, затем переходить к **P1**. **P2** — только если основные требования релиза уже выполнены и не возникает рисков для стабильности.
-3. Перед исправлением дефекта воспроизвести его, установить причину и добавить регрессионную проверку, где это возможно. Не менять детект, скорости и таймеры наугад.
-4. Автоматический PASS и успешный Web-экспорт **не равны** ручной приёмке. Если браузерный smoke-test не выполнен, указывать `NOT TESTED`.
-5. Для игровых и визуальных задач передавать автору работающую сборку и краткие шаги ручной проверки. Без подтверждения автора статус не переводится в `DONE`.
-6. Не вносить косметические изменения в несвязанные файлы, не заменять игру единым изображением, не добавлять тяжёлую графическую обработку, сетевые зависимости или новые игровые системы.
-7. Статусы задач меняются по факту работы: `TODO → IN PROGRESS → REVIEW → DONE`. При невозможности выполнения — `BLOCKED` с причиной. `DONE` подтверждает только автор.
-8. `docs/DEVLOG.md` отражает фактически выполненные итерации и тесты. Подтверждённые дефекты и результаты проверок могут дополнительно фиксироваться в `docs/qa/`.
+1. Work in small iterations, with one agent session per iteration. Fix bugs found during acceptance in the same session.
+2. Start with **P0**, then move to **P1**. Take on **P2** only when the core release requirements are met and stability is unaffected.
+3. Before fixing a defect, reproduce it, identify the cause, and add a regression check where possible. Changes to detection, speeds, or timers need a confirmed reason.
+4. Manual acceptance is separate from automated PASS results and successful Web export. Record `NOT TESTED` when browser smoke testing has not been performed.
+5. For gameplay and visual tasks, give the project owner a working build and short manual verification steps. Moving to `DONE` requires the owner's confirmation.
+6. Keep unrelated files free of cosmetic changes. Preserve the playable game rather than replacing it with one image, and avoid expensive graphical processing, network dependencies, and new game systems.
+7. Update task statuses as work progresses through `TODO → IN PROGRESS → REVIEW → DONE`. If completion is impossible, use `BLOCKED` with the reason. Only the project owner confirms `DONE`.
+8. Record actual iterations and test results in `docs/DEVLOG.md`. Confirmed defects and check results can also be recorded in `docs/qa/`.
 
-## 3. Сводка задач
+## 3. Task Summary
 
-| ID | Приоритет | Задача | Зависимости | Статус |
+| ID | Priority | Task | Dependencies | Status |
 | --- | --- | --- | --- | --- |
-| POL-01 | P0 | Camera2D и честное обнаружение | Нет | DONE |
-| POL-02 | P0 | Безопасные точки появления AI | Нет | DONE |
-| POL-03 | P0 | Навигация и достижимость маршрутов с новой камерой | POL-01, POL-02 | DONE |
-| POL-04 | P0 | Web smoke и стабильность раунда | POL-01–POL-03 | DONE |
-| POL-05 | P1 | Декоративная детализация комнат | POL-03 | DONE |
-| POL-06 | P1 | Лёгкие визуальные анимации устройств | POL-04 | DONE |
-| POL-07 | P1 | Эмоциональные реакции Developer NPC | POL-04 | DONE |
-| POL-08 | P1 | Читаемость Anger Meter | POL-04 | DONE |
-| POL-09 | P2 | Освещение и свечение Sandbox | POL-05, POL-06 | DONE |
-| POL-10 | P2 | Микропереходы интерфейса | POL-08 | DONE |
-| POL-11 | P2 | Декоративные частицы и микровзаимодействия | POL-05, POL-06 | DONE |
-| POL-12 | P2 | Небольшие звуковые реакции | POL-06, POL-07 | DONE |
+| POL-01 | P0 | Camera2D and fair detection | None | DONE |
+| POL-02 | P0 | Safe AI spawn points | None | DONE |
+| POL-03 | P0 | Navigation and route reachability with the new camera | POL-01, POL-02 | DONE |
+| POL-04 | P0 | Web smoke and round stability | POL-01–POL-03 | DONE |
+| POL-05 | P1 | Decorative room details | POL-03 | DONE |
+| POL-06 | P1 | Lightweight device animations | POL-04 | DONE |
+| POL-07 | P1 | Developer NPC expressions and reactions | POL-04 | DONE |
+| POL-08 | P1 | Anger Meter readability | POL-04 | DONE |
+| POL-09 | P2 | Lighting and Sandbox glow | POL-05, POL-06 | DONE |
+| POL-10 | P2 | Short UI transitions | POL-08 | DONE |
+| POL-11 | P2 | Decorative particles and small interactions | POL-05, POL-06 | DONE |
+| POL-12 | P2 | Short audio reactions | POL-06, POL-07 | DONE |
 
-Обозначения приоритетов: **P0** — возможная блокирующая проблема прохождения, требующая проверки и устранения при подтверждении; **P1** — заметное улучшение читаемости или восприятия; **P2** — необязательный декоративный polish.
+**P0** is a potential playthrough blocker that requires investigation and a fix if confirmed. **P1** is a noticeable improvement to readability or presentation. **P2** is optional decorative polish.
 
-## 4. P0 — стабилизация геймплея
+## 4. P0 — Gameplay Stabilization
 
-### POL-01 — Camera2D и честное обнаружение
+### POL-01 — Camera2D and Fair Detection
 
-**Цель:** убедиться, что следящая камера повышает интерес к исследованию, но не делает поимку непредсказуемой.
+**Goal** — Make exploration more engaging with a follow camera while keeping capture predictable.
 
-**Проверить:**
+**Checks**
 
-- Плавность следования камеры в кабинете, кухне, гостиной и спальне, включая проходы между комнатами.
-- Границы камеры: отсутствие нежелательного выхода за игровое пространство, резких скачков и обрезания значимых объектов.
-- Поведение при появлении Developer NPC у границы экрана, начале преследования и потере прямой видимости.
-- Возможность заметить угрозу и среагировать до захвата при стандартных правилах GDD.
-- Неизменность конуса обзора, линии видимости, времени обнаружения и дальности захвата без отдельного согласования.
+- Smooth camera tracking in the study, kitchen, living room, and bedroom, including the passages between them.
+- Camera bounds that prevent unwanted views outside the playable space, sudden jumps, and clipping of important objects.
+- Behavior when the Developer NPC appears near the edge of the screen, starts a chase, and loses line of sight.
+- A fair chance to notice and react to the threat before capture under the standard GDD rules.
+- Preservation of the view cone, line of sight, detection time, and capture range unless a separate change has been approved.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Камера следует за AI без рывков, некорректных границ и мешающего обзору зума.
-- [ ] При типичном перемещении между комнатами поимки не выглядят мгновенными и беспричинными.
-- [ ] Восприятие NPC не зависит от того, находится ли он в текущем viewport камеры; действуют только игровые правила.
-- [ ] Проверено, что игрок получает понятную обратную связь об обнаружении.
-- [ ] Результаты проверены в игровой сборке; подтверждённые дефекты покрыты регрессиями, когда применимо.
+- [ ] The camera follows the AI without jerks, incorrect bounds, or a zoom that obstructs the view.
+- [ ] During ordinary movement between rooms, captures do not appear instantaneous and unexplained.
+- [ ] NPC perception follows gameplay rules independently of whether it is inside the current camera viewport.
+- [ ] The player receives clear detection feedback, as verified in play.
+- [ ] Results are verified in a playable build, with regression coverage for confirmed defects where applicable.
 
-### POL-02 — Безопасные точки появления AI
+### POL-02 — Safe AI Spawn Points
 
-**Цель:** исключить несправедливые мгновенные поимки после переходов между состояниями AI.
+**Goal** — Prevent unfair instant capture after transitions between AI states.
 
-**Проверить:**
+**Checks**
 
-- Первоначальный выход из Sandbox.
-- Добровольный выход из Mimic-устройства.
-- Принудительный выход из Mimic при истечении времени.
-- Принудительное переселение из Sandbox в устройство либо резервную точку выхода.
-- Ситуации, когда Developer NPC стоит рядом с точкой выхода или осматривает устройство.
+- Initial exit from the Sandbox.
+- Voluntary exit from a Mimic device.
+- Forced exit from Mimic when time expires.
+- Forced relocation from the Sandbox to a device or to the fallback exit point.
+- Cases where the Developer NPC stands near the exit point or is inspecting a device.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] AI не появляется внутри коллизии NPC, стены или другого непроходимого объекта.
-- [ ] Логика выбора точки и разрешения конфликтов воспроизводима.
-- [ ] Выход из укрытия не предоставляет постоянной неуязвимости и не сбрасывает известную NPC цель вопреки GDD.
-- [ ] Проверены как минимум несколько положений NPC, включая опасные пограничные случаи.
-- [ ] Не добавлена новая защита от поимки и не изменён баланс без отдельного согласования.
+- [ ] The AI spawns outside the collision of the NPC, walls, and other impassable objects.
+- [ ] Point selection and conflict resolution are reproducible.
+- [ ] Exiting a hiding place grants no permanent invulnerability and preserves targets the NPC knows about under the GDD rules.
+- [ ] At least several NPC positions are checked, including risky boundary cases.
+- [ ] New capture protection and balance changes require separate approval.
 
-### POL-03 — Навигация и маршруты с локальной камерой
+### POL-03 — Navigation and Routes With the Local Camera
 
-**Цель:** подтвердить, что ограниченный обзор не превращает исследование в потерю ориентации или недостижимый финал.
+**Goal** — Confirm that the limited view leaves exploration easy to navigate and the ending reachable.
 
-**Проверить:**
+**Checks**
 
-- Доступность всех четырёх комнат и интерактивных устройств.
-- Не менее двух различных маршрутов возвращения в кабинет (если они предусмотрены текущей картой).
-- Отсутствие застреваний AI и NPC на дверных проёмах, углах мебели и границах навигации.
-- Понятность переходов между комнатами без общей карты.
-- Физическую достижимость Sandbox из разных частей дома во время Final Hunt.
-- Прохождение до обычной и идеальной победы по действующим утверждённым правилам.
+- Access to all four rooms and interactive devices.
+- At least two distinct routes back to the study if the current map provides them.
+- AI and NPC movement through doorways, around furniture corners, and along navigation boundaries without getting stuck.
+- Readable room transitions without the whole map in view.
+- Physical reachability of the Sandbox from different parts of the house during Final Hunt.
+- Playthroughs to regular and Perfect Win under the current approved rules.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Все обязательные объекты доступны с текущим управлением и камерой.
-- [ ] Кольцевой/альтернативный маршрут работает, если зафиксирован GDD.
-- [ ] Игрок может вернуться к Sandbox из каждой комнаты без необходимости использовать баги или недокументированные обходы.
-- [ ] Недостижимые или несправедливые ситуации описаны с точным сценарием воспроизведения и исправлены в пределах разрешённых механик.
-- [ ] Отсутствие проблем подтверждено автоматическими и ручными проверками в пределах доступных инструментов.
+- [ ] All required objects are accessible with the current controls and camera.
+- [ ] The loop or alternate route works if the GDD specifies it.
+- [ ] The player can return to the Sandbox from every room without relying on bugs or undocumented workarounds.
+- [ ] Any unreachable or unfair situations have precise reproduction steps and are fixed within the approved mechanics.
+- [ ] Automated and manual checks confirm there are no issues within the scope of the available tools.
 
-### POL-04 — Web smoke и стабильность раунда
+### POL-04 — Web Smoke and Round Stability
 
-**Цель:** подтвердить работу фактической браузерной сборки после изменений камеры и взаимодействий.
+**Goal** — Verify that the actual browser build works after the camera and interaction changes.
 
-**Проверить:**
+**Checks**
 
-- Импорт Godot-проекта, автоматические тесты и Web-экспорт.
-- Запуск Web-сборки по HTTP, а не через `file://`.
-- Управление, взаимодействия, Mimic, Sandbox, паузу, Restart, музыку и настройки звука.
-- Основные переходы игрового раунда, включая все пять типов исходов при доступных средствах тестирования.
-- Повторный запуск раунда без перезагрузки страницы.
-- Консоль браузера на ошибки, загрузку ресурсов и отсутствие зависаний.
+- Godot project import, automated tests, and Web export.
+- Launching the Web build over HTTP, outside the `file://` protocol.
+- Controls, interactions, Mimic, Sandbox, pause, Restart, music, and sound settings.
+- Main round transitions, including all five outcome types when available tools allow them to be tested.
+- Restarting a round without reloading the page.
+- The browser console for errors, successful resource loading, and the absence of hangs.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Импорт, применимые тесты и Web-экспорт завершились без необъяснённых ошибок.
-- [ ] Фактический браузерный запуск и хотя бы один полный игровой раунд проверены автором либо другим реальным тестировщиком.
-- [ ] Ошибок, блокирующих запуск или прохождение, не обнаружено.
-- [ ] Отдельно отражены проверки, которые нельзя выполнить в среде агента (`NOT TESTED`).
-- [ ] Записаны путь к проверенной сборке, версия/ревизия и результат проверки.
+- [ ] Import, applicable tests, and Web export complete without unexplained errors.
+- [ ] The project owner or another actual tester verifies a browser launch and at least one full round.
+- [ ] Checks find no launch or playthrough blockers.
+- [ ] Checks unavailable in the agent environment are reported separately as `NOT TESTED`.
+- [ ] The report includes the verified build path, version or revision, and check result.
 
-## 5. P1 — читаемость и игровая атмосфера
+## 5. P1 — Readability and Atmosphere
 
-### POL-05 — Декоративная детализация комнат
+### POL-05 — Decorative Room Details
 
-**Цель:** сделать дом более обжитым с учётом увеличенного масштаба камеры.
+**Goal** — Make the house feel lived-in at the closer camera scale.
 
-**Объём:** уместные для каждой комнаты небольшие элементы: книги, кружки, бумаги, провода, полки, коробки и другие неинтерактивные детали. Сохранять существующий pixel-art стиль, визуальные акценты устройств и читаемость маршрутов.
+**Scope** — Small details appropriate to each room, such as books, mugs, papers, cables, shelves, boxes, and other non-interactive props. Preserve the existing pixel art style, emphasis on devices, and clear routes.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Каждая комната получила небольшое, узнаваемое и стилистически единое оформление.
-- [ ] Декор не перекрывает AI, NPC, Sandbox, подсказки и интерактивные объекты.
-- [ ] Декор не создаёт непредусмотренных коллизий и не меняет навигацию.
-- [ ] Сцена остаётся читаемой при стандартном масштабе камеры и в Web-сборке.
+- [ ] Every room has small, recognizable details in a consistent style.
+- [ ] Props leave the AI, NPC, Sandbox, hints, and interactive objects visible.
+- [ ] Props introduce no unintended collision and leave navigation unchanged.
+- [ ] The scene stays readable at the standard camera scale and in the Web build.
 
-### POL-06 — Лёгкие визуальные анимации устройств
+### POL-06 — Lightweight Device Animations
 
-**Цель:** позволить игроку распознавать состояние устройств без постоянного чтения мелких надписей.
+**Goal** — Let players recognize device states without repeatedly reading small text.
 
-**Объём:** короткие, неброские анимации — мигание роутера, свечение сервера, помехи телевизора и обратная связь при диверсии. Состояния должны соответствовать уже существующей логике.
+**Scope** — Brief, unobtrusive animations such as router blinking, server glow, TV interference, and sabotage feedback. States must match existing game logic.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Анимации визуально различают нужные состояния устройств и не создают ложных сигналов.
-- [ ] Индикация не зависит исключительно от цвета: при необходимости остаются формы, значки или текст.
-- [ ] Анимации не запускают диверсии, не изменяют подозрительность и не управляют NPC.
-- [ ] Не выявлено заметной деградации производительности Web-сборки.
+- [ ] Animations distinguish relevant device states without giving false cues.
+- [ ] Cues include shape, icons, or text where needed, so color alone is never required.
+- [ ] Animation leaves sabotage triggers, suspicion, and NPC actions to gameplay logic.
+- [ ] Checks find no noticeable Web performance regression.
 
-### POL-07 — Эмоциональные реакции Developer NPC
+### POL-07 — Developer NPC Expressions and Reactions
 
-**Цель:** сделать поведение разработчика выразительнее без изменения игровых решений FSM.
+**Goal** — Make the Developer more expressive while preserving the FSM's gameplay decisions.
 
-**Объём:** визуальные реакции и короткие анимации на уже существующие уровни гнева и события: удивление, раздражение, злость, обнаружение, потерю следа и Berserk. Согласовать эмоции портрета HUD и персонажа в мире.
+**Scope** — Visual reactions and short animations for existing anger levels and events, including surprise, annoyance, anger, detection, loss of the trail, and Berserk. Align the HUD portrait's expressions with those of the in-world character.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Эмоции соответствуют действующим состояниям NPC и уровню гнева.
-- [ ] Анимации не задерживают обнаружение, преследование или поимку и не блокируют gameplay.
-- [ ] Визуальный слой отделён от правил FSM; не добавлены новые состояния или реакции с механическим эффектом.
-- [ ] При паузе и рестарте эмоции корректно восстанавливаются/сбрасываются.
+- [ ] Expressions match the NPC's current state and anger level.
+- [ ] Animations leave detection, chase, and capture responsive and never block play.
+- [ ] The presentation layer stays separate from FSM rules. It adds no state or reaction with a gameplay effect.
+- [ ] Expressions resume or reset correctly on pause or restart, as applicable.
 
-**Не входит:** новая механика `Repair` и восстановление последствий диверсий. Это отдельное изменение игрового дизайна, требующее согласования.
+**Out of scope** — A new `Repair` mechanic that restores devices after sabotage. It is a separate game design change and requires approval.
 
-### POL-08 — Читаемость Anger Meter
+### POL-08 — Anger Meter Readability
 
-**Цель:** сделать рост гнева мгновенно понятным во время движения и скрытности.
+**Goal** — Make rising anger immediately readable while moving or sneaking.
 
-**Объём:** яркая заливка шкалы, обозначение порогов, переходы Calm → Annoyed → Suspicious → Furious → Berserk, краткая обратная связь при начислении гнева и достижении 100%.
+**Scope** — Bright meter fill, threshold marks, transitions from Calm → Annoyed → Suspicious → Furious → Berserk, and brief feedback when anger increases and reaches 100%.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Значение и фаза гнева считываются без остановки игры.
-- [ ] 0%, 100% и 115% отображаются корректно согласно утверждённой механике.
-- [ ] HUD не раскрывает скрытый глобальный Session Timer и не подсказывает текстом финальный возврат в Sandbox.
-- [ ] Элементы HUD не перекрывают значимую игровую область при базовом размере 960×540 и поддерживаемом масштабировании.
-- [ ] Изменения касаются визуального слоя, а не начисления гнева и определения исходов.
+- [ ] Players can read the amount and tier of anger without stopping play.
+- [ ] 0%, 100%, and 115% display correctly under the approved mechanics.
+- [ ] The HUD keeps the global Session Timer hidden and gives no explicit text instruction to return to the Sandbox for the finale.
+- [ ] HUD elements keep important gameplay areas visible at the base 960×540 size and supported scales.
+- [ ] Changes are confined to presentation. Anger awards and round outcomes stay unchanged.
 
-## 6. P2 — необязательная полировка
+## 6. P2 — Optional Polish
 
-### POL-09 — Освещение и свечение Sandbox
+### POL-09 — Lighting and Sandbox Glow
 
-**Цель:** добавить небольшую глубину сцены и заметность важных объектов.
+**Goal** — Give the scene a little more depth and make important objects stand out.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Свечение Sandbox помогает узнать клетку и её активное состояние.
-- [ ] Свет не скрывает коллизии, подсказки, персонажей и устройства.
-- [ ] Эффект ограничен по стоимости; сложные шейдеры не требуются.
-- [ ] В Web-сборке не наблюдается существенного падения плавности.
+- [ ] The Sandbox glow helps players recognize the cell and its active state.
+- [ ] Lighting keeps collision boundaries, hints, characters, and devices visible.
+- [ ] The effect stays lightweight and requires no complex shaders.
+- [ ] The Web build shows no substantial drop in smoothness.
 
-### POL-10 — Микропереходы интерфейса
+### POL-10 — Short UI Transitions
 
-**Цель:** унифицировать краткие появления/исчезновения панелей, уведомлений и результатов.
+**Goal** — Make brief appearances and dismissals consistent across panels, notifications, and results.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Переходы не задерживают Restart и не мешают управлению.
-- [ ] Важные сообщения и кнопки доступны сразу, когда этого требует игровой процесс.
-- [ ] При паузе/возобновлении интерфейс не зависает и не теряет фокус.
+- [ ] Transitions leave Restart immediate and controls usable.
+- [ ] Important messages and buttons are immediately available when gameplay requires them.
+- [ ] Pausing or resuming leaves the UI responsive and keeps focus intact.
 
-### POL-11 — Декоративные частицы и микровзаимодействия
+### POL-11 — Decorative Particles and Small Interactions
 
-**Цель:** оживить игровые комнаты без дополнительного игрового контента.
+**Goal** — Make the rooms feel more alive without adding gameplay content.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Эффекты ненавязчивы и не маскируют сигналы обнаружения, опасности и взаимодействий.
-- [ ] Нет дорогостоящих частиц, физики или большого числа отдельных узлов без необходимости.
-- [ ] Web-сборка остаётся отзывчивой.
+- [ ] Effects are unobtrusive and keep detection, danger, and interaction cues legible.
+- [ ] Avoid expensive particles, physics, or many separate nodes unless needed.
+- [ ] The Web build remains responsive.
 
-### POL-12 — Небольшие звуковые реакции
+### POL-12 — Short Audio Reactions
 
-**Цель:** усилить обратную связь существующих действий и эмоций.
+**Goal** — Improve feedback for existing actions and expressions.
 
-**Критерии приёмки:**
+**Acceptance Criteria**
 
-- [ ] Звук соответствует устройствам и текущему состоянию Developer NPC.
-- [ ] Реакции короткие, не навязчивые; не перекрывают критические предупреждения.
-- [ ] Music/SFX настройки работают; отключение SFX не меняет логику слышимости игровых событий для NPC.
-- [ ] Использованы оригинальные или разрешённые к публикации ресурсы, атрибуция сохранена.
+- [ ] Audio matches the devices and the Developer NPC's current state.
+- [ ] Reactions are brief and unobtrusive, leaving critical warnings audible.
+- [ ] Music/SFX settings work. Muting SFX leaves the NPC's gameplay hearing rules unchanged.
+- [ ] Audio assets are original or approved for publication, with attribution preserved.
 
-## 7. Порядок итераций и контрольные точки
+## 7. Iteration Order and Checkpoints
 
-| Итерация | Задачи | Что передаётся автору | Условие перехода |
+| Iteration | Tasks | Handoff to the Project Owner | Gate |
 | --- | --- | --- | --- |
-| POL-A — Stabilization | POL-01–POL-04 | Сборка, отчёт тестов, список дефектов, ручной чеклист | P0 проверены, блокирующих дефектов нет; автор принял результат |
-| POL-B — Environment | POL-05–POL-06 | Обновлённая игровая сцена, скриншоты или билд | Декор/анимации читаемы, навигация не нарушена; автор принял |
-| POL-C — Character & HUD | POL-07–POL-08 | Сборка с эмоциями NPC и обновлённой шкалой | Поведение и UI проверены; автор принял |
-| POL-D — Optional | POL-09–POL-12 | Необязательная полированная сборка | Только после стабилизации и по явному поручению |
+| POL-A — Stabilization | POL-01–POL-04 | Build, test report, defect list, and manual checklist | P0 has been checked, there are no blockers, and the project owner accepts the result |
+| POL-B — Environment | POL-05–POL-06 | Updated gameplay scene, screenshots or a build | Props and animations are readable, navigation works, and the project owner accepts the result |
+| POL-C — Character & HUD | POL-07–POL-08 | Build with NPC expressions and the updated meter | Behavior and UI have been checked, and the project owner accepts the result |
+| POL-D — Optional | POL-09–POL-12 | Optional polished build | Only after stabilization and on explicit assignment |
 
-Независимые P1-задачи допустимо делать параллельно в раздельных ветках/worktree, если агенты не изменяют одни и те же сцены и ресурсы. Интеграция всегда требует общего smoke-теста.
+Independent P1 tasks may run in parallel in separate branches or worktrees when agents are working on different scenes and resources. Integration always requires a shared smoke test.
 
-После каждого принятого блока возвращаться к M5 из `docs/ROADMAP.md`; этот backlog не создаёт новый обязательный Gate и не заменяет приёмку M5.
+After each accepted group, return to M5 in `docs/ROADMAP.md`. The M5 acceptance process still applies, with no additional required gate from this backlog.
 
-## 8. Вне рамок документа
+## 8. Out of Scope
 
-Следующие идеи **не относятся к polish** и не считаются утверждёнными изменениями:
+These ideas are outside this polish backlog and require approval as changes.
 
-- Секретная диверсия роутера, дающая дополнительные 15% гнева после достижения 100%, и связанные изменения получения `PERFECT_WIN`.
-- Перераспределение очков между сервером, умным светом и другими диверсиями.
-- Новая механика `Repair`, при которой разработчик восстанавливает устройства после пакостей.
-- Новые комнаты, карта дома, инвентарь, дополнительные NPC, новый тип AI-агента.
-- Новые правила обнаружения, скрытности, таймеров, состояний или исходов без отдельного согласования.
-- Повторная полная переработка главного зимнего меню без обнаруженного дефекта.
+- A secret router sabotage that adds another 15% anger after reaching 100%, and related changes to earning `PERFECT_WIN`.
+- Reallocating points among the Server, Smart Light, and other sabotages.
+- A new `Repair` mechanic where the Developer restores devices after sabotage.
+- New rooms, a new house map, inventory, additional NPCs, or a new type of AI agent.
+- New detection, stealth, timer, state, or outcome rules without separate approval.
+- Another full overhaul of the winter main menu without an identified defect.
 
-Если автор утвердит одну из этих идей, она сначала оформляется как изменение соответствующих спецификаций и отдельная задача разработки. Не включать её молча в `POL-xx`.
+If the project owner approves any of these ideas, first update the relevant specifications and create a separate development task. Keep the idea out of `POL-xx` unless it has been explicitly included.
 
-## 9. Формат передачи и учёта
+## 9. Handoff and Reporting
 
-### 9.1. Запуск задачи агентом
+### 9.1. Task Prompt for Agents
 
 ```text
-Выполни POL-01–POL-04 из docs/qa/POLISH_BACKLOG.md
-согласно AGENTS.md и действующим спецификациям.
+Implement POL-01–POL-04 from docs/qa/POLISH_BACKLOG.md
+under AGENTS.md and the current specifications.
 
-Сначала проведи диагностику, затем исправь подтверждённые дефекты
-без несогласованных изменений игровых правил.
+Diagnose issues first, then fix confirmed defects
+within the approved game rules.
 
-Запусти применимые проверки. Подготовь браузерную сборку,
-результаты тестов и ручной чеклист.
+Run the applicable checks. Prepare a browser build,
+test results, and a manual checklist.
 
-Не приступай к POL-05–POL-12.
-Статус — REVIEW.
+Leave POL-05–POL-12 for a later assignment.
+Set the status to REVIEW.
 ```
 
-### 9.2. Минимальный отчёт
+### 9.2. Minimum Report
 
 ```markdown
-## POL-xx — Название
+## POL-xx — Title
 
-**Статус:** REVIEW / BLOCKED
-**Ревизия/билд:** <фактическая ревизия или путь>
+**Status** — REVIEW / BLOCKED
+**Revision/build** — <actual revision or path>
 
-### Изменено
+### Changes
 - ...
 
-### Проверки
-- Команда/сценарий — PASS / FAIL / NOT TESTED
+### Checks
+- Command or scenario — PASS / FAIL / NOT TESTED
 
-### Ручная приёмка
-- Шаги воспроизведения и ожидаемый результат
+### Manual Acceptance
+- Reproduction steps and expected result
 
-### Остаточные риски
+### Remaining Risks
 - ...
 ```
 
-### 9.3. Общий Definition of Done
+### 9.3. Shared Definition of Done
 
-- [ ] Объём задачи выполнен в утверждённых границах.
-- [ ] Не изменены без согласования игровые правила, конфигурации баланса и публичные контракты.
-- [ ] Применимые проверки пройдены, а недоступные явно указаны.
-- [ ] Нет новых блокирующих ошибок, а подтверждённые дефекты зафиксированы и устранены.
-- [ ] Для визуального или игрового изменения подготовлены сборка/сцена и шаги ручного тестирования.
-- [ ] Автор провёл приёмку и подтвердил `DONE`; только после этого меняется статус задачи.
+- [ ] The task is complete within its approved scope.
+- [ ] Changes to game rules, balance settings, or public contracts have approval.
+- [ ] Applicable checks have passed and unavailable checks are explicitly reported.
+- [ ] The change introduces no new blockers, and confirmed defects are documented and fixed.
+- [ ] Visual or gameplay changes have a build or scene and manual testing steps.
+- [ ] The project owner has performed acceptance and confirmed `DONE`. Update the task status only after that confirmation.

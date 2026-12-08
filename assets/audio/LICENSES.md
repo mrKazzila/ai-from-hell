@@ -1,14 +1,16 @@
-# Аудиоресурсы AI from Hell
+# AI from Hell audio assets
 
-Все перечисленные ресурсы оригинальные, созданы Codex для этого проекта 2026-12-02–2026-12-04 из математического синтеза. Внешние записи, семплы, композиции, голоса и библиотеки не использовались. Распространяются по [MIT License](../../LICENSE) проекта; отдельная сторонняя атрибуция не требуется.
+[Original in Russian](LICENSES.ru.md)
 
-| Ресурс | Источник / воспроизводимый исходник | Назначение | Лицензия |
+All listed assets are original and were created for this project by Codex from mathematical synthesis between 2026-12-02 and 2026-12-04. The project used no external recordings, samples, compositions, voices, or libraries. The project [MIT License](../../LICENSE) covers these assets. No separate third-party attribution is required.
+
+| Asset | Source / reproducible source files | Usage | License |
 | --- | --- | --- | --- |
-| `quiet_intrusion.wav` — Quiet Intrusion | `tools/generate_music.py`, `python3 tools/generate_music.py` | Оригинальный 24-секундный stealth synth loop: бас, арпеджио, минорные аккорды и приглушённый ритм | MIT |
-| Восемь обязательных SFX | `game/audio/tone_generator.gd`, последовательности в `game/audio/audio_controller.gd` | Взаимодействие, успех диверсии, обнаружение, Mimic вход/выход, Berserk, победа, поражение | MIT |
-| Предупреждения Sandbox и Mimic | `game/audio/tone_generator.gd`; частоты в `sandbox.gd` / `device.gd` | Существующие синтезированные предупреждения, теперь на шине SFX | MIT |
-| POL-D: Puzzled / Grumble (2026-12-04) | `ToneGenerator.create_phrase()`, последовательности `[240, 320]` и `[155, 120]` Hz в `audio_controller.gd` | Две реакции NPC по 0,32 с: потеря следа и раздражение от замеченной неисправности/диверсии; отдельный голос SFX −14 dB, уступающий обязательным сигналам | MIT |
+| `quiet_intrusion.wav` — Quiet Intrusion | `tools/generate_music.py`, `python3 tools/generate_music.py` | Original 24-second stealth synth loop with bass, arpeggios, minor chords, and muted rhythm | MIT |
+| Eight required SFX | `game/audio/tone_generator.gd`, sequences in `game/audio/audio_controller.gd` | Interaction, sabotage success, detection, Mimic entry/exit, Berserk, win, loss | MIT |
+| Sandbox and Mimic warnings | `game/audio/tone_generator.gd`, frequencies in `sandbox.gd` / `device.gd` | Existing synthesized warning sounds, now routed through the SFX bus | MIT |
+| POL-D: Puzzled / Grumble (2026-12-04) | `ToneGenerator.create_phrase()`, `[240, 320]` and `[155, 120]` Hz sequences in `audio_controller.gd` | Two 0.32 s NPC reactions for losing the trail and reacting to a noticed malfunction or sabotage. A separate −14 dB SFX voice yields to required cues | MIT |
 
-Музыка: mono PCM 16-bit, 22050 Hz, 160 BPM с half-time пульсом; импорт с Forward loop. SFX синтезируются в памяти без runtime-зависимостей. Источники включены в репозиторий; генератор Python не нужен для запуска и не входит в Web PCK.
+Music uses mono 16-bit PCM at 22050 Hz and 160 BPM with a half-time pulse. It imports with Forward loop enabled. SFX are synthesized in memory without runtime dependencies. The repository includes the sources. The Python generator is unnecessary at runtime and excluded from the Web PCK.
 
-Секрет Router (2026-12-03): оригинальный односекундный dial-up, математический синтез `ToneGenerator.create_dial_up()` (частотный sweep, чередование тонов, фазовая модуляция). YouTube, внешние записи и семплы не использовались; лицензия MIT проекта. Подсказка не генерирует игровой шум NPC.
+Router secret (2026-12-03). Original one-second dial-up sound from mathematical synthesis in `ToneGenerator.create_dial_up()`, using a frequency sweep, alternating tones, and phase modulation. No YouTube material, external recordings, or samples were used. The project MIT license applies. The cue does not generate in-game noise for the NPC.

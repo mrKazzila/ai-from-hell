@@ -1,142 +1,144 @@
 # AI from Hell — MVP Specification
 
-| Параметр | Значение |
+[Original in Russian](MVP.ru.md)
+
+| Parameter | Value |
 | --- | --- |
-| Версия | 0.1.0 |
-| Статус | Утверждено|
-| Основание | [GDD v0.3.0](GDD.md), утверждён |
-| Проект | Event Game for The Cloud9 × JetBrains Global Hackathon |
-| Платформа | Web (itch.io), настольный браузер |
-| Движок | Godot 4 / GDScript |
+| Version | 0.1.0 |
+| Status | Approved |
+| Basis | [GDD v0.3.0](GDD.md), approved |
+| Project | Event Game for The Cloud9 × JetBrains Global Hackathon |
+| Platform | Web (itch.io), desktop browser |
+| Engine | Godot 4 / GDScript |
 
-## 1. Цель MVP
+## 1. MVP Goal
 
-Выпустить законченную одиночную 2D Stealth Puzzle / Mischief Simulator игру с одним домом, полным игровым циклом и шестью вариантами результата. Игрок способен самостоятельно разобраться в управлении, сбежать из Sandbox, устраивать диверсии, маскироваться в устройствах и завершить раунд победой или поражением.
+Release a complete single-player 2D Stealth Puzzle / Mischief Simulator with one house, a full gameplay loop, and six possible outcomes. Players can learn the controls on their own, escape the Sandbox, sabotage devices, hide inside them, and finish a round with a win or loss.
 
-MVP предназначен для коротких игровых сессий на мероприятии и самостоятельного прохождения в браузере. Целевая продолжительность раунда — 3–5 минут, максимальная — 6 минут активного игрового времени.
+The MVP is intended for short sessions at the event and independent play in a browser. The target round length is 3–5 minutes, with a maximum of 6 minutes of active gameplay.
 
-Документ определяет объём реализации, последовательность играбельных сборок и критерии приёмки. Игровые правила, каталог контента и стартовые параметры определены в GDD. При расхождении источником истины является утверждённый GDD. Изменение его правил требует отдельного согласования.
+This document defines implementation scope, the sequence of playable builds, and acceptance criteria. The GDD defines the game rules, content catalog, and initial parameters. If the documents conflict, the approved GDD is the source of truth. Changes to its rules require separate approval.
 
-## 2. Приоритеты
+## 2. Priorities
 
-| Приоритет | Назначение |
+| Priority | Purpose |
 | --- | --- |
-| P0 | Обязательные возможности релизного MVP. Выполняются до публикации. |
-| P1 | Расширения после готовности и проверки P0; не блокируют релиз. |
-| Out of Scope | Не реализуется в рамках MVP. |
+| P0 | Required features for the MVP release. Complete these before publishing. |
+| P1 | Extensions after P0 is complete and verified. They do not block release. |
+| Out of Scope | Features outside the MVP implementation. |
 
-Промежуточный прототип может содержать сокращённый набор контента и временную графику. Он не считается релизным MVP, пока не выполнены требования P0.
+An intermediate prototype may use reduced content and temporary art. The release MVP requires all P0 criteria to be met.
 
-## 3. Объём релизного MVP (P0)
+## 3. Release MVP Scope (P0)
 
-| ID | Подсистема | Обязательный объём | GDD |
+| ID | Subsystem | Required Scope | GDD |
 | --- | --- | --- | --- |
-| MVP-01 | Игровой мир | 1 дом, 4 зоны, кольцевой маршрут, коллизии, вся карта на одном экране | §4, §13 |
-| MVP-02 | AI Agent | 1 управляемый персонаж, движение, взаимодействие, состояния | §5 |
-| MVP-03 | Sandbox | Побег, временное укрытие, переселение, блокировка входа, финальный возврат | §6 |
-| MVP-04 | Sabotage | 8 обычных одноразовых диверсий и 1 секретная, отмена действия, шум, обратная связь | §7 |
-| MVP-05 | Mimic | 5 стационарных укрытий, подозрительность, ограничения, осмотр | §8 |
-| MVP-06 | Anger Meter | 0–115%, 5 уровней гнева, порог Berserk 100% | §9 |
-| MVP-07 | Developer NPC | 1 противник, FSM, восприятие, патрулирование, поиск, преследование, поимка | §10 |
-| MVP-08 | Round Lifecycle | Пауза, два таймера раунда, 3 победы, 3 поражения, рестарт | §6, §11 |
-| MVP-09 | UI/UX | Главное меню, справка, Credits, Audio Settings, HUD, обучение, экраны результата | §12 |
-| MVP-10 | Presentation | Pixel art, различимые объекты и реакции, базовая музыка и SFX | §13 |
-| MVP-11 | Release | Web-экспорт и опубликованная версия на itch.io | §15–17 |
+| MVP-01 | Game World | 1 house, 4 areas, a loop route, collisions, and the whole map on one screen | §4, §13 |
+| MVP-02 | AI Agent | 1 playable character, movement, interactions, and states | §5 |
+| MVP-03 | Sandbox | Escape, temporary shelter, relocation, re-entry lockout, and final return | §6 |
+| MVP-04 | Sabotage | 8 regular one-time sabotages and 1 secret, cancellation, noise, and feedback | §7 |
+| MVP-05 | Mimic | 5 stationary hiding places, suspicion, limits, and inspection | §8 |
+| MVP-06 | Anger Meter | 0–115%, 5 anger levels, and a 100% Berserk threshold | §9 |
+| MVP-07 | Developer NPC | 1 opponent, FSM, perception, patrol, search, chase, and capture | §10 |
+| MVP-08 | Round Lifecycle | Pause, two round timers, 3 wins, 3 losses, and restart | §6, §11 |
+| MVP-09 | UI/UX | Main menu, help, Credits, Audio Settings, HUD, tutorial, and results screens | §12 |
+| MVP-10 | Presentation | Pixel art, distinct objects and reactions, basic music, and SFX | §13 |
+| MVP-11 | Release | Web export and a version published on itch.io | §15–17 |
 
-## 4. Функциональные требования и критерии приёмки
+## 4. Functional Requirements and Acceptance Criteria
 
-Все пункты данного раздела относятся к P0. Идентификаторы сохраняются при дальнейшей декомпозиции в технические задачи.
+Every item in this section is P0. Keep the IDs when breaking requirements down into technical tasks.
 
-### MVP-01. Игровой мир
+### MVP-01. Game World
 
-Эксперимент камеры (2026-12-03, REVIEW) по отдельному запросу автора временно заменяет полный обзор следованием за AI. AC-01.3 в части полного обзора относится к базовому режиму `follow_enabled = false`; эксперимент не означает приёмку или изменение этого AC. Проверки эксперимента: `tests/camera_preview.gd`; описание настройки и ручного тестирования — README.
+The project owner requested a separate camera experiment (2026-12-03, REVIEW) that temporarily replaces the full-map view with an AI-follow camera. The full-map portion of AC-01.3 applies to the default `follow_enabled = false` mode. The experiment leaves this AC and its acceptance status unchanged. `tests/camera_preview.gd` checks the experiment. See README for configuration and manual testing.
 
-**Объём:** кабинет, кухня, гостиная и спальня на одной одноэтажной карте; фиксированная камера без тумана войны, открытые дверные проёмы.
+**Scope** — Study, kitchen, living room, and bedroom on one single-story map, a fixed camera without fog of war, and open doorways.
 
-- [ ] AC-01.1. Все четыре зоны доступны без загрузки отдельных сцен; игрок и NPC не проходят через стены и крупную мебель.
-- [ ] AC-01.2. Существует кольцевой маршрут и альтернативный путь в кабинет; планировка не создаёт неизбежных тупиков для игрока.
-- [ ] AC-01.3. Карта целиком видна, NPC и интерактивные объекты различимы; стены и непрозрачные препятствия блокируют прямой обзор.
-- [ ] AC-01.4. Все устройства, необходимые для восьми обычных диверсий, секрета роутера и пяти укрытий, размещены на карте; Sandbox имеет доступные точки входа и выхода.
+- [ ] AC-01.1. All four areas are accessible without loading separate scenes. The player and NPC cannot pass through walls or large furniture.
+- [ ] AC-01.2. There is a loop route and an alternate route to the study. The layout does not force the player into a dead end.
+- [ ] AC-01.3. The whole map is visible, the NPC and interactable objects are distinct, and walls and opaque obstacles block direct sight.
+- [ ] AC-01.4. The map contains every device needed for the eight regular sabotages, the router secret, and the five hiding places. The Sandbox has accessible entry and exit points.
 
 ### MVP-02. AI Agent
 
-**Объём:** управление WASD / стрелками, E для взаимодействия, удержание E для диверсии, Space для Mimic, Esc для паузы и R для рестарта на экране результата. Состояния: In Sandbox, Free, Possessed, Sabotaging, Captured.
+**Scope** — WASD / arrow keys to move, E to interact, hold E to sabotage, Space for Mimic, Esc to pause, and R to restart on the results screen. States are In Sandbox, Free, Possessed, Sabotaging, and Captured.
 
-- [ ] AC-02.1. Движение работает в восьми направлениях; диагональное движение не увеличивает скорость.
-- [ ] AC-02.2. При нескольких доступных объектах подсвечивается ближайший подходящий объект; подсказка соответствует действию.
-- [ ] AC-02.3. Диверсия блокирует движение до завершения или отмены; Captured блокирует управление.
-- [ ] AC-02.4. Вход и выход из Sandbox и устройств корректно меняют доступные действия, видимость и состояние игрока; не возникает столкновения с мебелью в точке выхода.
+- [ ] AC-02.1. Movement works in eight directions and diagonal movement does not increase speed.
+- [ ] AC-02.2. With several available objects, the nearest eligible object is highlighted and its hint matches the action.
+- [ ] AC-02.3. Sabotage locks movement until the action completes or is cancelled. Captured locks controls.
+- [ ] AC-02.4. Entering and leaving the Sandbox and devices changes available actions, visibility, and player state correctly. The exit point does not cause a collision with furniture.
 
 ### MVP-03. Sandbox
 
-| Параметр | Значение |
+| Parameter | Value |
 | --- | ---: |
-| Лимит временного укрытия | 30 с |
-| Предупреждение перед переселением | 5 с |
-| Блокировка повторного входа | 10 с |
+| Temporary shelter limit | 30 s |
+| Warning before relocation | 5 s |
+| Re-entry lockout | 10 s |
 
-- [ ] AC-03.1. Раунд начинается в Sandbox; первое взаимодействие E позволяет выйти без мини-игры. Локальный лимит на старте не действует.
-- [ ] AC-03.2. При добровольном входе до 100% AI защищён от поимки, преследование прекращается, гнев и выполненные диверсии сохраняются; диверсии из клетки недоступны.
-- [ ] AC-03.3. HUD показывает остаток 30 с; в последние 5 с есть визуальное и звуковое предупреждение. Добровольный выход доступен до истечения лимита.
-- [ ] AC-03.4. По истечении лимита AI переселяется в ближайшее доступное Mimic-устройство с сохранением его подозрительности; запускается новый таймер маскировки. Осматриваемые устройства и устройства на cooldown исключены; равные расстояния разрешаются фиксированным порядком карты. При отсутствии подходящего устройства AI появляется в обычной точке выхода Sandbox.
-- [ ] AC-03.5. Переселение не начисляет гнев, не раскрывает NPC точную позицию AI и не является поимкой.
-- [ ] AC-03.6. После любого выхода из временного укрытия повторный вход недоступен 10 с. Первоначальный побег не запускает cooldown; финальное возвращение игнорирует его.
+- [ ] AC-03.1. The round starts in the Sandbox. The first E interaction lets the player leave without a minigame. The local time limit is disabled at the start.
+- [ ] AC-03.2. Entering voluntarily before 100% protects the AI from capture and ends any chase. Anger and completed sabotages persist, and sabotage from inside the cell is unavailable.
+- [ ] AC-03.3. The HUD shows the remaining time from 30 s, with a visual and audio warning during the last 5 s. Voluntary exit remains available until the limit expires.
+- [ ] AC-03.4. On timeout, the AI moves to the nearest available Mimic device, preserves its suspicion, and starts a fresh Mimic timer. Devices under inspection or on cooldown are excluded. The map's fixed order breaks distance ties. With no eligible device, the AI appears at the normal Sandbox exit point.
+- [ ] AC-03.5. Relocation awards no anger, reveals no exact AI position to the NPC, and does not count as capture.
+- [ ] AC-03.6. Leaving temporary shelter by any means locks re-entry for 10 s. Initial escape does not trigger the cooldown, and final return bypasses it.
 
 ### MVP-04. Sabotage
 
-| Диверсия | Устройство | Зона | Гнев | Шум | Время |
+| Sabotage | Device | Area | Anger | Noise | Time |
 | --- | --- | --- | ---: | --- | ---: |
-| Drop the Database | Сервер | Кабинет | +20% | Нет | 2,0 с |
-| Disco Lights | Умный свет | Спальня | +15% | Нет | 1,5 с |
-| Break the Build | Рабочий ПК | Кабинет | +15% | Нет | 1,5 с |
-| Brew Endless Coffee | Кофемашина | Кухня | +10% | Низкий | 1,0 с |
-| Max Volume | Умная колонка | Кухня | +15% | Высокий | 1,0 с |
-| Vacuum Rampage | Робот-пылесос | Гостиная | +15% | Средний | 1,0 с |
-| Ghost TV | Телевизор | Гостиная | +10% | Средний | 1,0 с |
-| Midnight Alarm | Будильник | Спальня | +15% | Высокий | 1,0 с |
-| **Всего** | | | **115%** | | |
+| Drop the Database | Server | Study | +20% | None | 2.0 s |
+| Disco Lights | Smart Light | Bedroom | +15% | None | 1.5 s |
+| Break the Build | Work PC | Study | +15% | None | 1.5 s |
+| Brew Endless Coffee | Coffee Machine | Kitchen | +10% | Low | 1.0 s |
+| Max Volume | Smart Speaker | Kitchen | +15% | High | 1.0 s |
+| Vacuum Rampage | Robot Vacuum | Living Room | +15% | Medium | 1.0 s |
+| Ghost TV | Television | Living Room | +10% | Medium | 1.0 s |
+| Midnight Alarm | Alarm Clock | Bedroom | +15% | High | 1.0 s |
+| **Total** | | | **115%** | | |
 
-- [ ] AC-04.1. Каждое действие доступно рядом с соответствующим устройством или внутри него при поддержке Mimic; удержание E отображает прогресс выполнения.
-- [ ] AC-04.2. Отпускание E до завершения отменяет действие без начисления гнева. Принудительный выход из Mimic также отменяет незавершённую диверсию.
-- [ ] AC-04.3. Завершённое обычное действие начисляет указанное значение с ограничением шкалы 100% ровно один раз и демонстрирует эффект; повторное действие не приносит дополнительного гнева.
-- [ ] AC-04.4. Исчерпанные действия визуально отмечены; устройство сохраняет доступность как укрытие, если поддерживает Mimic. У сервера одно действие; Smart Light выполняет Disco Lights и не поддерживает Mimic.
-- [ ] AC-04.5. Шумная диверсия создаёт событие с координатами источника, но не передаёт NPC текущую позицию AI. Беззвучная диверсия такого события не создаёт.
-- [ ] AC-04.6. Все действия выполняются исключительно в игровом мире, без реальных файловых, сетевых или системных операций.
+- [ ] AC-04.1. Each action is available near its device or from inside if it supports Mimic. Holding E shows progress.
+- [ ] AC-04.2. Releasing E before completion cancels the action and awards no anger. Forced exit from Mimic also cancels a pending sabotage.
+- [ ] AC-04.3. Completing a regular action awards its specified anger exactly once, subject to the 100% cap, and shows its effect. Repeating it awards no extra anger.
+- [ ] AC-04.4. Used-up actions have a visual marker. A device that supports Mimic remains available as a hiding place. The Server has one action. Smart Light runs Disco Lights and does not support Mimic.
+- [ ] AC-04.5. Noisy sabotage creates an event with the source coordinates and sends no current AI position to the NPC. Silent sabotage creates no such event.
+- [ ] AC-04.6. All actions occur entirely within the game world, with no real file, network, or system operations.
 
-Секретный каталог: `Dial Up`, Router, кабинет, +15%, без игрового шума, 1,5 с. Обычный потенциал 115% ограничивается шкалой 100%; секрет повышает итог до 115%, а не до 130%.
+The secret catalog entry is `Dial Up`, Router, study, +15%, no gameplay noise, and 1.5 s. Regular actions offer a nominal 115% with a 100% cap. The secret raises total anger to 115%, below the uncapped 130% total.
 
-- [ ] AC-04.7. До 100% секрет и его подсказка недоступны; после порога E работает рядом и внутри Router. Отмена, пауза, принудительный выход и повторное завершение не дают лишнего бонуса.
-- [ ] AC-04.8. Роутер сигнализирует об открытии секрета отличимым миганием и синтезированным dial-up примерно раз в 4 с. Это не события восприятия NPC. Сигналы прекращаются после секрета/результата; Restart сбрасывает состояние.
-- [ ] AC-04.9. Все восемь обычных действий без секрета оставляют 100%; секрет после достижения порога позволяет SECRET WIN при 7/8, PERFECT WIN требует 8/8 обычных диверсий. Ремонт не отменяет бонус и не восстанавливает действие.
+- [ ] AC-04.7. The secret and its hint are unavailable below 100%. After the threshold, E works near or inside the Router. Cancellation, pause, forced exit, and repeated completion award no extra bonus.
+- [ ] AC-04.8. The Router signals that the secret is unlocked with a distinct blink and a synthesized dial-up sound roughly every 4 s. Neither generates an NPC perception event. The signals stop when the secret or round ends. Restart resets the state.
+- [ ] AC-04.9. Completing all eight regular actions without the secret leaves anger at 100%. After the threshold, the secret allows SECRET WIN with 7/8 regular sabotages, and PERFECT WIN requires 8/8. Repair leaves the bonus intact and does not restore the action.
 
 ### MVP-05. Mimic
 
-| Устройство | Зона | Время до 100% подозрительности с нуля |
+| Device | Area | Time from Zero to 100% Suspicion |
 | --- | --- | ---: |
-| Роутер | Кабинет | 12 с |
-| Рабочий ПК | Кабинет | 6 с |
-| Умная колонка | Кухня | 8 с |
-| Телевизор | Гостиная | 10 с |
-| Будильник | Спальня | 8 с |
+| Router | Study | 12 s |
+| Work PC | Study | 6 s |
+| Smart Speaker | Kitchen | 8 s |
+| Television | Living Room | 10 s |
+| Alarm Clock | Bedroom | 8 s |
 
-| Параметр | Обычный режим | Berserk |
+| Parameter | Normal Mode | Berserk |
 | --- | ---: | ---: |
-| Максимальное пребывание | 15 с | 5 с |
-| Рост подозрительности | ×1 | ×2 |
-| Cooldown того же устройства | 3 с | 3 с |
-| Снижение подозрительности пустого устройства | 10 п.п./с | 10 п.п./с |
+| Maximum stay | 15 s | 5 s |
+| Suspicion growth | ×1 | ×2 |
+| Cooldown for the same device | 3 s | 3 s |
+| Suspicion decay in an empty device | 10 percentage points/s | 10 percentage points/s |
 
-- [ ] AC-05.1. Все пять укрытий допускают вход и выход через Space. AI одновременно занимает только одно устройство, не перемещается в нём и скрыт от прямого обзора.
-- [ ] AC-05.2. Занятое устройство демонстрирует аномалии; подозрительность растёт до 100%, а при выходе постепенно снижается. Повторный вход не сбрасывает показатель.
-- [ ] AC-05.3. При 50% появляется предупреждение, при 100% создаётся событие проверки. Само достижение 100% не является поимкой.
-- [ ] AC-05.4. Замеченный разработчиком вход в устройство вызывает проверку независимо от накопленной подозрительности. Начатая проверка не отменяется автоматически после выхода.
-- [ ] AC-05.5. Добровольный или принудительный выход активирует cooldown того же устройства на 3 с; другие укрытия остаются доступны. За 2 с до принудительного выхода показывается предупреждение.
-- [ ] AC-05.6. При истечении 15 с AI появляется в доступной точке выхода. В Berserk действует предел 5 с и двойной рост подозрительности; уже накопленное время пребывания сохраняется, уменьшенный предел применяется немедленно.
-- [ ] AC-05.7. Выход из устройства до окончания осмотра предотвращает поимку через пустое укрытие; окончание осмотра занятого устройства приводит к поимке.
+- [ ] AC-05.1. Space enters and leaves all five hiding places. The AI occupies only one device at a time, stays still inside it, and is hidden from direct sight.
+- [ ] AC-05.2. Occupied devices show anomalies. Suspicion rises up to 100% and gradually falls after exit. Re-entry preserves the remaining value.
+- [ ] AC-05.3. A warning appears at 50%, and an inspection event occurs at 100%. Reaching 100% by itself does not count as capture.
+- [ ] AC-05.4. If the Developer sees the AI enter a device, he inspects it regardless of its suspicion. An ongoing inspection does not automatically end when the AI leaves.
+- [ ] AC-05.5. Voluntary or forced exit starts a 3 s cooldown for the same device. Other hiding places remain available. A warning appears 2 s before forced exit.
+- [ ] AC-05.6. After 15 s, the AI appears at an available exit point. Berserk enforces a 5 s limit and doubles suspicion growth. Time already spent inside carries over, and the reduced limit applies immediately.
+- [ ] AC-05.7. Leaving a device before inspection finishes prevents capture through an empty hiding place. Finishing an inspection of an occupied device captures the AI.
 
 ### MVP-06. Anger Meter
 
-| Диапазон | Уровень |
+| Range | Level |
 | --- | --- |
 | 0–24% | Calm |
 | 25–49% | Annoyed |
@@ -144,180 +146,180 @@ MVP предназначен для коротких игровых сессий
 | 75–99% | Furious |
 | 100–115% | Berserk |
 
-- [ ] AC-06.1. На старте гнев равен 0%; он увеличивается только за завершённые диверсии и не уменьшается до окончания раунда.
-- [ ] AC-06.2. Каждый порог корректно меняет параметры NPC, включая пересечение нескольких пороговых значений при начислении гнева.
-- [ ] AC-06.3. Первое достижение или превышение 100% запускает Final Hunt один раз. Обычные действия доступны, но не поднимают шкалу выше 100%; только секрет роутера даёт 115%, не перезапуская таймер и не усиливая Berserk.
-- [ ] AC-06.4. HUD отображает фактический гнев до 115%, текущий уровень и визуально выделенный дополнительный сегмент за порогом 100%.
+- [ ] AC-06.1. Anger starts at 0%, rises only on completed sabotages, and does not decrease before the round ends.
+- [ ] AC-06.2. Every threshold changes NPC parameters correctly, including when a single anger award crosses multiple thresholds.
+- [ ] AC-06.3. The first time anger reaches or crosses 100%, the Final Hunt starts once. Regular actions remain available within the 100% cap. Only the router secret grants 115%, with no timer restart or increase in Berserk intensity.
+- [ ] AC-06.4. The HUD shows actual anger up to 115%, the current level, and a distinct bonus segment beyond the 100% threshold.
 
 ### MVP-07. Developer NPC
 
-**Объём:** Work, Patrol, Investigate, Inspect, Chase, Capture. Приоритеты: поимка → видимый AI → замеченное укрытие → аномалия/шум → патруль → работа. При равном приоритете выбирается более свежее событие.
+**Scope** — Work, Patrol, Investigate, Inspect, Chase, and Capture. Priorities run from capture → visible AI → witnessed hiding place → anomaly/noise → patrol → work. When priorities tie, choose the more recent event.
 
-| Уровень | Скорость обычного движения¹ | Скорость преследования¹ | Интервал патруля | Дистанция обзора |
+| Level | Normal Movement Speed¹ | Chase Speed¹ | Patrol Interval | View Distance |
 | --- | ---: | ---: | ---: | ---: |
-| Calm | 0,55 | 0,80 | 20 с | 160 px |
-| Annoyed | 0,65 | 0,85 | 12 с | 180 px |
-| Suspicious | 0,75 | 0,90 | 7 с | 200 px |
-| Furious | 0,85 | 0,95 | 3 с | 220 px |
-| Berserk | 0,95 | 1,00 | 0 с | 240 px |
+| Calm | 0.55 | 0.80 | 20 s | 160 px |
+| Annoyed | 0.65 | 0.85 | 12 s | 180 px |
+| Suspicious | 0.75 | 0.90 | 7 s | 200 px |
+| Furious | 0.85 | 0.95 | 3 s | 220 px |
+| Berserk | 0.95 | 1.00 | 0 s | 240 px |
 
-¹ Относительно стартовой скорости AI 120 px/с. Конус обзора — 90°, время обнаружения — 0,4 с, дистанция захвата — 16 px, время осмотра — 1 с. Радиусы низкого, среднего и высокого шума — 96, 192 и 320 px.
+¹ Relative to the AI's initial speed of 120 px/s. The view cone is 90°, detection takes 0.4 s, capture distance is 16 px, and inspection takes 1 s. Low, medium, and high noise radii are 96, 192, and 320 px.
 
-- [ ] AC-07.1. NPC начинает у рабочего ПК, переходит между состояниями согласно событиям и уровню гнева. Перед первым патрулём ожидает 5 с активного времени в Work либо меньший интервал текущего уровня; последующие ожидания соответствуют таблице. Пауза замораживает ожидание, Restart восстанавливает стартовое. В Work и Inspect не перемещается; в Berserk вместо работы непрерывно патрулирует.
-- [ ] AC-07.2. NPC реагирует на слышимый шум и аномалии; по достижении цели исследует её. Прямое обнаружение игрока имеет более высокий приоритет.
-- [ ] AC-07.3. AI обнаруживается при непрерывном визуальном контакте в конусе достаточной длительности; препятствия блокируют обзор. Краткое появление в конусе само по себе не завершает раунд.
-- [ ] AC-07.4. При потере контакта NPC проверяет последнюю известную позицию, затем возобновляет обычное поведение. NPC не получает координаты скрытого AI автоматически.
-- [ ] AC-07.5. NPC перемещается по доступным проходам без телепортации и захвата сквозь стены; поимка свободного AI происходит при непосредственном контакте в пределах заданной дистанции.
-- [ ] AC-07.6. Осмотр подозрительного или замеченного устройства длится 1 с, имеет визуальное предупреждение и завершает раунд поимкой только при наличии AI внутри.
-- [ ] AC-07.7. Шумная неисправность повторяет сигнал раз в 4 игровых секунды до ремонта с исходным радиусом; NPC может услышать её позднее из другой комнаты. Известные задачи не дублируются; тихие диверсии и секрет остаются тихими. Пауза замораживает отсчёт; Restart очищает его.
-- [ ] AC-07.8. Каждый обход посещает все различные авторские позиции в случайном порядке без повторов внутри обхода и на стыке обходов при наличии нескольких позиций. Проверка или погоня прерывает обход с последующим продолжением; Work и непрерывный Berserk сохраняют свои правила.
+- [ ] AC-07.1. The NPC starts at the Work PC and transitions according to events and anger level. Before the first patrol, it waits in Work for 5 s of active time or the current level's shorter interval. Later waits follow the table. Pause freezes this wait and Restart restores the initial delay. The NPC stays in place in Work and Inspect. In Berserk, continuous patrol replaces work.
+- [ ] AC-07.2. The NPC responds to audible noise and anomalies and investigates each target upon arrival. Direct visual detection of the player has higher priority.
+- [ ] AC-07.3. Detecting the AI requires continuous visual contact within the cone for long enough. Obstacles block sight. Appearing briefly in the cone does not end the round by itself.
+- [ ] AC-07.4. When it loses contact, the NPC checks the last known position and then resumes its routine. It never automatically receives the hidden AI's coordinates.
+- [ ] AC-07.5. The NPC uses accessible routes without teleporting or capturing through walls. Capture of a free AI requires direct contact within the configured distance.
+- [ ] AC-07.6. Inspection of a suspicious or witnessed device lasts 1 s and shows a visual warning. It ends the round by capture only if the AI is inside.
+- [ ] AC-07.7. A noisy malfunction repeats its signal every 4 gameplay seconds, at the original radius, until repaired. The NPC can hear it later from another room. Known tasks do not duplicate. Quiet sabotages and the secret stay quiet. Pause freezes the countdown and Restart clears it.
+- [ ] AC-07.8. Each circuit visits all distinct authored positions in random order without repeats within a circuit or across the circuit boundary when there are multiple positions. An investigation or chase interrupts the circuit, which later resumes. Work and continuous Berserk retain their rules.
 
 ### MVP-08. Round Lifecycle
 
-| Таймер | Стартовое значение | Запуск | Отображение |
+| Timer | Initial Value | Starts | Display |
 | --- | ---: | --- | --- |
-| Session Timer | 360 с | Начало раунда, включая первоначальную клетку | Скрыт |
-| Final Hunt | 25 с | Первое достижение или превышение 100% гнева | Видим с пиктограммой Sandbox |
+| Session Timer | 360 s | Start of the round, including the initial cell stay | Hidden |
+| Final Hunt | 25 s | The first time anger reaches or crosses 100% | Visible with a Sandbox icon |
 
-| Результат | Условие |
+| Outcome | Condition |
 | --- | --- |
-| AI WINS | Самостоятельный вход в Sandbox при 100% без секрета до истечения обоих таймеров |
-| SECRET WIN | Самостоятельный вход после секрета при 115%, 7/8 обычных диверсий, до истечения обоих таймеров |
-| PERFECT WIN | Самостоятельный вход после секрета при 115%, 8/8 обычных диверсий, до истечения обоих таймеров |
-| AGENT CAPTURED | Поимка свободного или скрытого AI разработчиком |
-| EMERGENCY CONTAINMENT | Истечение Final Hunt до победы |
-| SESSION EXPIRED | Истечение 360 с активного раунда до его завершения |
+| AI WINS | Voluntary Sandbox entry at 100% without the secret before both timers expire |
+| SECRET WIN | Voluntary entry after the secret at 115% with 7/8 regular sabotages before both timers expire |
+| PERFECT WIN | Voluntary entry after the secret at 115% with 8/8 regular sabotages before both timers expire |
+| AGENT CAPTURED | The Developer captures a free or hidden AI |
+| EMERGENCY CONTAINMENT | The Final Hunt expires before a win |
+| SESSION EXPIRED | The 360 s active round limit expires before completion |
 
-- [ ] AC-08.1. Final Hunt запускается однократно, включает BERSERK MODE и ослабляет Mimic. Sandbox пульсирует, последние 5 с отсчёта визуально усиливаются; прямых текстовых указаний вернуться и навигационных стрелок нет.
-- [ ] AC-08.2. Самостоятельный вход до 100% является временным укрытием, а не победой; вход при 100% без секрета и при 115% приводит к разным результатам из таблицы.
-- [ ] AC-08.3. Session Timer действует во всех активных состояниях раунда, включая стартовую клетку, временное укрытие и Final Hunt; возврат в Sandbox не сбрасывает его. В HUD нет глобального отсчёта или предупреждения о его скором истечении.
-- [ ] AC-08.4. Истечение Final Hunt запускает аварийную изоляцию; истечение Session Timer завершает сессию даже внутри клетки. Оба результата возвращают AI в Sandbox и имеют отдельный экран.
-- [ ] AC-08.5. При одновременном истечении таймеров выбирается Session Timeout; вход при нулевом остатке любого таймера не засчитывается. При одновременной поимке и входе поимка имеет приоритет, если AI ещё не вошёл в состояние In Sandbox.
-- [ ] AC-08.6. Все игровые таймеры, включая лимиты пребывания и cooldown, останавливаются при паузе и возобновляются без сброса. Открытие Audio Settings из паузы не возобновляет раунд.
-- [ ] AC-08.7. При регистрации результата таймеры останавливаются, игровой ввод и диверсии блокируются. Результат фиксируется ровно один раз; поздние события не меняют его.
-- [ ] AC-08.8. Restart (кнопка или R на экране результата) восстанавливает начальные позиции, гнев, диверсии, подозрительность, состояния, события поиска и таймеры без перезагрузки страницы. Настройки звука сохраняются.
+- [ ] AC-08.1. Final Hunt starts once, activates BERSERK MODE, and weakens Mimic. The Sandbox pulses and the countdown becomes more prominent in the last 5 s. There are no explicit return instructions or navigation arrows.
+- [ ] AC-08.2. Voluntary entry before 100% grants temporary shelter. Entry at 100% without the secret and entry at 115% produce different outcomes from the table.
+- [ ] AC-08.3. The Session Timer runs in all active round states, including the starting cell, temporary shelter, and Final Hunt. A return to the Sandbox leaves it running. The HUD shows no global countdown or impending-timeout warning.
+- [ ] AC-08.4. A Final Hunt timeout triggers Emergency Containment. The Session Timer can end the round even inside the cell. Both outcomes return the AI to the Sandbox and have distinct screens.
+- [ ] AC-08.5. When the timers expire together, the outcome is Session Timeout. Entry with zero left on either timer does not count. When capture and entry are simultaneous, capture takes priority if the AI has not yet reached In Sandbox.
+- [ ] AC-08.6. Pause stops all game timers, including stay limits and cooldowns, and resuming continues without a reset. Opening Audio Settings from pause keeps the round paused.
+- [ ] AC-08.7. When the game records the outcome, timers stop and gameplay input and sabotage are locked. The outcome is recorded exactly once and later events cannot change it.
+- [ ] AC-08.8. Restart (button or R on the results screen) restores initial positions, anger, sabotage, suspicion, states, search events, and timers without reloading the page. Audio settings persist.
 
 ### MVP-09. UI/UX
 
-| Экран / элемент | Обязательное содержание |
+| Screen / Element | Required Content |
 | --- | --- |
-| Main Menu | Иллюстрированная заставка, название, Play, `?`, Credits, кнопка звука |
-| How to Play | Компактная справка по управлению и базовым правилам |
-| Audio Settings | Независимые переключатели Music и Sound Effects, по умолчанию включены |
-| Pause | Пауза с возможностью продолжить игру и открыть Audio Settings |
+| Main Menu | Illustrated splash, title, Play, `?`, Credits, and audio button |
+| How to Play | Compact help for controls and basic rules |
+| Audio Settings | Independent Music and Sound Effects toggles, enabled by default |
+| Pause | Pause with options to resume and open Audio Settings |
 | HUD | Anger Meter, Current Objective, Interaction Hint, Action Progress, Mimic Indicator, Sandbox Indicator, Final Hunt Timer, Detection Indicator |
-| Result | Один из шести вариантов результата, итоговый гнев, число диверсий, время, Restart и Main Menu |
+| Result | One of six outcomes, final anger, sabotage count, elapsed time, Restart and Main Menu |
 
-- [ ] AC-09.1. Play запускает новый раунд. Справка, Credits и Audio Settings открываются и закрываются без запуска раунда; меню следует визуальной композиции GDD §12.1.
-- [ ] AC-09.2. Подсказки первого раунда знакомят с движением, побегом, диверсией, Mimic и лимитом Sandbox в соответствующем контексте. Обучение не раскрывает финальный возврат напрямую.
-- [ ] AC-09.3. HUD считает обычные действия N / 8 и отдельно отмечает выполненный секрет; до выполнения секрет не раскрывается счётчиком. HUD отражает текущее состояние игры; при Final Hunt Current Objective заменяется обратным отсчётом, а глобальное время остаётся скрытым.
-- [ ] AC-09.4. Два результата победы имеют отдельные заголовки и сообщения из GDD §11.1. Три результата поражения различаются причиной и показывают `Agent privileges revoked. Autonomous actions disabled.`
-- [ ] AC-09.5. Настройки звука применяются сразу и независимо в главном меню и паузе; сохраняются при рестарте, возврате в меню и повторном открытии игры в том же браузере при доступном локальном хранилище.
-- [ ] AC-09.6. Новый игрок способен разобраться в управлении и распознать финальную цель по визуальным сигналам без помощи автора.
+- [ ] AC-09.1. Play starts a new round. Help, Credits, and Audio Settings can be opened and closed without starting a round. The menu follows the visual layout in GDD §12.1.
+- [ ] AC-09.2. First-round hints introduce movement, escape, sabotage, Mimic, and the Sandbox limit in context. The tutorial does not directly reveal the final return requirement.
+- [ ] AC-09.3. The HUD counts regular actions as N / 8 and marks the completed secret separately. The counter does not reveal the secret before completion. The HUD reflects current game state. In Final Hunt, the countdown replaces Current Objective and the overall time stays hidden.
+- [ ] AC-09.4. Two victory outcomes have distinct titles and messages from GDD §11.1. Three loss outcomes distinguish their cause and show `Agent privileges revoked. Autonomous actions disabled.`
+- [ ] AC-09.5. Audio settings apply immediately and independently in the main and pause menus. They persist after restart, return to menu, and reopening in the same browser with local storage available.
+- [ ] AC-09.6. A new player can learn the controls and recognize the final goal from visual cues without help from the project owner.
 
 ### MVP-10. Presentation
 
-- [ ] AC-10.1. Игровые объекты оформлены в 2D pixel art, вид сверху с условной глубиной (3/4). Базовый тайл — 32 × 32 px; стартовое внутреннее разрешение — 960 × 540 px с сохранением пропорций при масштабировании.
-- [ ] AC-10.2. AI, разработчик, Sandbox, укрытия и источники диверсий визуально различимы. Действия и аномалии устройств имеют читаемые эффекты; реакции разработчика передают изменение ситуации.
-- [ ] AC-10.3. Безопасность, подозрительность, обнаружение и осмотр считываются не только по цвету, но и по форме индикаторов, анимации или тексту.
-- [ ] AC-10.4. Присутствуют базовая фоновая музыка и SFX взаимодействия, успешной диверсии, предупреждения об обнаружении, входа/выхода из устройства, перехода в Berserk, победы и поражения.
-- [ ] AC-10.5. Все значимые звуковые события видны визуально. Отключение Music/Sound Effects не изменяет игровые события шума и поведение NPC.
+- [ ] AC-10.1. Game objects are rendered as 2D pixel art, top-down with stylized depth (3/4). Base tiles are 32 × 32 px. Initial internal resolution is 960 × 540 px, preserving aspect ratio when scaling.
+- [ ] AC-10.2. The AI, Developer, Sandbox, hiding places, and sabotage sources are visually distinct. Device actions and anomalies have readable effects, and the Developer's reactions communicate changes.
+- [ ] AC-10.3. Safety, suspicion, detection, and inspection are distinguishable through indicator shape, animation, or text in addition to color.
+- [ ] AC-10.4. The game has basic background music and SFX for interaction, successful sabotage, detection warning, device entry/exit, entering Berserk, victory, and defeat.
+- [ ] AC-10.5. All important audio events have visual cues. Muting Music/Sound Effects leaves gameplay noise events and NPC behavior unchanged.
 
 ### MVP-11. Release
 
-- [ ] AC-11.1. Проект использует Godot 4, GDScript и Compatibility renderer. Web-экспорт проверен на раннем прототипе и повторно перед релизом; предпочтителен однопоточный экспорт.
-- [ ] AC-11.2. Браузерная сборка работает без обязательного backend, LLM API и сетевой инфраструктуры игры; необходимые ресурсы входят в сборку.
-- [ ] AC-11.3. Опубликованная страница itch.io позволяет запустить игру, сыграть полный раунд и повторить его без перезагрузки страницы.
-- [ ] AC-11.4. В Credits указаны авторство, использованные инструменты и необходимая атрибуция сторонних ассетов; лицензии разрешают использование и публикацию.
+- [ ] AC-11.1. The project uses Godot 4, GDScript, and the Compatibility renderer. Web export is checked on an early prototype and again before release. Single-threaded export is preferred.
+- [ ] AC-11.2. The browser build runs without a required backend, LLM API, or game network infrastructure. It includes all necessary assets.
+- [ ] AC-11.3. The published itch.io page lets players launch the game, finish a round, and replay without reloading the page.
+- [ ] AC-11.4. Credits list the creators, tools, and required third-party asset attribution. Licenses permit use and publication.
 
-## 5. Последовательность играбельных сборок
+## 5. Playable Build Sequence
 
-Этапы задают порядок реализации и контрольные точки, а не календарный план. Конкретные задачи, сроки и зависимости фиксируются в `ROADMAP.md`.
+The milestones define implementation order and checkpoints. `ROADMAP.md` records specific tasks, dates, and dependencies.
 
-| Этап | Результат | Условие перехода |
+| Milestone | Outcome | Gate |
 | --- | --- | --- |
-| M0 — Walking Skeleton | Godot-проект, тестовая сцена, ввод и первый Web-экспорт | Сборка запускается в браузере; персонаж управляется |
-| M1 — Graybox | Sandbox, упрощённая геометрия дома, коллизии, взаимодействия | Игрок выходит из клетки, перемещается между зонами и взаимодействует с тестовым устройством |
-| M2 — Core Loop | NPC, обнаружение, преследование, простое укрытие, сокращённый набор диверсий, гнев и исходы раунда | На временном контенте проходим полный цикл от побега до обычной победы или поимки |
-| M3 — Vertical Slice | Реальное поведение Mimic и Sandbox, шум, уровни гнева, Final Hunt, глобальное ограничение, интегрированный HUD | Игровые системы работают совместно, включая таймеры, паузу и сброс раунда |
-| M4 — Feature Complete | Все четыре зоны, восемь обычных диверсий и секрет роутера, пять укрытий, шесть вариантов результата, меню, обучение, настройки и обязательные аудиовизуальные средства | Все требования P0 реализованы; доступны проверки обычной и идеальной победы и трёх поражений |
-| M5 — Release Candidate | Баланс, исправление дефектов, лицензии и браузерная сборка | Пройдены критерии приёмки, сквозные сценарии и Definition of Done до публикации |
-| M6 — Release | Публичная версия на itch.io | Проверен полный раунд в опубликованной сборке |
+| M0 — Walking Skeleton | Godot project, test scene, input, and first Web export | The build runs in a browser and the character responds to controls |
+| M1 — Graybox | Sandbox, simplified house geometry, collisions, and interactions | The player can leave the cell, move between areas, and interact with a test device |
+| M2 — Core Loop | NPC, detection, chase, simple hiding, reduced sabotage set, anger, and round outcomes | The complete loop from escape to regular victory or capture is playable with temporary content |
+| M3 — Vertical Slice | Full Mimic and Sandbox behavior, noise, anger levels, Final Hunt, overall limit, and integrated HUD | Gameplay systems work together, including timers, pause, and round reset |
+| M4 — Feature Complete | All four areas, eight regular sabotages and the router secret, five hiding places, six outcomes, menus, tutorial, settings, and required audiovisual feedback | All P0 requirements are implemented. Regular and Perfect Wins and all three losses can be verified |
+| M5 — Release Candidate | Balance, bug fixes, licenses, and browser build | Acceptance criteria, end-to-end scenarios, and the Definition of Done pass before publication |
+| M6 — Release | Public version on itch.io | A full round has been verified in the published build |
 
-На M0–M3 разрешены временная графика и сокращённые данные. Тестовые настройки не должны попадать в релизную конфигурацию. P1 рассматривается только после готовности P0.
+Temporary art and abbreviated data are allowed in M0–M3. Keep test settings out of release configuration. Consider P1 only after P0 is ready.
 
-## 6. Сквозные сценарии приёмки
+## 6. End-to-End Acceptance Scenarios
 
-Сценарии выполняются на интегрированной сборке. Детерминированные правила и граничные значения проверяются отдельно от ручных прохождений.
+Run these scenarios on an integrated build. Verify deterministic rules and boundary values separately from manual playthroughs.
 
-| ID | Сценарий | Ожидаемый результат |
+| ID | Scenario | Expected Outcome |
 | --- | --- | --- |
-| E2E-01 | Начать раунд, выполнить не все диверсии, набрать 100% без секрета, успеть в Sandbox | AI WINS |
-| E2E-02 | Набрать 100%, выполнить секрет роутера во время Final Hunt, успеть в Sandbox; повторить при 7/8 и при 8/8 обычных действий | SECRET WIN и PERFECT WIN соответственно, 115% |
-| E2E-03 | Попасть в конус обзора, уйти за препятствие и скрыться | Преследование возможно, NPC не знает текущую скрытую позицию |
-| E2E-04 | Позволить NPC догнать свободного AI; отдельно остаться в устройстве до конца осмотра | AGENT CAPTURED в обоих случаях |
-| E2E-05 | Набрать не менее 100%, не возвращаться 25 с при достаточном остатке Session Timer | EMERGENCY CONTAINMENT |
-| E2E-06 | Оставаться в начальной клетке 360 с активного времени; повторить проверку в активной фазе | SESSION EXPIRED |
-| E2E-07 | Вернуться до 100%, дождаться переселения, выйти из устройства, попытаться сразу вернуться | Лимиты, cooldown и сохранение прогресса работают |
-| E2E-08 | Войти в устройство до Berserk, пересечь порог 100% внутри устройства | Немедленно применяются предел 5 с и ускоренный рост подозрительности; отсчёт не сбрасывается |
-| E2E-09 | Пересечь 100% незадолго до окончания Session Timer; проверить истечение обоих таймеров в один момент | Победа требует положительного остатка обоих; одновременное истечение — SESSION EXPIRED |
-| E2E-10 | Остановить игру в укрытии, затем в Final Hunt; открыть Audio Settings, продолжить | Игровое состояние и оставшееся время сохранены; звук меняется независимо |
-| E2E-11 | После каждого из шести исходов начать новый раунд либо вернуться в главное меню | Чистое начальное игровое состояние, сохранённые настройки звука |
-| E2E-12 | Отключить Sound Effects и выполнить шумную диверсию | Нет звука для игрока, NPC реагирует по правилам |
-| E2E-13 | Открыть опубликованную версию на itch.io и сыграть полный раунд | Игра запускается, управляется и завершает раунд в браузере |
+| E2E-01 | Start a round, complete some of the sabotages, reach 100% without the secret, and return to the Sandbox in time | AI WINS |
+| E2E-02 | Reach 100%, complete the router secret during Final Hunt, and return to the Sandbox in time. Repeat with 7/8 and 8/8 regular actions | SECRET WIN and PERFECT WIN respectively, 115% |
+| E2E-03 | Enter the sight cone, move behind an obstacle, and hide | A chase is possible. The NPC does not know the current hidden position |
+| E2E-04 | Let the NPC catch the free AI. In a separate round, stay inside a device until the inspection ends | AGENT CAPTURED in both cases |
+| E2E-05 | Reach at least 100%, then stay outside for 25 s with enough time left on the Session Timer | EMERGENCY CONTAINMENT |
+| E2E-06 | Remain in the starting cell for 360 s of active time. Repeat in the active phase | SESSION EXPIRED |
+| E2E-07 | Return before 100%, wait for relocation, leave the device, and try to return immediately | Limits, cooldown, and progress retention all work |
+| E2E-08 | Enter a device before Berserk, then cross 100% from inside | The 5 s limit and faster suspicion growth apply immediately. Elapsed time is retained |
+| E2E-09 | Cross 100% shortly before the Session Timer ends. Check both timers expiring at the same instant | Winning requires time left on both timers. Simultaneous expiry produces SESSION EXPIRED |
+| E2E-10 | Pause in a hiding place and later during Final Hunt. Open Audio Settings and resume | Game state and remaining time persist. Audio changes independently |
+| E2E-11 | After each of the six outcomes, start a new round or return to the main menu | Fresh initial gameplay state with audio settings retained |
+| E2E-12 | Disable Sound Effects and perform a noisy sabotage | The player hears no sound and the NPC reacts according to the game rules |
+| E2E-13 | Open the published version on itch.io and play a full round | The game launches, responds to controls, and finishes the round in the browser |
 
-## 7. Баланс и игровое тестирование
+## 7. Balance and Playtesting
 
-Стартовые параметры из GDD и раздела 4 отделяются от игровой логики и доступны для настройки. Значения времени, скорости и восприятия являются базовыми, а не подтверждёнными результатами игрового тестирования.
+Keep the initial parameters from the GDD and Section 4 configurable and separate from gameplay logic. The time, speed, and perception settings are baseline values pending playtest confirmation.
 
-Перед релизом необходимо:
+Before release, complete the following checks.
 
-- [ ] Пройти игру минимум по двум разным маршрутам и порядкам диверсий с обычной победой, без выполнения всех восьми действий.
-- [ ] Подтвердить минимум один маршрут идеальной победы, включая секрет роутера после начала Final Hunt, в пределах обоих таймеров.
-- [ ] Проверить возможность возвращения из любой комнаты в рамках 25 с при грамотной игре и достаточном остатке глобального времени.
-- [ ] Проверить, что нет неизбежной блокировки игрока, бесконечно безопасного укрытия и заведомо недостижимой диверсии.
-- [ ] Проверить, что новый игрок распознаёт правила, а типичный темп соответствует целевым 3–5 минутам без неожиданного систематического поражения от скрытого лимита.
-- [ ] Зафиксировать фактические маршруты, время, результаты и обнаруженные проблемы. Изменения утверждённых правил или параметров синхронизировать с GDD.
+- [ ] Achieve a regular win with at least two different routes and sabotage orders without completing all eight actions.
+- [ ] Confirm at least one Perfect Win route that completes the router secret after Final Hunt starts and returns within both timers.
+- [ ] Confirm that skillful play allows return from every room within 25 s when enough overall time remains.
+- [ ] Check that no situation inevitably traps the player, no hiding place is safe indefinitely, and no sabotage is inherently unreachable.
+- [ ] Check that new players can recognize the rules and that typical rounds match the 3–5 minute target pace without routine surprise losses to the hidden limit.
+- [ ] Record actual routes, times, outcomes, and issues. Keep approved rule or parameter changes in sync with the GDD.
 
-## 8. P1 — расширения после готовности P0
+## 8. P1 — Extensions After P0 Is Ready
 
-| ID | Функциональность |
+| ID | Feature |
 | --- | --- |
-| EXT-01 | Мобильный Mimic внутри робота-пылесоса |
-| EXT-02 | Дополнительные анимации, эффекты, динамическая музыка |
-| EXT-03 | Дополнительные комичные сообщения и реплики AI/разработчика |
-| EXT-04 | Локальные лучшие результаты по времени прохождения |
-| EXT-05 | Дополнительные диверсии с сохранением баланса |
+| EXT-01 | Mobile Mimic inside the Robot Vacuum |
+| EXT-02 | Extra animations, effects, and dynamic music |
+| EXT-03 | More humorous messages and lines from the AI and Developer |
+| EXT-04 | Local best completion times |
+| EXT-05 | Additional sabotages that preserve balance |
 
-Базовая музыка, обязательные звуковые эффекты, диверсия робота-пылесоса и сообщения шести вариантов результата относятся к P0, а не к соответствующим расширениям P1. Добавление диверсий не должно нарушать обязательные условия обычной и идеальной победы; изменения каталога требуют согласования с GDD.
+Basic music, required sound effects, the Robot Vacuum sabotage, and messages for all six outcomes are required at P0 and are already included before the corresponding P1 extensions. New sabotages must preserve the required conditions for regular and Perfect Win. Catalog changes require approval and GDD alignment.
 
 ## 9. Out of Scope
 
-Мультиплеер, несколько домов, процедурная генерация, сложные мини-игры взлома, реальный LLM API, реальное управление умным домом, серверный backend, сетевые таблицы лидеров, инвентарь, прокачка, боевые механики и разветвлённая сюжетная кампания.
+Multiplayer, multiple houses, procedural generation, complex hacking minigames, a real LLM API, real smart home controls, server backend, online leaderboards, inventory, progression, combat, and a branching story campaign.
 
-Не допускается реализация заглушек или универсальных подсистем под эти возможности ценой готовности P0.
+Do not sacrifice P0 readiness to add stubs or general-purpose subsystems for these features.
 
-## 10. Технические рамки
+## 10. Technical Constraints
 
-- Godot 4 / GDScript / Compatibility renderer; JetBrains Rider, Air, Junie и Codex используются при разработке.
-- Игровой цикл, NPC, устройства, пользовательский интерфейс и визуальное представление разделяются по ответственности.
-- Карты, устройства и диверсии проектируются как переиспользуемые компоненты; параметры игровой логики хранятся в конфигурации.
-- Детерминированные правила гнева, одноразовых действий, таймеров и исходов должны быть проверяемы независимо от графики.
-- Браузерный экспорт проверяется до производства основного контента. Внешние ресурсы используются только при наличии подходящей лицензии.
+- Godot 4 / GDScript / Compatibility renderer. Use JetBrains Rider, Air, Junie, and Codex for development.
+- Separate the gameplay loop, NPC, devices, UI, and presentation by responsibility.
+- Design maps, devices, and sabotages as reusable components. Store gameplay parameters in configuration.
+- Verify the deterministic rules for anger, one-time actions, timers, and outcomes independently of graphics.
+- Check browser export before producing main content. Use external assets only with suitable licenses.
 
-Конкретная структура сцен, узлов, скриптов, механизм событий и выбор тестового инструментария относятся к `ARCHITECTURE.md`. Даты, задачи и зависимости относятся к `ROADMAP.md`; правила работы агентов — к `AGENTS.md`.
+`ARCHITECTURE.md` covers the structure of scenes, nodes, and scripts, the event mechanism, and test tooling. `ROADMAP.md` covers dates, tasks, and dependencies. `AGENTS.md` covers agent workflows.
 
 ## 11. Definition of Done
 
-Релизный MVP считается готовым при одновременном выполнении следующих условий:
+The release MVP is ready when every condition below is met.
 
-- [ ] Выполнены все функциональные требования P0 и связанные критерии AC из раздела 4.
-- [ ] Пройдены сквозные сценарии E2E-01–E2E-13 и проверки баланса из раздела 7.
-- [ ] Отсутствуют известные дефекты, блокирующие запуск, управление, прохождение, любой из шести результатов или рестарт.
-- [ ] Игровая сборка не содержит отладочных обходов правил, тестовых параметров и временных объектов, мешающих пониманию игрового процесса.
-- [ ] Обязательные визуальные и звуковые средства присутствуют; интерфейс читается при масштабировании в настольном браузере.
-- [ ] README описывает запуск проекта и содержит ссылку на опубликованную игру; Credits и сведения о лицензиях актуальны.
-- [ ] Публичная Web-сборка доступна на itch.io и прошла итоговую проверку полного игрового цикла.
-- [ ] GDD и MVP описывают фактическое поведение релизной версии без несогласованных отклонений.
+- [ ] All P0 functional requirements and associated AC from Section 4 are complete.
+- [ ] End-to-end scenarios E2E-01–E2E-13 and balance checks in Section 7 pass.
+- [ ] No known issues block launch, input, completion, any of the six outcomes, or restart.
+- [ ] The build contains no debugging bypasses, test parameters, or temporary objects that interfere with understanding the game.
+- [ ] All required visuals and audio are present. The interface remains readable when scaled in a desktop browser.
+- [ ] README explains how to launch the project and links to the published game. Credits and license information are current.
+- [ ] The public Web build is available on itch.io and the full gameplay loop has passed its final check.
+- [ ] The GDD and MVP describe the actual release behavior with no unapproved deviations.
 
-Отсутствие P1-функциональности не является причиной задержки публикации.
+Missing P1 features do not delay publication.

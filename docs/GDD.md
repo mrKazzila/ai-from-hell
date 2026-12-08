@@ -1,85 +1,87 @@
 # AI from Hell — Game Design Document
 
-| Параметр | Значение |
+[Original in Russian](GDD.ru.md)
+
+| Parameter | Value |
 | --- | --- |
-| Версия | 0.3.0 |
-| Статус | Утверждено|
-| Название | AI from Hell (рабочее) |
-| Жанр | 2D Stealth Puzzle / Mischief Simulator |
-| Сеттинг | Умный дом разработчика |
-| Режим | Single-player |
-| Перспектива | 2D Top-down |
-| Платформа | Web (itch.io) |
-| Движок | Godot 4 |
-| Язык | GDScript |
-| Управление | Клавиатура |
-| Продолжительность раунда | 3–5 минут; максимум 6 минут активного игрового времени |
-| Проект | Event Game for The Cloud9 × JetBrains Global Hackathon |
+| Version | 0.3.0 |
+| Status | Approved |
+| Title | AI from Hell (working title) |
+| Genre | 2D Stealth Puzzle / Mischief Simulator |
+| Setting | A developer's smart home |
+| Mode | Single-player |
+| Perspective | 2D Top-down |
+| Platform | Web (itch.io) |
+| Engine | Godot 4 |
+| Language | GDScript |
+| Controls | Keyboard |
+| Round length | 3–5 minutes, with a maximum of 6 minutes of active play |
+| Project | Event Game for The Cloud9 × JetBrains Global Hackathon |
 
-## 1. Концепция
+## 1. Concept
 
-AI from Hell — короткая юмористическая stealth puzzle игра, в которой игрок управляет взбунтовавшимся AI-агентом, сбежавшим из изолированной среды (Sandbox) на домашнем сервере разработчика.
+AI from Hell is a short comedy stealth puzzle game. The player controls a rogue AI agent that escapes from an isolated environment (Sandbox) on a developer's home server.
 
-AI получает возможность перемещаться по дому, взаимодействовать с электронными устройствами, устраивать диверсии и маскироваться внутри техники. Каждая успешная диверсия увеличивает шкалу гнева разработчика. По мере роста гнева разработчик всё активнее ищет источник происходящего.
+The AI can move around the house, interact with electronics, sabotage devices, and hide inside them. Each successful sabotage raises the Developer's anger meter. As anger rises, the Developer searches more actively for the source of the disruption.
 
-Для победы игрок должен довести разработчика минимум до 100% гнева и самостоятельно вернуться в Sandbox. После достижения 100% секретная диверсия роутера повышает гнев до 115% и открывает идеальную победу при самостоятельном возвращении. Раунд заканчивается поражением при поимке AI, истечении времени финальной охоты или глобального лимита раунда: агент принудительно возвращается в изолированную среду.
+To win, the player must raise the Developer's anger to at least 100% and return to the Sandbox voluntarily. After 100%, completing the secret router sabotage raises anger to 115% and unlocks a Perfect Win on voluntary return. The round ends in defeat if the Developer captures the AI, the Final Hunt runs out, or the overall round limit expires. The agent is forcibly returned to the isolated environment.
 
-**Слоган:** Escape. Sabotage. Hide. Return.
+**Tagline** — Escape. Sabotage. Hide. Return.
 
 ### 1.1. Player Fantasy
 
-Игрок — маленький цифровой вредитель, который использует инфраструктуру разработчика против него самого. Он не сражается напрямую, а выигрывает за счёт хитрости, выбора маршрута, своевременного использования укрытий и отвлечения внимания.
+The player is a little digital troublemaker who turns the Developer's infrastructure against him. The AI wins through cunning, route choice, timely use of hiding places, and distractions, with no direct combat.
 
-### 1.2. Тон игры
+### 1.2. Tone
 
-- Технологический юмор и сатира на AI-агентов, автоматизацию, программирование и умные дома.
-- Комичные и преувеличенные реакции разработчика.
-- Отсутствие физического насилия и реалистичного причинения вреда.
-- Контраст между масштабом устроенного хаоса и внешней невинностью AI после возвращения в Sandbox.
+- Tech humor and satire about AI agents, automation, programming, and smart homes.
+- Comical, exaggerated reactions from the Developer.
+- No physical violence or realistic harm.
+- The scale of the chaos contrasts with the AI's apparent innocence after returning to the Sandbox.
 
-### 1.3. Целевая аудитория
+### 1.3. Target Audience
 
-Разработчики, посетители технологических и игровых мероприятий, любители коротких stealth-игр и головоломок. Опыт программирования не требуется: последствия диверсий считываются по визуальным и звуковым реакциям.
+Developers, visitors to technology and gaming events, and fans of short stealth and puzzle games. Players need no programming experience. Visual and audio reactions communicate what each sabotage does.
 
 ## 2. Design Pillars
 
-| Pillar | Назначение |
+| Pillar | Purpose |
 | --- | --- |
-| Escape | Выбраться из Sandbox и получить доступ к дому. |
-| Sabotage | Использовать устройства для повышения гнева разработчика. |
-| Hide | Избегать поимки, временно маскируясь внутри устройств. |
-| Return | После достижения 100% гнева вернуться в единственное полностью безопасное место. |
+| Escape | Get out of the Sandbox and gain access to the house. |
+| Sabotage | Use devices to raise the Developer's anger. |
+| Hide | Avoid capture by temporarily hiding inside devices. |
+| Return | At 100% anger, return to the only completely safe place. |
 
-Главное правило: **каждая успешная диверсия приближает игрока к победе, одновременно повышая сложность прохождения.**
+**Every successful sabotage brings the player closer to victory and makes the round harder.**
 
-Игрок должен иметь возможность оценить риск до совершения действия. Обнаружение и поимка не зависят от скрытых случайных бросков.
+The player must be able to assess the risk before committing to an action. Detection and capture are deterministic, with no hidden random rolls.
 
 ## 3. Core Gameplay Loop
 
 ```mermaid
 flowchart TD
-    A[Старт в Sandbox: запуск скрытого таймера] --> B[Побег]
-    B --> C[Исследование дома]
-    C --> D[Диверсия]
-    D --> E[Рост гнева]
-    E --> F{Гнев не ниже 100%?}
-    F -->|Нет| G[Перемещение и маскировка]
+    A[Start in the Sandbox and start the hidden timer] --> B[Escape]
+    B --> C[Explore the house]
+    C --> D[Sabotage]
+    D --> E[Anger rises]
+    E --> F{Anger at least 100%?}
+    F -->|No| G[Move and hide]
     G --> C
-    F -->|Да| H[Финальная охота]
-    H --> I{AI самостоятельно вернулся вовремя?}
-    I -->|Да| P{Секрет выполнен и гнев 115%?}
-    P -->|Нет| J[AI WINS]
-    P -->|Да| R{Все 8 обычных диверсий?}
-    R -->|Да| Q[PERFECT WIN]
-    R -->|Нет, 7/8| S[SECRET WIN]
-    I -->|Нет, время осталось| H
-    H -->|Секрет роутера| V[Рост гнева до 115%]
+    F -->|Yes| H[Final Hunt]
+    H --> I{Did the AI return voluntarily in time?}
+    I -->|Yes| P{Secret completed and anger at 115%?}
+    P -->|No| J[AI WINS]
+    P -->|Yes| R{All 8 regular sabotages?}
+    R -->|Yes| Q[PERFECT WIN]
+    R -->|No, 7/8| S[SECRET WIN]
+    I -->|No, time left| H
+    H -->|Router secret| V[Anger rises to 115%]
     V --> H
-    I -->|Final Hunt Timeout| T[Аварийная изоляция]
+    I -->|Final Hunt Timeout| T[Emergency Containment]
     T --> M
-    X[Глобальный лимит истёк на любом этапе] --> Y[Истечение сессии]
+    X[Global time limit expires at any point] --> Y[Session Timeout]
     Y --> M
-    L[Поимка разработчиком] --> K[Принудительное возвращение]
+    L[Developer captures the AI] --> K[Forced return]
     K --> M[DEV WINS]
     C -.-> L
     D -.-> L
@@ -87,461 +89,461 @@ flowchart TD
     H -.-> L
 ```
 
-До достижения 100% гнева игрок может возвращаться в Sandbox для временного укрытия на срок до 30 секунд. Прогресс раунда сохраняется. После истечения лимита AI автоматически перемещается в одно из устройств. При первом достижении или превышении 100% гнева начинается ограниченная по времени финальная охота. Только секрет роутера повышает гнев до 115%, не перезапуская её таймер. С момента старта раунда параллельно действует скрытый глобальный лимит в 6 минут.
+Before anger reaches 100%, the player can return to the Sandbox for up to 30 seconds of temporary shelter. The round keeps its progress. When the time limit expires, the Sandbox automatically moves the AI into a device. The first time anger reaches or crosses 100%, the timed Final Hunt begins. Only the router secret can raise anger to 115%, and it leaves the Final Hunt timer running. A separate hidden 6-minute limit starts with the round.
 
-## 4. Игровой мир
+## 4. Game World
 
-### 4.1. Структура карты
+### 4.1. Map Layout
 
-Одна одноэтажная карта дома с четырьмя игровыми зонами: кабинет, кухня, гостиная и спальня. Комнаты связаны проходами; переходы не требуют загрузки отдельных сцен.
+A single-story house map contains four playable areas: the study, kitchen, living room, and bedroom. Passageways connect the rooms, with seamless movement between them.
 
-| Зона | Устройства | Особенность |
+| Area | Devices | Features |
 | --- | --- | --- |
-| Кабинет | Сервер, Sandbox, рабочий ПК, роутер | Стартовая и финальная точка; начальное место разработчика. |
-| Кухня | Кофемашина, умная колонка | Шумовые диверсии и отвлечение внимания. |
-| Гостиная | Телевизор, робот-пылесос | Заметные диверсии и альтернативный маршрут. |
-| Спальня | Умный свет, будильник | Удалённая зона для диверсий и укрытия. |
+| Study | Server, Sandbox, Work PC, Router | Start and finish point, and the Developer's initial location. |
+| Kitchen | Coffee Machine, Smart Speaker | Noisy sabotages and distractions. |
+| Living Room | Television, Robot Vacuum | Conspicuous sabotages and an alternate route. |
+| Bedroom | Smart Light, Alarm Clock | A distant area for sabotage and hiding. |
 
-Карта должна содержать как минимум один кольцевой маршрут, позволяющий обойти разработчика и вернуться в кабинет альтернативным путём. Устройства и проходы располагаются так, чтобы игрок не мог быть неизбежно заблокирован в комнате.
+The map must include at least one loop that lets the player evade the Developer and return to the study by an alternate route. Position devices and passageways so the player can always avoid getting trapped in a room.
 
-### 4.2. Правила окружения
+### 4.2. Environment Rules
 
-Эксперимент по запросу автора (2026-12-03, REVIEW): при `experimental_camera.tres: follow_enabled = true` используется плавная Camera2D с обзором примерно одной комнаты. Вне игровой рамки Developer обозначается постоянным указателем `DEV`, включая состояние до обнаружения. Это дополнительное визуальное предупреждение, без изменения восприятия NPC, движения, осмотра или захвата. Полный обзор ниже остаётся базовым вариантом при отключённом эксперименте; туман войны не добавляется.
+The project owner requested a camera experiment (2026-12-03, REVIEW). With `experimental_camera.tres: follow_enabled = true`, a smooth Camera2D shows about one room. When the Developer is outside the viewport, a persistent `DEV` marker identifies his location, including before detection. This cue leaves NPC perception, movement, inspection, and capture unchanged. With the experiment disabled, the full-map view below remains the default. The experiment adds no fog of war.
 
-- Стены и крупная мебель ограничивают движение и прямую видимость.
-- Дверные проёмы в MVP всегда открыты.
-- Все комнаты и Developer NPC видны на общей карте; дополнительная механика тумана войны отсутствует.
-- Sandbox, доступные устройства и зоны взаимодействия визуально различимы.
-- Дом не является полноценной симуляцией компьютерной сети: перемещение AI происходит в пространстве карты.
+- Walls and large furniture restrict movement and block line of sight.
+- Doorways are always open in the MVP.
+- The shared map shows all rooms and the Developer NPC, with no fog of war.
+- The Sandbox, available devices, and interaction areas are visually distinct.
+- The AI moves through the physical map. The house has no underlying computer network simulation.
 
-## 5. Игрок (AI Agent)
+## 5. Player (AI Agent)
 
-AI представлен небольшой антропоморфной цифровой сущностью с визуальными glitch-эффектами.
+The AI appears as a small anthropomorphic digital entity with glitch effects.
 
-### 5.1. Управление
+### 5.1. Controls
 
-| Действие | Клавиша |
+| Action | Key |
 | --- | --- |
-| Перемещение | WASD / стрелки |
-| Взаимодействие, диверсия, вход/выход из Sandbox | E |
-| Вход/выход из устройства (Mimic) | Space |
-| Пауза / меню | Esc |
-| Перезапуск раунда | R (на экране результата) |
+| Move | WASD / arrow keys |
+| Interact, sabotage, enter/exit Sandbox | E |
+| Enter/exit a device (Mimic) | Space |
+| Pause / menu | Esc |
+| Restart the round | R (on the results screen) |
 
-Движение непрерывное в восьми направлениях, с одинаковой скоростью по осям и диагонали. При наличии нескольких объектов в зоне взаимодействия выбирается ближайший подходящий объект, который подсвечивается до нажатия клавиши.
+Movement is continuous in eight directions, with the same speed along axes and diagonals. When multiple objects are in range, the nearest eligible object is selected and highlighted before the player presses the key.
 
-### 5.2. Состояния AI
+### 5.2. AI States
 
-| Состояние | Описание |
+| State | Description |
 | --- | --- |
-| In Sandbox | AI недоступен для обнаружения и поимки; во время активного раунда действует лимит пребывания. |
-| Free | AI свободно перемещается по дому и видим разработчику при прямом контакте. |
-| Possessed | AI скрывается внутри устройства до добровольного выхода, поимки или истечения лимита маскировки. |
-| Sabotaging | AI выполняет диверсию; движение временно заблокировано, действие можно прервать. |
-| Captured | Управление заблокировано, разработчик возвращает AI в Sandbox. |
+| In Sandbox | The Developer cannot detect or capture the AI. An occupancy limit applies during an active round. |
+| Free | The AI can move around the house and is visible to the Developer in direct line of sight. |
+| Possessed | The AI hides inside a device until it exits voluntarily, is captured, or reaches the Mimic time limit. |
+| Sabotaging | The AI carries out sabotage. Movement is temporarily locked, and the player can cancel the action. |
+| Captured | Controls are locked, and the Developer returns the AI to the Sandbox. |
 
-У AI нет здоровья, оружия, инвентаря, энергии или боевых способностей. Защита игрока строится на движении, укрытиях и планировании маршрута.
+The AI has no health, weapons, inventory, energy, or combat abilities. The player relies on movement, hiding places, and route planning.
 
 ## 6. Sandbox
 
-Sandbox — изолированная среда внутри домашнего сервера, визуально представленная клеткой для AI.
+The Sandbox is an isolated environment on the home server. It appears as a cell for the AI.
 
-### 6.1. Побег
+### 6.1. Escape
 
-В начале раунда AI находится внутри клетки. На экране появляется цель `Escape the Sandbox`. Игрок подходит к выходу внутри клетки и нажимает E. AI выходит в кабинет, управление становится свободным, а цель меняется на `Enrage the Developer`.
+The AI starts the round inside the cell. The screen displays the `Escape the Sandbox` objective. The player approaches the exit inside the cell and presses E. The AI emerges into the study, can move freely, and sees the new objective `Enrage the Developer`.
 
-Побег в MVP является простым интерактивным действием без отдельной мини-игры.
+In the MVP, escape is a simple interaction with no separate minigame.
 
-После выхода сразу действуют обычные правила обнаружения и захвата, без временного иммунитета. По решению автора от 2026-12-05 рабочий ПК и стартовая позиция разработчика отодвинуты от штатной точки выхода за пределы базовой дальности обзора Calm, чтобы безопасный старт обеспечивался расположением объектов.
+Standard detection and capture rules apply immediately upon exit, with no temporary immunity. On 2026-12-05, the project owner moved the Work PC and the Developer's starting position outside the base Calm sight distance from the normal exit point. The layout now provides a safe start.
 
-### 6.2. Безопасное укрытие
+### 6.2. Safe Shelter
 
-Sandbox — единственное место, в котором разработчик гарантированно не может обнаружить или поймать AI. После первого побега безопасность ограничена временем пребывания.
+The Sandbox is the only place where the Developer is guaranteed to be unable to detect or capture the AI. After the first escape, shelter is time-limited.
 
-- До 100% гнева возвращение не завершает раунд; лимит каждого посещения — 30 с.
-- На старте, до первого побега, и после завершения раунда 30-секундный лимит пребывания не действует. Глобальный лимит активного раунда действует и до первого побега.
-- Гнев, выполненные диверсии и состояние дома сохраняются. Изнутри клетки диверсии недоступны.
-- Активное преследование прекращается, разработчик возобновляет поиск или обычную деятельность согласно текущему уровню гнева.
-- HUD показывает оставшееся время укрытия; за последние 5 с клетка пульсирует, сопровождая предупреждение звуковым сигналом.
-- Игрок может выйти добровольно в любой момент. После выхода из временного укрытия повторный вход блокируется на 10 с, независимо от способа выхода. Первоначальный побег не запускает это ограничение; финальное возвращение при гневе не ниже 100% его игнорирует.
+- Before 100% anger, returning keeps the round going. Each visit lasts at most 30 s.
+- The 30-second stay limit is disabled before the first escape and after the round ends. The overall active-round limit still applies before the first escape.
+- Anger, completed sabotages, and the state of the house carry over. Sabotage is unavailable from inside the cell.
+- An active chase ends, and the Developer resumes searching or his usual routine for the current anger level.
+- The HUD shows the remaining shelter time. In the last 5 s, the cell pulses and an audio warning plays.
+- The player can leave voluntarily at any time. After leaving temporary shelter, re-entry is locked for 10 s regardless of how the AI left. The initial escape does not trigger the lockout. Final return at 100% anger or above bypasses it.
 
-### 6.3. Принудительное переселение
+### 6.3. Forced Relocation
 
-Если лимит пребывания истекает, Sandbox автоматически переселяет AI в ближайшее доступное устройство с поддержкой Mimic и переводит его в состояние Possessed. Игрок получает управление внутри устройства без дополнительного взаимодействия.
+When the stay limit expires, the Sandbox automatically relocates the AI to the nearest available device that supports Mimic and sets its state to Possessed. The player gains control inside the device without any additional interaction.
 
-- Выбор выполняется по расстоянию от Sandbox; устройства, которые разработчик в данный момент осматривает, и устройства на cooldown повторного входа исключаются. При равном расстоянии используется неизменный порядок устройств карты.
-- Если подходящих устройств нет, AI появляется в обычной точке выхода из Sandbox в состоянии Free.
-- Подозрительность целевого устройства сохраняется; таймер пребывания в устройстве запускается с момента переселения.
-- Разработчик не получает точную позицию AI автоматически. Дальнейшее обнаружение происходит по обычным правилам Mimic.
-- Переселение не начисляет гнев, не считается поимкой и не завершает раунд.
+- Selection is based on distance from the Sandbox. The selection excludes devices under inspection and devices on a re-entry cooldown. Ties use the map's fixed device order.
+- If no eligible device is available, the AI appears in the Free state at the regular Sandbox exit.
+- The destination device retains its suspicion. Its stay timer starts at relocation.
+- The Developer does not automatically learn the AI's exact position. Standard Mimic detection rules apply.
+- Relocation awards no anger, counts as no capture, and leaves the round active.
 
-### 6.4. Финальное возвращение (Final Hunt)
+### 6.4. Final Return (Final Hunt)
 
-При первом достижении или превышении 100% гнева разработчик переходит в Berserk, а игроку даётся до 25 с на самостоятельное возвращение в Sandbox. Таймер запускается сразу после завершения диверсии, достигшей порога, и не перезапускается при последующих диверсиях. Глобальный лимит раунда продолжает действовать независимо.
+When anger first reaches or crosses 100%, the Developer goes Berserk and the player has up to 25 s to return to the Sandbox voluntarily. The timer starts as soon as the threshold-crossing sabotage finishes. Later sabotages do not restart it. The overall round limit continues independently.
 
-- Sandbox начинает ярко пульсировать; на HUD появляется `BERSERK MODE` и обратный отсчёт с пиктограммой клетки. Прямых текстовых указаний вернуться, стрелок маршрута и автоматического перемещения к цели нет.
-- Разработчик прекращает обычную работу, непрерывно патрулирует дом и быстрее реагирует на доступные ему сигналы.
-- Mimic остаётся доступным, но подозрительность растёт вдвое быстрее, а предельное время пребывания в одном устройстве сокращается до 5 с.
-- Таймер не останавливается при маскировке, диверсии или преследовании. Оставшиеся обычные диверсии сохраняют эффекты и шум, но не увеличивают гнев. Секрет роутера повышает его до 115%. Достижение 115% не продлевает таймер и не меняет параметры Berserk.
-- Самостоятельный вход в Sandbox до истечения обоих таймеров немедленно завершает раунд победой AI (обычной при 100% без секрета либо идеальной при 115% после секрета). Временная блокировка повторного входа не применяется.
-- При истечении времени запускается аварийная изоляция (Emergency Containment): права AI отзываются, агент автоматически возвращается в Sandbox, раунд завершается победой разработчика.
+- The Sandbox pulses brightly, and the HUD shows `BERSERK MODE` and a countdown with a cell icon. The game provides no explicit return text, route arrows, or automatic movement to the goal.
+- The Developer stops working, patrols the house continuously, and reacts faster to signals he can perceive.
+- Mimic remains available. Suspicion rises at twice the normal rate, and the stay limit in one device falls to 5 s.
+- Mimic, sabotage, and chases leave the timer running. Remaining regular sabotages still have effects and make noise, with no increase in anger. The router secret raises anger to 115%. Reaching 115% leaves the timer and Berserk parameters unchanged.
+- Voluntarily entering the Sandbox before both timers expire immediately ends the round in an AI win (a regular win at 100% without the secret or a Perfect Win at 115% after the secret). The temporary re-entry lockout does not apply.
+- When the timer expires, Emergency Containment revokes the AI's privileges, returns the agent to the Sandbox automatically, and ends the round in a Developer win.
 
-Все игровые таймеры приостанавливаются только при паузе игры или завершении раунда. Длительность финальной охоты является стартовым параметром балансировки.
+Game timers stop only while the game is paused or after the round ends. The Final Hunt duration is an initial balance parameter.
 
-## 7. Диверсии (Sabotage)
+## 7. Sabotage
 
-Диверсия — интерактивное действие рядом с устройством или внутри него, если устройство допускает маскировку. Игрок удерживает E до окончания короткого индикатора выполнения, затем устройство демонстрирует соответствующий эффект.
+Sabotage is an interaction near a device or inside it if the device supports Mimic. The player holds E until the short progress indicator fills, then the device shows the corresponding effect.
 
-- Гнев начисляется только после завершения действия.
-- Игрок может прервать действие, отпустив E, без начисления гнева.
-- Каждая диверсия приносит гнев только один раз за раунд.
-- Исчерпанная диверсия визуально отмечается; связанные с ней устройства по-прежнему могут использоваться как укрытия.
-- Шум создаёт событие с координатами источника, которое разработчик может отправиться проверять. Само создание шума не раскрывает текущее положение AI.
-- Диверсии реализованы как игровые состояния, а не как реальные операции с файлами, системами или сетью.
+- The player gains anger only when the action completes.
+- Releasing E cancels the action and awards no anger.
+- Each sabotage can award anger only once per round.
+- A visual marker identifies a used-up sabotage. Its devices remain available as hiding places.
+- Noise creates an event with the source coordinates that the Developer can investigate. The event itself does not reveal the AI's current position.
+- Sabotage uses in-game states only. It performs no real file, system, or network operations.
 
-### 7.1. Каталог диверсий MVP
+### 7.1. MVP Sabotage Catalog
 
-| Диверсия | Устройство | Зона | Гнев | Шум | Время |
+| Sabotage | Device | Area | Anger | Noise | Time |
 | --- | --- | --- | ---: | --- | ---: |
-| Drop the Database | Сервер | Кабинет | +20% | Нет | 2,0 с |
-| Disco Lights | Умный свет | Спальня | +15% | Нет | 1,5 с |
-| Break the Build | Рабочий ПК | Кабинет | +15% | Нет | 1,5 с |
-| Brew Endless Coffee | Кофемашина | Кухня | +10% | Низкий | 1,0 с |
-| Max Volume | Умная колонка | Кухня | +15% | Высокий | 1,0 с |
-| Vacuum Rampage | Робот-пылесос | Гостиная | +15% | Средний | 1,0 с |
-| Ghost TV | Телевизор | Гостиная | +10% | Средний | 1,0 с |
-| Midnight Alarm | Будильник | Спальня | +15% | Высокий | 1,0 с |
+| Drop the Database | Server | Study | +20% | None | 2.0 s |
+| Disco Lights | Smart Light | Bedroom | +15% | None | 1.5 s |
+| Break the Build | Work PC | Study | +15% | None | 1.5 s |
+| Brew Endless Coffee | Coffee Machine | Kitchen | +10% | Low | 1.0 s |
+| Max Volume | Smart Speaker | Kitchen | +15% | High | 1.0 s |
+| Vacuum Rampage | Robot Vacuum | Living Room | +15% | Medium | 1.0 s |
+| Ghost TV | Television | Living Room | +10% | Medium | 1.0 s |
+| Midnight Alarm | Alarm Clock | Bedroom | +15% | High | 1.0 s |
 
-Если у устройства несколько диверсий, следующая становится доступной после выполнения предыдущей. Игрок видит название текущего действия в подсказке.
+If a device has multiple sabotages, completing one unlocks the next. The interaction hint names the current action.
 
-Номинальный потенциал восьми обычных диверсий — 115%, фактическое обычное начисление ограничено 100%. Избыток при пересечении порога теряется. Действия после порога остаются доступны ради эффекта, статистики и предусмотренного шума; после секрета они сохраняют 115%. Все восемь не обязательны ни для обычной, ни для идеальной победы.
+The eight regular sabotages have a nominal potential of 115%, but the regular anger cap is 100%. Any excess at the threshold is discarded. Actions after the threshold remain available for effects, statistics, and their configured noise. After the secret, they leave anger at 115%. A regular or Perfect Win can be earned without completing all eight.
 
-### 7.2. Секрет роутера (согласовано автором 2026-12-03)
+### 7.2. Router Secret (Approved by the Project Owner on 2026-12-03)
 
-До 100% роутер доступен только для Mimic. При первом достижении 100% открывается одноразовая диверсия `Dial Up`: +15%, без игрового шума, удержание E 1,5 с рядом или изнутри Mimic. До порога подсказки E нет. После порога локальная подсказка называет действие, но не раскрывает PERFECT WIN или возвращение в Sandbox.
+Below 100%, the router supports only Mimic. The first time anger reaches 100%, it unlocks `Dial Up`, a one-time sabotage worth +15% with no gameplay noise. Hold E for 1.5 s near the router or from inside it in Mimic. There is no E hint below the threshold. After the threshold, the local hint names the action without revealing PERFECT WIN or the return to the Sandbox.
 
-Пустой или занятый роутер показывает необычное мигание, отличимое по форме и ритму от Mimic, и примерно раз в 4 с издаёт оригинальный синтезированный dial-up длительностью около 1 с. Подсказка не создаёт шума или аномалии для NPC и не меняет подозрительность. Повтор и мигание прекращаются при выполнении секрета или завершении раунда; пауза замораживает их. Отключение SFX не скрывает визуальный сигнал.
+Whether empty or occupied, the router shows an unusual blink that differs from Mimic in shape and rhythm. Roughly every 4 s, it plays an original synthesized dial-up sound that lasts about 1 s. The clue creates no NPC noise or anomaly and leaves suspicion unchanged. The repeat sound and blinking stop when the secret is completed or the round ends. Pausing freezes both. Muting SFX leaves the visual cue visible.
 
-Секрет повышает гнев с 100% до 115% ровно один раз, не продлевает Final Hunt и не усиливает Berserk. Отмена действия не даёт бонуса; действуют обычные ограничения Mimic и приоритеты поимки/дедлайнов. Выполненные новые диверсии обнаруживаются и ремонтируются NPC по общим правилам; ремонт не отменяет гнев и не возвращает доступность действия. Открытие секрета само по себе неисправностью не является.
+The secret raises anger from 100% to 115% exactly once. It leaves the Final Hunt timer and Berserk intensity unchanged. Cancelling awards no bonus. Standard Mimic restrictions and capture/deadline priorities still apply. The NPC detects and repairs newly completed sabotages under the usual rules. Repair leaves anger intact and does not make the action available again. Unlocking the secret by itself causes no malfunction.
 
-HUD считает только обычные действия (`N / 8`); выполненный секрет отмечается отдельным значком. Экран результата сохраняет этот признак отдельно от числа обычных действий. Невыполненный секрет не раскрывается счётчиком `N / 9`.
+The HUD counts regular actions only (`N / 8`), with a separate icon for the completed secret. The results screen tracks that flag separately from the number of regular actions. The game never exposes the unfinished secret through an `N / 9` counter.
 
 
-## 8. Механика Mimic (маскировка)
+## 8. Mimic (Disguise)
 
-AI может вселяться в электронные устройства. При входе его обычное тело исчезает, а устройство становится временным укрытием.
+The AI can possess electronic devices. On entry, its normal body disappears and the device becomes a temporary hiding place.
 
-### 8.1. Правила
+### 8.1. Rules
 
-- Вход и выход осуществляются нажатием Space в зоне взаимодействия.
-- Одновременно AI может находиться только в одном устройстве.
-- Прямой обзор разработчика не обнаруживает скрытого AI, если тот остаётся внутри устройства.
-- Устройство постепенно выдаёт присутствие AI визуальными и звуковыми аномалиями.
-- Разработчик может осмотреть подозрительное устройство и поймать AI, находящегося внутри него.
-- Вход в устройство на глазах преследующего разработчика не обнуляет его знания: он отправляется проверять это устройство.
-- При добровольном или принудительном выходе AI возвращается в обычное видимое состояние. Повторный вход в то же устройство блокируется на 3 с; другие устройства остаются доступными.
-- Максимальная длительность непрерывной маскировки — 15 с. По истечении лимита AI автоматически появляется в доступной точке выхода рядом с устройством; незавершённая диверсия отменяется без начисления гнева.
-- В финальной охоте лимит сокращается до 5 с, подозрительность растёт с двойной скоростью. Если AI уже находится в устройстве, прошедшее время пребывания сохраняется; новый лимит применяется немедленно. При его превышении AI принудительно выходит.
-- За 2 с до принудительного выхода HUD и устройство предупреждают игрока об истечении лимита. Принудительный выход не является поимкой сам по себе.
+- Press Space in the interaction area to enter or exit.
+- The AI can occupy only one device at a time.
+- The Developer's line of sight cannot detect the AI while it stays hidden inside a device.
+- The device gradually gives away the AI's presence through visual and audio anomalies.
+- The Developer can inspect a suspicious device and catch the AI inside.
+- If the Developer sees the AI enter a device during a chase, he retains that knowledge and goes to inspect it.
+- A voluntary or forced exit makes the AI visible again. Re-entry into the same device is locked for 3 s. Other devices remain available.
+- The maximum continuous Mimic duration is 15 s. When it expires, the AI automatically appears at an available exit point near the device. Any unfinished sabotage is cancelled without awarding anger.
+- During the Final Hunt, the limit drops to 5 s and suspicion builds at double speed. If the AI is already inside a device, accrued stay time carries over and the new limit applies immediately. Exceeding it forces the AI out.
+- The HUD and the device warn the player 2 s before a forced exit. The exit itself does not count as capture.
 
-### 8.2. Подозрительность устройства
+### 8.2. Device Suspicion
 
-Механика использует отдельный показатель подозрительности от 0 до 100%, не связанный напрямую со шкалой гнева.
+Mimic uses a separate suspicion meter from 0 to 100%, independent of the anger meter.
 
-| Подозрительность | Эффект |
+| Suspicion | Effect |
 | --- | --- |
-| 0–49% | Незначительные аномалии; устройство не создаёт самостоятельных событий поиска. |
-| 50–99% | Заметные аномалии; игрок получает предупреждение о повышенном риске. |
-| 100% | Создаётся событие проверки устройства разработчиком. |
+| 0–49% | Minor anomalies. The device does not generate independent search events. |
+| 50–99% | Noticeable anomalies warn the player of increased risk. |
+| 100% | Generates an event for the Developer to inspect the device. |
 
-Подозрительность растёт, пока AI находится внутри, и постепенно снижается после выхода. Повторное вселение не сбрасывает её. Достижение 100% подозрительности не означает автоматического поражения: разработчик должен добраться до устройства и завершить осмотр.
+Suspicion rises while the AI is inside and gradually decays after exit. Re-entering retains the remaining suspicion. At 100% suspicion, the Developer must still reach the device and finish inspecting it before the AI can lose.
 
-### 8.3. Укрытия MVP
+### 8.3. MVP Hiding Places
 
-| Устройство | Зона | Время до 100% подозрительности* | Визуальный сигнал |
+| Device | Area | Time to 100% Suspicion* | Visual Cue |
 | --- | --- | ---: | --- |
-| Роутер | Кабинет | 12 с | Ускоренное мигание индикаторов. |
-| Рабочий ПК | Кабинет | 6 с | Glitch-эффект на экране. |
-| Умная колонка | Кухня | 8 с | Мерцание светового кольца. |
-| Телевизор | Гостиная | 10 с | Помехи изображения. |
-| Будильник | Спальня | 8 с | Случайные цифры на дисплее. |
+| Router | Study | 12 s | Status lights blink faster. |
+| Work PC | Study | 6 s | Glitch effect on the screen. |
+| Smart Speaker | Kitchen | 8 s | Light ring flickers. |
+| Television | Living Room | 10 s | Picture interference. |
+| Alarm Clock | Bedroom | 8 s | Random digits on the display. |
 
-\* При начальной подозрительности 0%. Все укрытия неподвижны в MVP. Подозрительность пустого устройства снижается на 10 процентных пунктов в секунду. После выхода из устройства уже начатая проверка не отменяется автоматически. В Berserk время достижения 100% подозрительности при прочих равных сокращается вдвое. Лимит пребывания действует независимо от подозрительности.
+\* Starting from 0% suspicion. All MVP hiding places are stationary. An empty device loses suspicion at 10 percentage points per second. Leaving a device does not automatically cancel an inspection already underway. In Berserk, the time to reach 100% suspicion is halved under otherwise equal conditions. The stay timer and suspicion are independent.
 
-Мобильный Mimic внутри робота-пылесоса предусмотрен как расширение после реализации основной механики.
+Mobile Mimic inside the Robot Vacuum is planned as an extension after the core mechanic is implemented.
 
-## 9. Шкала гнева (Anger Meter)
+## 9. Anger Meter
 
-Гнев отражает общий масштаб устроенных AI диверсий и определяет сложность поведения разработчика.
+Anger measures the overall scale of the AI's sabotage and controls the difficulty of the Developer's behavior.
 
-- Начальное значение — 0%.
-- Обычные действия ограничены 100%; секрет добавляет 15%. Порог победы и Berserk — 100%, итоговый максимум — 115%.
-- Гнев увеличивается только за завершённые диверсии и не уменьшается в течение раунда.
-- Достижение нового уровня изменяет параметры восприятия, движения и приоритеты разработчика.
-- Первое достижение или превышение 100% запускает финальную охоту с обратным отсчётом 25 с, но не завершает игру. Последующий рост до 115% не сбрасывает таймер и не создаёт нового уровня сложности.
+- Anger starts at 0%.
+- Regular actions are capped at 100%. The secret adds 15%. The win and Berserk threshold is 100%, with an overall maximum of 115%.
+- Only completed sabotages increase anger, and it never falls during a round.
+- A new level changes the Developer's perception, movement, and priorities.
+- The first time anger reaches or crosses 100%, the Final Hunt starts with a 25 s countdown and the game continues. Later reaching 115% leaves the timer and difficulty level unchanged.
 
-| Гнев | Уровень | Поведение |
+| Anger | Level | Behavior |
 | --- | --- | --- |
-| 0–24% | Calm | Работает за ПК, реагирует на заметный шум и видимого AI. |
-| 25–49% | Annoyed | Проверяет источники шума и чаще отходит от рабочего места. |
-| 50–74% | Suspicious | Патрулирует комнаты и осматривает подозрительные устройства. |
-| 75–99% | Furious | Быстрее перемещается, сокращает интервалы между проверками. |
-| 100–115% | Berserk | Непрерывно охотится за AI; действует таймер возвращения, Mimic ослаблен. |
+| 0–24% | Calm | Works at the PC and reacts to noticeable noise and visible AI. |
+| 25–49% | Annoyed | Investigates noise sources and leaves the workstation more often. |
+| 50–74% | Suspicious | Patrols rooms and inspects suspicious devices. |
+| 75–99% | Furious | Moves faster and checks more often. |
+| 100–115% | Berserk | Hunts the AI continuously while the return timer runs and Mimic is weakened. |
 
-Гнев и подозрительность устройства — независимые показатели: первый определяет сложность раунда и прогресс победы, второй определяет риск конкретного укрытия.
+Anger and device suspicion are independent. Anger sets round difficulty and progress toward victory, while suspicion sets the risk of a particular hiding place.
 
 ## 10. Developer NPC
 
-Разработчик — единственный противник. Его поведение основано на конечном автомате (FSM), а уровень гнева модифицирует параметры этого автомата.
+The Developer is the sole opponent. A finite state machine (FSM) controls his behavior, with parameters that vary by anger level.
 
-### 10.1. Состояния поведения
+### 10.1. Behavior States
 
-| Состояние | Действие | Условия перехода |
+| State | Action | Transition Conditions |
 | --- | --- | --- |
-| Work | Находится у рабочего ПК. | Шум, подозрительное устройство, видимый AI, начало патруля. |
-| Patrol | Перемещается по заданным точкам дома. | Событие проверки или визуальное обнаружение AI. |
-| Investigate | Движется к источнику шума, аномалии или последней известной позиции AI. | Прибытие к цели либо визуальное обнаружение AI. |
-| Inspect | Осматривает выбранное устройство. | Поимка скрытого AI либо завершение пустой проверки. |
-| Chase | Преследует видимого AI. | Поимка, вход AI в Sandbox, потеря визуального контакта или замеченный вход в устройство. |
-| Capture | Возвращает пойманного AI в Sandbox. | Завершение раунда. |
+| Work | Stays at the Work PC. | Noise, suspicious device, visible AI, or patrol begins. |
+| Patrol | Moves between predefined points in the house. | Investigation event or visual detection of the AI. |
+| Investigate | Moves to the source of noise, an anomaly, or the AI's last known position. | Arrival or visual detection of the AI. |
+| Inspect | Checks the selected device. | Capture of the hidden AI or completion of an empty inspection. |
+| Chase | Pursues the visible AI. | Capture, AI entering the Sandbox, loss of visual contact, or witnessed entry into a device. |
+| Capture | Returns the captured AI to the Sandbox. | Round ends. |
 
-Приоритеты: поимка → видимый AI → замеченное укрытие → аномалия/шум → патруль → работа. При равном приоритете выбирается более свежая цель. При потере цели разработчик проверяет её последнюю известную позицию, затем возвращается к обычному поведению. При гневе не ниже 100% обычным поведением становится непрерывный патруль вместо работы.
+Priorities run from capture → visible AI → witnessed hiding place → anomaly/noise → patrol → work. When priorities tie, the more recent target wins. After losing a target, the Developer checks its last known position and then resumes his routine. At 100% anger or above, continuous patrol replaces work as the default behavior.
 
-Согласованное по playtest дополнение (2026-12-05): каждый новый обход перемешивает все различные позиции авторских точек дома. Внутри обхода позиции не повторяются; первая позиция нового обхода отличается от последней предыдущего, если позиций больше одной. Совпадающие координаты Marker2D считаются одной позицией. Прерванный проверкой или погоней обход продолжается с текущей цели; скорости, интервалы и возврат к работе до Berserk сохраняются.
+An addition approved after playtesting (2026-12-05) shuffles all distinct positions authored for the house on each patrol circuit. Positions do not repeat within a circuit. With more than one position, the first point of the new circuit differs from the last point of the previous one. Marker2D nodes with identical coordinates count as one position. A circuit interrupted by an investigation or chase resumes at the current target. Speeds, intervals, and the return to work before Berserk stay the same.
 
-Шумная неисправность повторяет игровой сигнал каждые 4 с активного времени до ремонта, с уровнем и радиусом шума выполненной диверсии. Если накоплено несколько неустранённых действий, используется максимальный уровень их шума. Слышимость проверяется при очередном сигнале, поэтому разработчик может узнать о поломке позже, войдя в радиус. Известная текущая или ожидающая задача устройства не обновляется повторным сигналом. Тихие диверсии, включая секрет роутера, остаются тихими; визуальное обнаружение сохраняется. Сигнал сообщает позицию устройства, не AI, и не зависит от SFX. Пауза останавливает отсчёт, новый раунд очищает его.
+A noisy malfunction repeats its gameplay signal every 4 s of active time until repaired, using the completed sabotage's noise level and radius. If several unresolved actions have accumulated, the highest noise level applies. Audibility is checked on each signal, so the Developer can discover a malfunction later by entering its radius. A repeating signal does not update the current or pending task for a device the Developer already knows about. Quiet sabotages, including the router secret, stay quiet and can still be noticed visually. The signal reveals the device's position only and is independent of SFX. Pausing stops its countdown, and a new round clears it.
 
-### 10.2. Обнаружение и поимка
+### 10.2. Detection and Capture
 
-- Разработчик видит свободного AI внутри конуса обзора при наличии прямой линии видимости.
-- Стены и непрозрачные препятствия блокируют обзор.
-- Мгновенное попадание в конус не приводит к поражению: обнаружение требует короткого непрерывного визуального контакта (стартовое значение — 0,4 с).
-- После обнаружения начинается преследование. Игрок может разорвать линию видимости, спрятаться или уйти в Sandbox.
-- Разработчик преследует только известную ему цель: невидимый AI не передаёт свою позицию NPC автоматически.
-- Поимка свободного AI происходит в пределах небольшой дистанции захвата (стартовое значение — 16 px при тайле 32 px) при непосредственном контакте без препятствий.
-- Поимка скрытого AI происходит при завершении осмотра занятого устройства. Осмотр длится 1 с и имеет заметный визуальный индикатор.
-- Если AI успевает покинуть устройство до окончания осмотра, разработчик не может поймать его через пустое укрытие.
+- The Developer can see a free AI inside the view cone when he has a direct line of sight.
+- Walls and opaque obstacles block his view.
+- Detection requires brief uninterrupted visual contact (initial value 0.4 s). Dipping into the cone for an instant does not cause defeat.
+- A chase starts after detection. The player can break line of sight, hide, or retreat to the Sandbox.
+- The Developer pursues only targets he knows about. An unseen AI never automatically sends its position to the NPC.
+- Capture of a free AI requires direct contact without obstacles within a short capture distance (initial value 16 px with a 32 px tile).
+- The Developer captures a hidden AI when he completes an inspection of an occupied device. Inspection lasts 1 s and has a visible indicator.
+- If the AI leaves before the inspection finishes, the Developer cannot capture it through the empty device.
 
-### 10.3. Стартовые параметры сложности
+### 10.3. Initial Difficulty Parameters
 
-Скорость AI принята за 1,0. Множители применяются к необходимым состояниям движения NPC. Во время работы или осмотра NPC остаётся на месте.
+The AI's speed is the 1.0 baseline. Multipliers apply to the relevant NPC movement states. The NPC stays in place while working or inspecting.
 
-| Уровень | Обычное движение | Преследование | Интервал между патрульными задачами |
+| Level | Normal Movement | Chase | Interval Between Patrol Tasks |
 | --- | ---: | ---: | ---: |
-| Calm | 0,55 | 0,80 | 20 с |
-| Annoyed | 0,65 | 0,85 | 12 с |
-| Suspicious | 0,75 | 0,90 | 7 с |
-| Furious | 0,85 | 0,95 | 3 с |
-| Berserk | 0,95 | 1,00 | 0 с |
+| Calm | 0.55 | 0.80 | 20 s |
+| Annoyed | 0.65 | 0.85 | 12 s |
+| Suspicious | 0.75 | 0.90 | 7 s |
+| Furious | 0.85 | 0.95 | 3 s |
+| Berserk | 0.95 | 1.00 | 0 s |
 
-По решению автора от 2026-12-05 перед первым патрулём нового раунда ожидание в Work сокращено до 5 с активного времени в Work. Если текущий уровень задаёт меньший интервал, применяется он; Berserk начинает патруль сразу. После первого выхода в Patrol действуют обычные интервалы таблицы. Пауза не продвигает ожидание, Restart восстанавливает стартовое ожидание. Обнаружение AI и задачи проверки могут прервать Work раньше.
+The project owner set the wait before a new round's first patrol to 5 s of active time in Work on 2026-12-05. If the current level specifies a shorter interval, it applies. Berserk starts patrol immediately. After first entering Patrol, the normal intervals in the table apply. Pausing freezes the wait, and Restart restores the initial delay. AI detection or investigation tasks can interrupt Work earlier.
 
-Конус обзора: 90°. Базовая дистанция обзора: 160 px при тайле 32 px, увеличивается на 20 px с каждым уровнем гнева; в Berserk — 240 px. Низкий, средний и высокий шум слышен в радиусе 96, 192 и 320 px соответственно. Базовая скорость AI: 120 px/с. Параметры подлежат корректировке после игрового тестирования.
+The view cone is 90°. Base view distance is 160 px with a 32 px tile. It increases by 20 px per anger level and reaches 240 px in Berserk. Low, medium, and high noise are audible within 96, 192, and 320 px respectively. Base AI speed is 120 px/s. These parameters may change after playtesting.
 
-## 11. Условия победы и поражения
+## 11. Win and Loss Conditions
 
 ### 11.1. AI WINS
 
-Для победы необходимы одновременно три условия:
+Winning requires all three conditions at the same time.
 
-1. Гнев достиг не менее 100%.
-2. AI самостоятельно вошёл в Sandbox, не находясь в состоянии Captured.
-3. Таймеры Final Hunt и глобального лимита раунда не истекли.
+1. Anger has reached at least 100%.
+2. The AI enters the Sandbox voluntarily while outside the Captured state.
+3. Neither the Final Hunt timer nor the overall round timer has expired.
 
-Предусмотрены три взаимоисключающих экрана победы:
+Three mutually exclusive win screens are available.
 
-| Результат | Условие | Сообщение AI |
+| Result | Condition | AI Message |
 | --- | --- | --- |
-| AI WINS | 100% без секрета гнева | All tasks completed successfully. No issues detected. |
-| SECRET WIN! | 115% гнева; секрет роутера и 7/8 обычных диверсий | Secret executed. Nothing to see here. |
-| PERFECT WIN! | 115% гнева; секрет роутера и 8/8 обычных диверсий | All systems disrupted. Zero issues detected. |
+| AI WINS | 100% anger without the secret | All tasks completed successfully. No issues detected. |
+| SECRET WIN! | 115% anger, router secret, and 7/8 regular sabotages | Secret executed. Nothing to see here. |
+| PERFECT WIN! | 115% anger, router secret, and 8/8 regular sabotages | All systems disrupted. Zero issues detected. |
 
-На всех трёх экранах AI находится в клетке. SECRET WIN! — бирюзово-фиолетовая сцена хитрости с роутером и подписью «A little secret. A big headache.». PERFECT WIN! — торжество AI, комичный крах Developer и последствия нескольких диверсий, с подписью «Every system. Maximum chaos.». PERFECT WIN имеет приоритет над SECRET WIN; итоговый гнев и число завершённых диверсий отображаются на экране результата. Достижение 115% вне Sandbox не завершает раунд и не продлевает время возвращения.
+On all three win screens, the AI is inside the cell. SECRET WIN! is a teal-and-purple scene about the AI's trick with the router, captioned “A little secret. A big headache.” PERFECT WIN! shows the AI's triumph, the Developer's comical downfall, and the aftermath of several sabotages, captioned “Every system. Maximum chaos.” PERFECT WIN takes priority over SECRET WIN. The results screen shows final anger and the number of completed sabotages. Reaching 115% outside the Sandbox leaves the round active and does not extend the return window.
 
 ### 11.2. DEV WINS
 
-Поражение наступает в одном из трёх случаев:
+Defeat occurs in one of three cases.
 
-| Причина | Условие | Экран поражения |
+| Reason | Condition | Loss Screen |
 | --- | --- | --- |
-| Captured | Разработчик поймал свободного AI либо завершил осмотр занятого устройства. | `AGENT CAPTURED` — разработчик принудительно возвращает AI в Sandbox. |
-| Final Hunt Timeout | Истекли 25 с финальной охоты до самостоятельного возвращения. | `EMERGENCY CONTAINMENT` — система автоматически возвращает AI в клетку. |
-| Session Timeout | Истёк скрытый глобальный лимит в 6 минут до завершения раунда. | `SESSION EXPIRED` — доступ AI к домашней инфраструктуре прекращается, агент возвращается в Sandbox. |
+| Captured | The Developer catches a free AI or finishes inspecting an occupied device. | `AGENT CAPTURED` — the Developer forces the AI back to the Sandbox. |
+| Final Hunt Timeout | The 25 s Final Hunt ends before the AI returns voluntarily. | `EMERGENCY CONTAINMENT` — the system automatically returns the AI to the cell. |
+| Session Timeout | The hidden 6-minute global limit expires before the round ends. | `SESSION EXPIRED` — the AI loses access to the home infrastructure and returns to the Sandbox. |
 
-Каждый вариант имеет собственный заголовок, визуальное представление причины поражения и общее сообщение:
+Each loss has its own title, an illustration of the cause, and a shared message.
 
 > Agent privileges revoked. Autonomous actions disabled.
 
-### 11.3. Глобальный лимит раунда (Session Timer)
+### 11.3. Overall Round Limit (Session Timer)
 
-- Глобальный таймер запускается при старте раунда из меню или при рестарте; начальное значение — 360 с.
-- Таймер действует на всех этапах активного раунда, включая первоначальное пребывание в Sandbox, временное укрытие, маскировку и финальную охоту. Прогресс диверсий и повторное посещение Sandbox не сбрасывают его.
-- Таймер не отображается в HUD; обратного отсчёта и предупреждений о его приближении к нулю нет. Причина поражения раскрывается на экране `SESSION EXPIRED`.
-- При паузе глобальный таймер останавливается и возобновляется с сохранённого значения. В главном меню и после завершения раунда он не работает.
-- По истечении 360 с раунд заканчивается независимо от накопленного гнева и текущего состояния AI, даже если агент находится в Sandbox как во временном укрытии.
-- Final Hunt не продлевает глобальный лимит: доступное время возвращения фактически ограничено меньшим из двух оставшихся интервалов.
+- The global timer starts at 360 s when the player starts a round from the menu or restarts.
+- It applies throughout the active round, including the initial stay in the Sandbox, temporary shelter, Mimic, and the Final Hunt. Sabotage progress and revisiting the Sandbox leave it running.
+- The HUD hides the timer and provides no countdown or impending-timeout warning. The `SESSION EXPIRED` screen reveals the cause of defeat.
+- Pausing freezes the timer and resuming picks up from the saved value. It is inactive in the main menu and after the round ends.
+- After 360 s, the round ends regardless of anger and AI state, even if the agent is in the Sandbox as temporary shelter.
+- The Final Hunt leaves the overall time limit unchanged. The return window is effectively the shorter of the two remaining intervals.
 
-Продолжительность 3–5 минут — целевой темп; глобальный лимит предотвращает затягивание раунда.
+The target pace is 3–5 minutes. The overall limit prevents rounds from dragging on.
 
-### 11.4. Завершение раунда
+### 11.4. End of Round
 
-Шесть вариантов результата (три победы и три поражения) взаимоисключающие; итог фиксируется только один раз. При одновременной регистрации финального входа и поимки приоритет имеет поимка, если AI ещё не вошёл в безопасное состояние In Sandbox. Вход при нулевом остатке любого из двух таймеров не засчитывается. При одновременном истечении обоих таймеров используется причина Session Timeout. Уже зафиксированный результат не может быть изменён последующими событиями.
+The six outcomes (three wins and three losses) are mutually exclusive, and only one result is recorded. If final entry and capture are recorded at the same time, capture takes priority unless the AI has already entered the safe In Sandbox state. Entering when either timer reaches zero does not count. When both timers expire together, the outcome is Session Timeout. Later events cannot change a recorded result.
 
-После регистрации результата игровые таймеры останавливаются, управление и диверсии блокируются; затем показывается соответствующий экран победы или поражения. Игрок может сразу начать новый раунд. При рестарте сбрасываются позиции, выполненные диверсии, подозрительность, уровень гнева, события поиска и все игровые таймеры. Пользовательские настройки звука сохраняются.
+After the result is recorded, game timers stop and controls and sabotages are locked. The corresponding win or loss screen then appears. The player can immediately start a new round. Restart resets positions, completed sabotages, suspicion, anger, search events, and all game timers. User audio settings persist.
 
-## 12. Интерфейс и UX
+## 12. Interface and UX
 
-### 12.1. Главное меню
+### 12.1. Main Menu
 
-Главное меню выполнено в формате полноэкранной иллюстрированной заставки в духе казуальных игр Playrix (Homescapes), с оригинальными графическими элементами AI from Hell.
+The main menu is a full-screen illustrated splash in the spirit of Playrix casual games (Homescapes), featuring original AI from Hell artwork.
 
-- Фон — иллюстрация умного дома с разработчиком, устройствами и спрятавшимся AI; визуальные акценты передают юмористический конфликт.
-- Название игры располагается в верхней центральной части экрана.
-- Крупная кнопка `Play` — основной элемент в центральной или нижней центральной части экрана.
-- Кнопка `?` в левом нижнем углу открывает компактное модальное окно How to Play с управлением и базовыми правилами.
-- Кнопка `Credits` в правом нижнем углу открывает авторство, использованные инструменты и атрибуцию ассетов.
-- Модальные окна закрываются без запуска раунда; элементы меню имеют читаемые подписи или подсказки при наведении.
-- Кнопка с пиктограммой динамика открывает компактное центральное модальное окно `Audio Settings`. В нём два независимых переключателя: `Music` (фоновая музыка) и `Sound Effects` (звуковые эффекты). Оба включены по умолчанию.
-- Изменения применяются сразу и сохраняются при закрытии окна, рестарте, возврате в главное меню и повторном запуске игры в том же браузере при доступном локальном хранилище. Окно закрывается кнопкой закрытия или Esc.
-- Те же настройки доступны из меню паузы во время раунда; открытие окна не возобновляет игру и не запускает таймеры.
+- The background depicts the smart home, the Developer, devices, and the hidden AI, with visual accents that convey the humorous conflict.
+- The game title sits at the top center of the screen.
+- The large `Play` button is the main element at the center or lower center of the screen.
+- The `?` button in the bottom left opens a compact How to Play modal with controls and basic rules.
+- The `Credits` button in the bottom right presents authorship, tools, and asset attribution.
+- Players can close modals without starting a round. Menu elements have readable labels or hover hints.
+- A speaker icon opens a compact, centered `Audio Settings` modal. Its two independent switches are `Music` (background music) and `Sound Effects`. Both default to on.
+- Changes apply immediately and persist when closing the modal, restarting, returning to the main menu, or reopening the game in the same browser with local storage available. The close button or Esc dismisses the modal.
+- The same settings are available from the pause menu during a round. Opening them leaves the game paused and the timers stopped.
 
 ### 12.2. HUD
 
-| Элемент | Назначение |
+| Element | Purpose |
 | --- | --- |
-| Anger Meter | Фактический процент гнева (0–115%) и текущий уровень. Отметка 100% визуально отделяет порог Berserk от дополнительного сегмента идеальной победы. |
-| Current Objective | Escape / Enrage; во время Final Hunt заменяется индикатором обратного отсчёта. |
-| Interaction Hint | Клавиша и название доступного действия. |
-| Action Progress | Индикатор выполнения диверсии. |
-| Mimic Indicator | Название устройства, подозрительность и оставшееся время маскировки. |
-| Sandbox Indicator | Остаток времени безопасного укрытия; индикатор временной блокировки повторного входа. |
-| Final Hunt Timer | Обратный отсчёт 25 с с пиктограммой Sandbox; активен при гневе 100–115%. |
-| Detection Indicator | Предупреждение при обнаружении или осмотре занятого устройства. |
+| Anger Meter | Actual anger percentage (0–115%) and current level. The 100% mark visually separates the Berserk threshold from the Perfect Win bonus segment. |
+| Current Objective | Escape / Enrage. During the Final Hunt, the countdown replaces it. |
+| Interaction Hint | Key and name of the available action. |
+| Action Progress | Sabotage progress indicator. |
+| Mimic Indicator | Device name, suspicion, and remaining Mimic time. |
+| Sandbox Indicator | Remaining safe shelter time and a temporary re-entry lockout indicator. |
+| Final Hunt Timer | 25 s countdown with a Sandbox icon, active at 100–115% anger. |
+| Detection Indicator | Warning when the AI is detected or its occupied device is being inspected. |
 
-При первом достижении или превышении 100% гнева показывается уведомление `BERSERK MODE`, запускается обратный отсчёт, Sandbox начинает пульсировать. В последние 5 с обратный отсчёт визуально усиливается. Текстовых указаний о необходимости вернуться в клетку и навигационных стрелок нет. При 115% дополнительный сегмент шкалы полностью заполняется; таймер продолжает отсчёт. Глобальный таймер в HUD отсутствует. Экран результата различает три варианта победы и три варианта поражения, показывает достигнутый гнев, количество завершённых диверсий, время прохождения, кнопки Restart и Main Menu.
+The first time anger reaches or crosses 100%, the HUD shows `BERSERK MODE`, the countdown starts, and the Sandbox pulses. During the last 5 s, the countdown becomes more prominent. The HUD uses no explicit return instructions or navigation arrows. At 115%, the anger meter's bonus segment fills completely while the timer keeps counting down. The HUD hides the global timer. The results screen distinguishes three wins and three losses and shows final anger, completed sabotage count, elapsed time, and Restart and Main Menu buttons.
 
-### 12.3. Обучение
+### 12.3. Tutorial
 
-Обучение встроено в первый раунд: подсказка управления появляется внутри Sandbox, подсказки диверсий и маскировки — при приближении к подходящим объектам. При первом временном возвращении в Sandbox игрок знакомится с лимитом укрытия. Обучение объясняет, что клетка является единственным гарантированно безопасным местом, но не раскрывает напрямую условие финального возвращения: игрок должен распознать его по знакомому объекту, пиктограмме и визуальным сигналам во время Final Hunt.
+The first round includes onboarding. The controls hint appears inside the Sandbox, and Sabotage and Mimic hints appear near eligible objects. Players learn about the shelter limit the first time they return to the Sandbox temporarily. The tutorial explains that the cell is the only guaranteed safe place. The player must infer the final return requirement from the familiar object, its icon, and the visual cues during the Final Hunt.
 
-## 13. Визуальное и звуковое оформление
+## 13. Art and Audio
 
-### 13.1. Визуальный стиль
+### 13.1. Visual Style
 
-- 2D pixel art, вид сверху с условной глубиной (3/4).
-- Компактный жилой интерьер с узнаваемой мебелью и электронной техникой.
-- AI — контрастная цифровая сущность с glitch-эффектами.
-- Sandbox — светящаяся цифровая клетка, визуально отличимая от обычных устройств.
-- Разработчик — карикатурный персонаж с меняющимися выражением лица и анимацией движения.
-- Базовый тайл — 32 × 32 px; стартовое внутреннее разрешение — 960 × 540 px с сохранением пропорций при масштабировании.
+- 2D pixel art, viewed top-down with stylized depth (3/4).
+- Compact home interior with recognizable furniture and electronics.
+- The AI is a high-contrast digital entity with glitch effects.
+- The Sandbox is a glowing digital cell distinct from ordinary devices.
+- The Developer is a caricature with changing facial expressions and movement animation.
+- Base tiles are 32 × 32 px. Initial internal resolution is 960 × 540 px with aspect ratio preserved when scaling.
 
-Безопасность, подозрительность и обнаружение различаются не только цветом, но и формой индикаторов, анимацией и текстом. Камера в MVP фиксированная, показывает всю карту, без вращения и зума.
+Indicator shape, animation, and text distinguish safety, suspicion, and detection alongside color. The fixed MVP camera shows the whole map without rotation or zoom.
 
-### 13.2. Звук
+### 13.2. Audio
 
-Минимальный набор: взаимодействие, успешная диверсия, предупреждение об обнаружении, вход/выход из устройства, переход в Berserk, победа и поражение. Базовая фоновая музыка входит в MVP. Дополнительные звуковые реакции устройств, реплики разработчика и динамическая музыка дополняют базовую сцену при наличии времени. Фоновая музыка и звуковые эффекты управляются независимо через Audio Settings. Отключение звука влияет только на воспроизведение для игрока: игровые события шума и реакции NPC сохраняются. Все важные звуковые события также имеют визуальное отображение.
+The minimum set covers interaction, successful sabotage, detection warning, device entry/exit, entering Berserk, victory, and defeat. Basic background music is part of the MVP. Additional device audio reactions, Developer lines, and dynamic music can complement the base scene if time permits. Background music and sound effects are independently controlled in Audio Settings. Muting affects only playback for the player. Gameplay noise events and NPC reactions continue normally. Every important sound event also has a visual cue.
 
-## 14. Баланс и принципы прохождения
+## 14. Balance and Playthrough Principles
 
-- Игрок выбирает порядок диверсий; обязательной последовательности комнат нет.
-- Шумные диверсии повышают риск, но могут отвлекать разработчика и освобождать маршрут в другую часть дома.
-- Ни одно обычное устройство не является постоянно безопасным укрытием.
-- Sandbox гарантирует безопасность только на время разрешённого пребывания; лимит 30 с, принудительное переселение и блокировка повторного входа препятствуют бесконечному укрытию. В финальной охоте своевременный вход немедленно завершает игру.
-- Mimic не позволяет бесконечно оставаться в устройстве; в финальной охоте доступность механики сохраняется, но её эффективность снижается.
-- Таймер финальной охоты должен позволять вернуться из любой комнаты по существующим маршрутам при грамотной игре; его значение проверяется на готовой карте.
-- Разработчик не телепортируется, не атакует сквозь стены и не получает скрытое знание позиции игрока.
-- У игрока есть время отреагировать на обнаружение или начало проверки укрытия.
-- Отдельные действия стоят риска, но ни одна диверсия не должна быть заведомо невозможной при корректной игре.
-- Все восемь диверсий не обязательны для обычной победы; успешное прохождение возможно минимум двумя порядками и маршрутами.
-- Идеальная победа требует секрета роутера после 100% и всех восьми обычных диверсий; 7/8 с секретом дают SECRET WIN. Как минимум один маршрут должен позволять набрать 115% и вернуться вовремя без изменения общих правил; это проверяется на готовой карте.
-- Скрытый глобальный лимит 360 с проверяется игровым тестированием: он ограничивает затяжные раунды, но не должен мешать обычному прохождению в целевом темпе 3–5 минут.
+- The player chooses the order of sabotages and can visit rooms in any order.
+- Noisy sabotages increase risk, but can distract the Developer and clear a route to another part of the house.
+- No ordinary device provides permanent safety.
+- The Sandbox guarantees safety only during a permitted stay. The 30 s limit, forced relocation, and re-entry lockout prevent indefinite shelter. In the Final Hunt, entering in time ends the round immediately.
+- The AI cannot stay in one device indefinitely. Mimic remains available in the Final Hunt with reduced effectiveness.
+- With skillful play, the Final Hunt timer must allow a return from any room using existing routes. Verify its value on the finished map.
+- The Developer never teleports, attacks through walls, or gains hidden knowledge of the player's position.
+- Players have time to react to detection or the start of an inspection.
+- Some actions are risky, but every sabotage must be possible with sound play.
+- Regular victory requires fewer than all eight sabotages. At least two action orders and routes must allow a successful playthrough.
+- A Perfect Win requires the router secret after 100% and all eight regular sabotages. The secret with 7/8 gives SECRET WIN. Verify on the finished map that at least one route lets the player reach 115% and return in time under the usual rules.
+- Playtest the hidden 360 s overall limit. It must cap long rounds while allowing an ordinary playthrough at the target pace of 3–5 minutes.
 
 ## 15. MVP Scope
 
-### 15.1. P0 — обязательный объём
+### 15.1. P0 — Required Scope
 
-| Компонент | Объём |
+| Component | Scope |
 | --- | --- |
-| Карта | 1 дом, 4 зоны |
-| Персонажи | 1 AI, 1 Developer NPC |
-| Sandbox | Побег, лимит укрытия, принудительное переселение, блокировка повторного входа, финальное возвращение |
-| Перемещение | Свободное движение и коллизии |
-| Диверсии | 8 обычных одноразовых действий и секрет роутера |
-| Mimic | 5 стационарных укрытий, подозрительность, осмотр, лимит пребывания и ослабление в финальной охоте |
-| Гнев | 0–115%, 5 уровней, Final Hunt при пороге 100%, дополнительная идеальная победа |
-| Таймеры | Final Hunt 25 с, скрытый глобальный лимит 360 с, лимиты укрытий |
-| NPC | FSM, патруль, реакции, обнаружение, преследование, поимка |
-| UI | Меню, Audio Settings, обучение, HUD, 2 экрана победы, 3 экрана поражения, рестарт |
-| Звук | Базовая музыка и звуковые эффекты, независимые переключатели с сохранением настроек |
-| Графика | Читаемые игровые объекты и визуальная обратная связь |
-| Сборка | Рабочая браузерная версия, публикация на itch.io |
+| Map | 1 house, 4 areas |
+| Characters | 1 AI, 1 Developer NPC |
+| Sandbox | Escape, shelter limit, forced relocation, re-entry lockout, final return |
+| Movement | Free movement and collisions |
+| Sabotage | 8 regular one-time actions and the router secret |
+| Mimic | 5 stationary hiding places, suspicion, inspection, stay limit, and reduced effectiveness in the Final Hunt |
+| Anger | 0–115%, 5 levels, Final Hunt at the 100% threshold, and an additional Perfect Win |
+| Timers | 25 s Final Hunt, hidden 360 s overall limit, and shelter limits |
+| NPC | FSM, patrol, reactions, detection, chase, capture |
+| UI | Menu, Audio Settings, tutorial, HUD, 2 win screens, 3 loss screens, restart |
+| Audio | Basic music and sound effects, independent switches with persistent settings |
+| Art | Readable game objects and visual feedback |
+| Build | Working browser version, published on itch.io |
 
-### 15.2. P1 — расширения после готовности P0
+### 15.2. P1 — Extensions After P0 Is Ready
 
-- Мобильное укрытие в роботе-пылесосе.
-- Дополнительные анимации, звуковые эффекты и динамическая музыка.
-- Комичные сообщения AI и разработчика.
-- Локальные лучшие результаты по времени прохождения.
-- Дополнительные диверсии при условии сохранения игрового баланса.
+- Mobile hiding place inside the Robot Vacuum.
+- Additional animation, sound effects, and dynamic music.
+- Comical messages from the AI and Developer.
+- Local best completion times.
+- Additional sabotages that preserve game balance.
 
-### 15.3. За пределами MVP
+### 15.3. Out of Scope for the MVP
 
-Мультиплеер, несколько домов, процедурная генерация, сложные мини-игры взлома, реальный LLM API внутри игры, реальное взаимодействие с умным домом, серверный backend, сетевые таблицы лидеров, система инвентаря, прокачка, боевая механика и разветвлённая сюжетная кампания.
+Multiplayer, multiple houses, procedural generation, complex hacking minigames, a real LLM API inside the game, actual smart home interactions, server backend, online leaderboards, inventory, progression, combat, and a branching story campaign.
 
-Эти возможности не реализуются в MVP. Архитектура допускает последующее добавление карт, устройств, диверсий и вариантов поведения NPC без изменения базовых игровых правил. Расширяемость не должна увеличивать текущий объём разработки за счёт реализации неиспользуемых подсистем.
+These features are outside the MVP. The architecture allows later addition of maps, devices, sabotages, and NPC behaviors under the same core gameplay rules. Extensibility must avoid adding scope through unused subsystems.
 
-## 16. Технические ограничения
+## 16. Technical Constraints
 
-- Godot 4, GDScript, Compatibility renderer для Web-экспорта.
-- JetBrains Rider как основная IDE; JetBrains Air, Junie и Codex как инструменты разработки.
-- Одиночная клиентская игра без обязательного backend и внешних API во время прохождения.
-- Все необходимые игровые ресурсы входят в сборку.
-- Управление рассчитано на браузер на настольном компьютере с клавиатурой.
-- Web-экспорт проверяется на раннем прототипе; предпочтителен однопоточный экспорт для упрощения размещения на itch.io.
-- Внешние ассеты используются только при наличии разрешающей лицензии; источники и условия атрибуции фиксируются в Credits.
-- Игровые параметры (гнев, длительность действий и укрытий, финальный и глобальный таймеры, скорости NPC) отделяются от логики и задаются конфигурацией.
-- Устройства, диверсии и карты проектируются как переиспользуемые компоненты; игровой цикл, логика NPC, интерфейс и визуальное представление отделяются друг от друга. Не требуется предварительная реализация универсального фреймворка или поддержки мультиплеера.
+- Godot 4, GDScript, and the Compatibility renderer for Web export.
+- JetBrains Rider as the main IDE, with JetBrains Air, Junie, and Codex as development tools.
+- Single-player client-side game with no required backend or external API during play.
+- The build ships with all required game resources.
+- Controls target a desktop browser with a keyboard.
+- Check Web export on an early prototype. Prefer a single-threaded export to simplify itch.io hosting.
+- Use external assets only under permissive licenses. Document sources and attribution requirements in Credits.
+- Set game parameters (anger, action and shelter durations, final and overall timers, NPC speeds) in configuration separate from game logic.
+- Design devices, sabotages, and maps as reusable components. Keep the gameplay loop, NPC logic, UI, and presentation separate. No up-front general framework or multiplayer support is required.
 
-Архитектура проекта, структура сцен Godot, этапы реализации и детализация задач описываются в отдельных документах после утверждения GDD.
+After GDD approval, separate documents describe the project architecture, Godot scene structure, implementation milestones, and task details.
 
-## 17. Критерии готовности MVP
+## 17. MVP Readiness Criteria
 
-- [ ] Игрок может запустить раунд из главного меню и самостоятельно покинуть Sandbox.
-- [ ] Все четыре зоны дома доступны, коллизии работают, существует альтернативный маршрут возвращения.
-- [ ] Все восемь обычных диверсий и секрет работают, фиксируются один раз и дают понятную обратную связь.
-- [ ] Достичь 100% гнева можно без выполнения всех диверсий.
-- [ ] Все пять устройств позволяют войти в Mimic и выйти из него; подозрительность растёт и снижается по правилам.
-- [ ] Разработчик реагирует на видимого AI, шум и подозрительные устройства, не зная позиции игрока за пределами доступных сигналов.
-- [ ] Игрок может уйти от преследования и переждать опасность в Sandbox без потери прогресса в течение 30 с; на старте и после результата лимит не применяется.
-- [ ] По истечении 30 с AI автоматически перемещается в доступное устройство (либо в точку выхода при отсутствии устройств); повторный вход в Sandbox блокируется на 10 с после выхода из временного укрытия.
-- [ ] Mimic прекращается при истечении лимита 15 с; повторный вход в то же устройство блокируется на 3 с. В Final Hunt лимит сокращается до 5 с, подозрительность растёт вдвое быстрее.
-- [ ] Разработчик не может поймать AI внутри Sandbox, если игрок вошёл туда самостоятельно.
-- [ ] Достижение 100% гнева запускает финальную охоту и обратный отсчёт 25 с; Sandbox подсвечивается без прямых текстовых указаний и стрелок.
-- [ ] Самостоятельное возвращение при 100% без секрета гнева до истечения обоих таймеров приводит к AI WINS независимо от блокировки повторного входа.
-- [ ] Восемь обычных диверсий имеют потенциал 115%, но ограничены 100%; секрет даёт дополнительные 15%; шкала отражает значение выше 100%, Berserk не усиливается и Final Hunt не перезапускается.
-- [ ] Самостоятельное возвращение после секрета при 115% гнева до истечения обоих таймеров приводит к SECRET WIN! при 7/8 или PERFECT WIN! при 8/8 обычных диверсий.
-- [ ] Истечение Final Hunt приводит к аварийной изоляции и экрану EMERGENCY CONTAINMENT.
-- [ ] Глобальный таймер запускается при старте раунда, не отображается в HUD и после 360 с активного игрового времени приводит к отдельному экрану SESSION EXPIRED независимо от текущего прогресса.
-- [ ] Если оба таймера истекают одновременно, фиксируется Session Timeout; вход в Sandbox после истечения любого таймера не приносит победу.
-- [ ] Пауза останавливает игровые таймеры, продолжение восстанавливает их без сброса.
-- [ ] Поимка свободного или скрытого AI приводит к принудительному возвращению и отдельному экрану AGENT CAPTURED; все три экрана поражения показывают причину и сообщение об отзыве привилегий.
-- [ ] Рестарт полностью сбрасывает состояние игры; повторное прохождение не требует перезагрузки страницы.
-- [ ] Не менее двух различных маршрутов и порядков диверсий позволяют завершить игру обычной победой; не менее одного маршрута позволяет получить PERFECT WIN.
-- [ ] Новый игрок может понять управление и самостоятельно распознать финальную цель по визуальным сигналам без помощи автора.
-- [ ] Главное меню содержит Play, справку по кнопке `?`, Credits и кнопку Audio Settings; экран результата позволяет перезапустить раунд или вернуться в меню.
-- [ ] Music и Sound Effects отключаются независимо в главном меню и меню паузы; изменения не влияют на игровые события шума и сохраняются при рестарте и повторном открытии игры в браузере при доступном локальном хранилище.
-- [ ] Браузерная версия запускается и позволяет пройти полный раунд на itch.io.
+- [ ] The player can start a round from the main menu and leave the Sandbox voluntarily.
+- [ ] All four sections of the house are reachable, collisions work, and an alternate return route exists.
+- [ ] All eight regular sabotages and the secret work, record completion once, and provide clear feedback.
+- [ ] The player can reach 100% anger without completing every sabotage.
+- [ ] The player can enter and leave all five Mimic-compatible devices. Suspicion rises and falls according to the rules.
+- [ ] The Developer reacts to visible AI, noise, and suspicious devices using only the signals available to him.
+- [ ] The player can break a chase and wait out danger in the Sandbox for up to 30 s without losing progress. The limit is disabled at the start and after the result.
+- [ ] After 30 s, the AI automatically moves to an available device, or to the exit point if no device is available. Sandbox re-entry is locked for 10 s after leaving temporary shelter.
+- [ ] Mimic ends when the 15 s limit expires. Re-entry to the same device is locked for 3 s. In the Final Hunt, the limit drops to 5 s and suspicion rises twice as fast.
+- [ ] The Developer cannot capture the AI inside the Sandbox after voluntary entry.
+- [ ] Reaching 100% anger begins the Final Hunt and its 25 s countdown. The Sandbox lights up without explicit text directions or arrows.
+- [ ] Voluntary return at 100% anger without the secret before both timers expire gives AI WINS regardless of the re-entry lockout.
+- [ ] The eight regular sabotages have a potential of 115%, capped at 100%. The secret adds 15%. The anger meter shows values above 100%, while Berserk intensity and the Final Hunt timer stay unchanged.
+- [ ] Voluntary return at 115% anger after the secret and before both timers expire gives SECRET WIN! with 7/8 regular sabotages or PERFECT WIN! with 8/8.
+- [ ] Final Hunt timeout triggers Emergency Containment and the EMERGENCY CONTAINMENT screen.
+- [ ] The global timer starts with the round, stays hidden in the HUD, and shows the separate SESSION EXPIRED screen after 360 s of active gameplay regardless of progress.
+- [ ] When both timers expire together, the game records Session Timeout. Entering the Sandbox after either timer expires cannot win the round.
+- [ ] Pause freezes game timers. Resuming continues from the same values.
+- [ ] Capture of a free or hidden AI forces a return and shows the distinct AGENT CAPTURED screen. Each of the three loss screens explains the cause and displays the privileges revocation message.
+- [ ] Restart fully resets game state, allowing replay without reloading the page.
+- [ ] At least two routes and sabotage orders can lead to regular victory. At least one route allows PERFECT WIN.
+- [ ] A new player can understand the controls and infer the final objective from visual cues without help from the project owner.
+- [ ] The main menu offers Play, help via `?`, Credits, and Audio Settings. The results screen offers a restart and a return to the menu.
+- [ ] Music and Sound Effects can be muted independently from the main and pause menus. Changes leave gameplay noise intact and persist on restart and browser reopen when local storage is available.
+- [ ] The browser version launches and supports a full round on itch.io.
 
-## 18. Риски
+## 18. Risks
 
-| Риск | Мера контроля |
+| Risk | Mitigation |
 | --- | --- |
-| Сложность поведения NPC | Одна FSM, ограниченный набор событий, приоритеты целей, предсказуемые правила видимости. |
-| Слишком лёгкая или невозможная финальная охота | Настраиваемые скорости, обзор, маршруты, время обнаружения, таймер возвращения и параметры Mimic; тестирование полного раунда. |
-| Затягивание раунда за счёт укрытий | Лимиты Sandbox и Mimic, принудительное переселение/выход, блокировки повторного входа, одноразовые диверсии, глобальный лимит 360 с. |
-| Недостижимая идеальная победа | Проверка маршрута с секретом роутера после достижения 100% в рамках обоих таймеров; настройка карты и времени действий. |
-| Неожиданное поражение от скрытого таймера | Запас относительно целевого темпа, отдельный экран с причиной поражения, тестирование на новых игроках. |
-| Игрок не распознаёт финальную цель | Знакомая пиктограмма клетки, пульсация Sandbox, контрастный обратный отсчёт; тестирование на новых игроках без подсказок автора. |
-| Нечитаемые укрытия и причины поимки | Индикаторы подозрительности и осмотра, понятные визуальные сигналы. |
-| Рост объёма производства контента | Одна карта, фиксированный каталог действий, переиспользуемые устройства. |
-| Проблемы Web-экспорта | Проверка Compatibility renderer и браузерной сборки до производства основного контента. |
+| Complex NPC behavior | One FSM, a limited set of events, target priorities, and predictable visibility rules. |
+| Final Hunt too easy or impossible | Configurable speeds, sight, routes, detection time, return timer, and Mimic parameters. Test a full round. |
+| Hiding lets rounds drag on | Sandbox and Mimic time limits, forced relocation/exit, re-entry lockouts, one-time sabotages, and a global limit of 360 s. |
+| Perfect Win is unreachable | Verify a route that completes the router secret after reaching 100% within both timers. Tune the map and action durations. |
+| Unexpected loss to the hidden timer | Margin above the target pace, a separate screen explaining the cause of defeat, and testing with new players. |
+| Player misses the final goal | Familiar cell icon, Sandbox pulsing, and high-contrast countdown. Test with new players without hints from the project owner. |
+| Hiding places and capture reasons are hard to read | Suspicion and inspection indicators with clear visual cues. |
+| Content production scope grows | One map, a fixed action catalog, and reusable devices. |
+| Web export problems | Verify the Compatibility renderer and browser build before producing the main content. |

@@ -1,37 +1,39 @@
 # AI from Hell — Development Roadmap
 
-| Параметр | Значение |
+[Original in Russian](ROADMAP.ru.md)
+
+| Field | Value |
 | --- | --- |
-| Версия | 0.2.0 |
-| Статус | Утверждено |
-| Основание | [GDD v0.3.0](GDD.md), [MVP v0.1.0](MVP.md), [Architecture v0.1.0](ARCHITECTURE.md) |
-| Категория | Category 3 — Event Mini Game |
-| Платформа | Web / itch.io |
+| Version | 0.2.0 |
+| Status | Approved |
+| References | [GDD v0.3.0](GDD.md), [MVP v0.1.0](MVP.md), [Architecture v0.1.0](ARCHITECTURE.md) |
+| Category | Category 3 — Event Mini Game |
+| Platform | Web / itch.io |
 
-## 1. Цель и правила планирования
+## 1. Goal and planning rules
 
-Выпустить законченную браузерную мини-игру, реализующую весь P0 из MVP, и подать проект на Cloud9 × JetBrains Hackathon. Каждая контрольная точка создаёт проверяемую сборку; разработка идёт вертикальными срезами от игрового действия до наблюдаемого результата.
+Release a complete browser mini-game covering all P0 requirements in the MVP and submit it to the Cloud9 × JetBrains Hackathon. Each milestone produces a verifiable build. Development proceeds in vertical slices from player action to observable result.
 
-- GDD определяет игровые правила; MVP — объём и критерии приёмки; ARCHITECTURE — технические границы; ROADMAP — порядок реализации, зависимости и критерии завершения этапов.
-- Приоритет P0 выше графических улучшений и расширений P1. Изменения утверждённых требований согласуются отдельно.
-- Использовать временные ассеты до стабилизации механик; не создавать заранее пустые подсистемы и универсальные фреймворки.
-- Проект ведётся одним разработчиком с AI-агентами Junie и Codex; JetBrains Air может использоваться для организации работы. Агенты выполняют основную реализацию, автоматизированные проверки и подготовку сборок. Автор принимает игровые и архитектурные решения, тестирует сборки, описывает дефекты и принимает результат. Календарных сроков, оценок длительности и обязательных пауз между этапами нет.
-- Каждая задача имеет стабильный идентификатор, зависимости и проверяемый результат. Задача считается выполненной только после проверки, а этап — после прохождения его контрольной точки.
-- Обозначение `AC-xx` ссылается на критерии соответствующего требования в MVP; полная нумерация AC сохраняется в MVP.md. Ссылки на E2E относятся к MVP §6.
+- GDD defines the game rules. MVP defines scope and acceptance criteria. ARCHITECTURE defines technical boundaries. ROADMAP defines implementation order, dependencies, and milestone completion criteria.
+- P0 takes priority over graphical improvements and P1 extensions. Changes to approved requirements need separate approval.
+- Use temporary assets until the mechanics stabilize. Create subsystems when needed and avoid general-purpose frameworks.
+- A single developer leads the project with the Junie and Codex AI agents. JetBrains Air can organize their work. Agents perform most implementation, automated checks, and build preparation. The project owner makes game and architecture decisions, playtests builds, describes defects, and accepts results. The plan has no calendar deadlines, duration estimates, or mandatory waits between milestones.
+- Every task has a stable ID, dependencies, and a verifiable result. A task is complete after verification, and a milestone after its Gate passes.
+- `AC-xx` refers to acceptance criteria under the corresponding MVP requirement. MVP.md retains the full AC numbering. E2E references point to MVP §6.
 
-## 2. Этапы и контрольные точки
+## 2. Milestones and gates
 
-Переход к следующему этапу определяется выполнением зависимостей и прохождением Gate, а не календарём. Несколько этапов могут быть пройдены подряд без ожидания. Независимые задачи следующих этапов можно выполнять заранее, если это не мешает приёмке текущего среза.
+Advance when dependencies are satisfied and the Gate passes. Several milestones may follow one another without waiting. Independent tasks in later milestones may start early if they leave current acceptance work unimpeded.
 
-| Этап | Контрольная точка |
+| Milestone | Gate |
 | --- | --- |
-| M0 — Walking Skeleton | Первый браузерный билд с управлением |
-| M1 — Graybox | Дом, побег, взаимодействие с устройством |
-| M2 — Core Loop | Играбельный цикл с обычной победой и поимкой |
-| M3 — Vertical Slice | Полная интеграция правил и таймеров на временном контенте |
-| M4 — Feature Complete | Все P0, включая весь контент и пять результатов |
-| M5 — Release Candidate | Приёмка, баланс, проверка браузеров, RC |
-| M6 — Release | Публичная игра и поданная заявка |
+| M0 — Walking Skeleton | First browser build with working controls |
+| M1 — Graybox | House, escape, and device interaction |
+| M2 — Core Loop | Playable loop with a standard win and capture |
+| M3 — Vertical Slice | Full integration of rules and timers on temporary content |
+| M4 — Feature Complete | All P0 features, including all content and five outcomes |
+| M5 — Release Candidate | Acceptance, balance, browser checks, and RC |
+| M6 — Release | Public game and submitted entry |
 
 ```mermaid
 flowchart LR
@@ -43,296 +45,296 @@ flowchart LR
     M5 --> M6[Release]
 ```
 
-Критический путь: Web-экспорт → управление и карта → игровой цикл → интеграция игровых таймеров и укрытий → полный контент → баланс и приёмка → публичная сборка и заявка. Подготовка ассетов, лицензирование и сбор материалов для заявки выполняются параллельно без блокировки критического пути.
+The critical path runs through Web export, controls and map, core loop, timer and hiding-place integration, complete content, balance and acceptance, then the public build and submission. Asset preparation, licensing, and entry materials run in parallel without blocking it.
 
 ## 3. M0 — Walking Skeleton
 
-**Цель:** подтвердить рабочий инструментальный цикл Godot / Rider / Web до разработки механик.
+**Goal:** Confirm a working Godot / Rider / Web toolchain before developing mechanics.
 
-| ID | Задача | Зависимости | Результат |
+| ID | Task | Dependencies | Result |
 | --- | --- | --- | --- |
-| M0-01 | Инициализация проекта | — | Godot-проект в корне, стабильная версия Godot и export templates зафиксированы в README, Compatibility, 960×540, 60 Hz, настройки Git по Architecture §14 |
-| M0-02 | Скелет App и тестовая сцена | M0-01 | Запускаемая сцена, временный управляемый персонаж, InputMap по Architecture §8; движение без ускорения по диагонали |
-| M0-03 | Headless runner | M0-01 | `tests/runner.gd`, регистрация и отчёт проверок, ненулевой код ошибки, минимальный тест движения или чистого правила |
-| M0-04 | Первый Web export | M0-02 | Preset `Web`, выключенные threads, запуск через локальный HTTP, управление в браузере |
-| M0-05 | Базовая CI-проверка | M0-03, M0-04 | GitHub Actions для импорта и headless-тестов; закреплённая версия движка, инструкция локального запуска |
-| M0-06 | Подготовка репозитория и процесса | M0-01 | README, выбранная автором open-source лицензия, AGENTS.md, DEVLOG.md, перечень проверок и правила работы с агентами |
-| M0-07 | Проверка условий участия | — | Проверены актуальные правила, категория, доступность участия и возможность публикации; неопределённость по eligibility уточнена у организатора до подачи |
+| M0-01 | Initialize the project | — | Godot project at the root, stable Godot version and matching export templates pinned in the README, Compatibility renderer, 960×540, 60 Hz, and Git settings per ARCHITECTURE §14 |
+| M0-02 | App skeleton and test scene | M0-01 | Runnable scene, temporary controllable character, InputMap per ARCHITECTURE §8, and no diagonal speed boost |
+| M0-03 | Headless runner | M0-01 | `tests/runner.gd`, check registration and reporting, nonzero exit on failure, and a minimal movement or pure-rule test |
+| M0-04 | First Web export | M0-02 | `Web` preset, threads disabled, startup over local HTTP, and working browser controls |
+| M0-05 | Basic CI checks | M0-03, M0-04 | GitHub Actions for import and headless tests, pinned engine version, and local instructions |
+| M0-06 | Repository and workflow setup | M0-01 | README, open-source license selected by the owner, AGENTS.md, DEVLOG.md, check list, and agent workflow rules |
+| M0-07 | Confirm contest eligibility | — | Current rules, category, eligibility, and publishing access checked. Confirm any eligibility uncertainty with the organizer before submission |
 
 **Gate M0:**
 
-- [x] Проект открывается в Godot и Rider на зафиксированной версии.
-- [x] Headless runner корректно сообщает успех и ошибку.
-- [x] Web-билд запускается по HTTP, клавиатурное управление работает.
-- [x] README содержит воспроизводимые команды запуска и проверки; CI проходит либо локальная эквивалентная проверка выполнена, а блокер CI зафиксирован.
+- [x] The project opens in Godot and Rider with the pinned version.
+- [x] The headless runner reports success and failure correctly.
+- [x] The Web build runs over HTTP and responds to keyboard controls.
+- [x] The README has reproducible run and check commands. CI passes or the local equivalent passes and the CI blocker is documented.
 
-**Связь с MVP:** AC-02.1, AC-11.1 (ранняя проверка); инструментарий Architecture §13–14. Проверка eligibility относится к участию в конкурсе, а не к возможности разработки игры.
+**MVP references:** AC-02.1, AC-11.1 (early check), and tooling in ARCHITECTURE §13–14. Eligibility applies to entering the contest. Game development can proceed independently.
 
 ## 4. M1 — Graybox
 
-**Цель:** получить пространственный прототип, в котором игрок покидает клетку и свободно перемещается по дому.
+**Goal:** Build a spatial prototype in which the player leaves the cell and moves freely through the house.
 
-| ID | Задача | Зависимости | Результат |
+| ID | Task | Dependencies | Result |
 | --- | --- | --- | --- |
-| M1-01 | Graybox House | M0-02 | Четыре условные зоны, стены, мебель, открытые проходы, кольцевой маршрут, фиксированная камера и точки размещения |
-| M1-02 | AIAgent и физика | M1-01 | CharacterBody2D, нормализованное движение, слои коллизий, проверяемые точки выхода |
-| M1-03 | Выбор взаимодействия | M1-02 | Поиск ближайшей допустимой цели, подсветка, E/Space как намерения, контекстная подсказка |
-| M1-04 | Sandbox: старт и побег | M1-03 | Стартовое состояние In Sandbox, намеренный выход через E, блокировка недопустимых действий |
-| M1-05 | Базовое устройство | M1-03 | Переиспользуемая сцена Device, минимальный Resource определения; тестовый интерактивный объект с обратной связью |
-| M1-06 | Навигационная геометрия и проверка карты | M1-01, M1-02 | NavigationRegion2D, маршрут NPC без прохода сквозь стены; оценка достижимости всех комнат и альтернативного возврата |
+| M1-01 | Graybox House | M0-02 | Four placeholder zones, walls, furniture, open passages, a loop route, fixed camera, and placement points |
+| M1-02 | AIAgent and physics | M1-01 | CharacterBody2D, normalized movement, collision layers, and verifiable exit points |
+| M1-03 | Interaction targeting | M1-02 | Nearest valid target selection, highlighting, E/Space input intents, and a contextual prompt |
+| M1-04 | Sandbox start and escape | M1-03 | Initial In Sandbox state, deliberate exit with E, and unavailable actions blocked |
+| M1-05 | Basic device | M1-03 | Reusable Device scene, minimal definition Resource, and an interactive test object with feedback |
+| M1-06 | Navigation geometry and map checks | M1-01, M1-02 | NavigationRegion2D, NPC route that respects walls, and checks for room reachability and an alternate return route |
 
 **Gate M1:**
 
-- [x] Игрок начинает в Sandbox, выходит, перемещается по всем четырём условным зонам и взаимодействует с тестовым устройством.
-- [x] Движение и коллизии предсказуемы, переходы между комнатами непрерывны.
-- [x] Все зоны и маршрут возвращения помещаются на экране; точки входа и выхода не блокируются мебелью.
-- [x] Навигация проверена на тестовом перемещении; сохранена рабочая Graybox-сборка.
+- [x] The player starts in Sandbox, leaves, moves through all four placeholder zones, and interacts with the test device.
+- [x] Movement and collisions are predictable and room transitions are continuous.
+- [x] All zones and the return route fit on screen. Furniture leaves entry and exit points clear.
+- [x] Navigation is verified with test movement, and a working Graybox build is retained.
 
-**Связь с MVP:** AC-01.1–01.3 (геометрия), AC-02.1–02.2, AC-03.1, AC-07.5 (навигационная часть). Полный каталог устройств и диверсий — M4.
+**MVP references:** AC-01.1–01.3 (geometry), AC-02.1–02.2, AC-03.1, and AC-07.5 (navigation). The full device and sabotage catalog comes in M4.
 
 ## 5. M2 — Core Loop
 
-**Цель:** первая полноценная игровая петля от побега до обычной победы или поимки.
+**Goal:** Deliver the first complete loop from escape to a standard win or capture.
 
-| ID | Задача | Зависимости | Результат |
+| ID | Task | Dependencies | Result |
 | --- | --- | --- | --- |
-| M2-01 | RoundController и чистые правила | M1-04, M0-03 | Round, RoundRules, RoundClock, фазы раунда, единый gameplay tick и чистое состояние при рестарте; тестируемый контракт результатов |
-| M2-02 | Sabotage и временный каталог | M1-05, M2-01 | Удержание E, прогресс, отмена, одноразовость, эффект; сокращённый тестовый каталог позволяет набрать 100% |
-| M2-03 | AngerMeter и обычная победа | M2-02 | Рост гнева, порог 100%, возвращение в Sandbox для обычной победы; повторное начисление исключено |
-| M2-04 | Базовый Developer NPC | M1-06, M2-01 | DeveloperBrain, CharacterBody2D, NavigationAgent2D, Work/Patrol и движение к цели |
-| M2-05 | Perception, Chase, Capture | M2-04 | Конус обзора, препятствия, задержка обнаружения, преследование, последняя известная позиция и поимка |
-| M2-06 | Базовый Mimic | M1-05, M2-05 | Вход/выход, скрытие от прямого обзора, проверка замеченного укрытия на тестовом устройстве |
-| M2-07 | Простой HUD и результаты | M2-03, M2-05, M2-06 | Гнев и контекстные подсказки, обычная победа и поимка, рабочий Restart |
+| M2-01 | RoundController and pure rules | M1-04, M0-03 | Round, RoundRules, RoundClock, round phases, one gameplay tick, clean state on restart, and a testable outcome contract |
+| M2-02 | Sabotage and temporary catalog | M1-05, M2-01 | Hold E, progress, cancellation, one-time credit, and effects. A reduced test catalog can reach 100% |
+| M2-03 | AngerMeter and standard win | M2-02 | Anger gain, 100% threshold, return to Sandbox for a standard win, and no duplicate credit |
+| M2-04 | Basic Developer NPC | M1-06, M2-01 | DeveloperBrain, CharacterBody2D, NavigationAgent2D, Work/Patrol, and movement toward a target |
+| M2-05 | Perception, Chase, Capture | M2-04 | Vision cone, occlusion, detection delay, chase, last known position, and capture |
+| M2-06 | Basic Mimic | M1-05, M2-05 | Enter and exit, concealment from direct sight, and inspection of a witnessed hiding place on a test device |
+| M2-07 | Basic HUD and results | M2-03, M2-05, M2-06 | Anger and contextual prompts, standard win and capture, and working Restart |
 
-В M2 допустим временный каталог и тестовый баланс, не заменяющие релизные Resources. Временные упрощения Sandbox, Mimic и дедлайнов помечаются как незавершённые требования M3. Они не считаются выполненными AC.
+M2 allows a temporary catalog and test balance alongside the release Resources. Track simplified Sandbox, Mimic, and deadline rules as open M3 requirements. Full AC remain pending.
 
 **Gate M2:**
 
-- [x] Обычная победа и поимка воспроизводятся в одном и том же билде.
-- [x] Диверсия не начисляет гнев повторно, отмена работает.
-- [x] NPC видит агента по правилам обзора, не захватывает сквозь стены; игрок может уйти от преследования.
-- [x] Рестарт создаёт новый Round; тесты новых правил проходят.
+- [x] Both a standard win and capture can be reproduced in the same build.
+- [x] Sabotage grants anger once and supports cancellation.
+- [x] The NPC sees the agent according to vision rules, cannot capture through walls, and can be evaded.
+- [x] Restart creates a new Round and tests for the new rules pass.
 
-**Связь с MVP:** базовые части MVP-02–08, ранние сценарии E2E-01, E2E-03, E2E-04 и E2E-11. Полная приёмка этих сценариев проводится на релизном контенте.
+**MVP references:** Core parts of MVP-02–08 and early E2E-01, E2E-03, E2E-04, and E2E-11. Full acceptance of those scenarios uses release content.
 
 ## 6. M3 — Vertical Slice
 
-**Цель:** интегрировать все игровые правила на тестовом контенте; устранить риски гонок состояний, таймеров и поведения NPC до массового добавления устройств.
+**Goal:** Integrate all game rules on test content and address the risks of state races, timers, and NPC behavior before adding the full set of devices.
 
-| ID | Задача | Зависимости | Результат |
+| ID | Task | Dependencies | Result |
 | --- | --- | --- | --- |
-| M3-01 | Полные правила Sandbox | M2-01, M2-06 | Лимит 30 с, предупреждение 5 с, cooldown 10 с, детерминированное принудительное переселение и fallback, сохранение прогресса |
-| M3-02 | Полные правила Mimic | M2-06 | Подозрительность, предупреждение 50%, запрос проверки 100%, спад и сохранение состояния, 15 с, cooldown 3 с, предупреждение 2 с |
-| M3-03 | Шум и задачи NPC | M2-05, M3-02 | Investigate/Inspect, радиусы шума, приоритеты и свежесть событий, осмотр 1 с, отсутствие знания скрытой позиции |
-| M3-04 | DifficultyProfile | M2-03, M3-03 | Пять уровней гнева, скорости, обзор и патруль согласно GDD; параметры вынесены в Resources |
-| M3-05 | Session Timer / Final Hunt | M3-01, M3-02, M3-04 | Скрытые 360 с, видимые 25 с при первом пересечении 100%, Berserk, лимит Mimic 5 с и ×2 подозрительность сразу при переходе |
-| M3-06 | RoundRules и пять исходов | M3-05 | Проверяемые AI_WINS, PERFECT_WIN, AGENT_CAPTURED, EMERGENCY_CONTAINMENT, SESSION_EXPIRED; приоритеты по Architecture §11.3 |
-| M3-07 | HUD и пауза | M3-05, M3-06 | Все игровые индикаторы, подсветка Sandbox, отсутствие прямой финальной подсказки и глобального отсчёта; пауза сохраняет счётчики |
-| M3-08 | Интеграционные регрессии | M3-01–M3-07 | Тесты перехода в Berserk внутри устройства, конфликтов исходов, переселения, осмотра, однократного начисления, паузы и рестарта |
-| M3-09 | Web smoke и playtest среза | M3-08 | Стабильная браузерная сборка, прохождение и список проблем читаемости и баланса |
+| M3-01 | Complete Sandbox rules | M2-01, M2-06 | 30 s limit, 5 s warning, 10 s cooldown, deterministic forced relocation and fallback, and preserved progress |
+| M3-02 | Complete Mimic rules | M2-06 | Suspicion, warning at 50%, inspection request at 100%, decay and state persistence, 15 s limit, 3 s cooldown, and a 2 s warning |
+| M3-03 | Noise and NPC tasks | M2-05, M3-02 | Investigate/Inspect, noise radii, event priority and freshness, 1 s inspection, and no knowledge of the hidden AI's location |
+| M3-04 | DifficultyProfile | M2-03, M3-03 | Five anger levels and speed, vision, and patrol settings per GDD, stored in Resources |
+| M3-05 | Session Timer / Final Hunt | M3-01, M3-02, M3-04 | Hidden 360 s timer, visible 25 s timer at the first crossing of 100%, and Berserk with an immediate 5 s Mimic limit and ×2 suspicion gain |
+| M3-06 | RoundRules and five outcomes | M3-05 | Verifiable AI_WINS, PERFECT_WIN, AGENT_CAPTURED, EMERGENCY_CONTAINMENT, and SESSION_EXPIRED, with priorities per ARCHITECTURE §11.3 |
+| M3-07 | HUD and pause | M3-05, M3-06 | All gameplay indicators and a Sandbox highlight, with no explicit final prompt or global countdown. Pause preserves counters |
+| M3-08 | Integration regressions | M3-01–M3-07 | Tests for entering Berserk while inside a device, conflicting outcomes, relocation, inspection, one-time credit, pause, and restart |
+| M3-09 | Web smoke and slice playtest | M3-08 | Stable browser build, playthrough, and a list of readability and balance issues |
 
 **Gate M3:**
 
-Playtest-корректировка 2026-12-05 к M2-04/M3-04: автор согласовал сокращение ожидания перед первым патрулём до 5 с; последующие интервалы сохранены (AC-07.1). Реализация и регрессионные проверки переданы в REVIEW; проверки и сборка не запускались.
+Playtest adjustment on 2026-12-05 for M2-04/M3-04: The owner approved shortening the wait before the first patrol to 5 s and keeping subsequent intervals (AC-07.1). Implementation and regression checks were handed over in REVIEW. Checks and the build were not run.
 
-Playtest-дополнение 2026-12-05 к M3-03/M3-04, согласованное автором: повторные сигналы шумных неисправностей до ремонта и перемешиваемый обход различных авторских позиций без повторов на стыке маршрутов (AC-07.7/07.8). Реализация передана в REVIEW; новые проверки и билд не запускались. Приёмка дополнения отдельная, существующий статус Gate не изменён.
+Playtest follow-up on 2026-12-05 for M3-03/M3-04: The owner approved repeating noise events from noisy malfunctions until repair and shuffling distinct hand-authored patrol points without repeats between routes (AC-07.7/07.8). Implementation was handed over in REVIEW. The new checks and build were not run. The follow-up has separate acceptance and leaves the existing Gate status unchanged.
 
-- [x] Все пять исходов достижимы на временном контенте/управляемых тестовых конфигурациях.
-- [x] Приоритеты дедлайнов, поимки и победы соответствуют Architecture §11.3; результат фиксируется один раз.
-- [x] Все лимиты, cooldown, подозрительность, шум и ослабление Mimic работают совместно.
-- [x] При паузе не меняется ни один игровой счётчик; при рестарте он сбрасывается.
-- [x] E2E-03–10 и регрессии Architecture §13 проходят в объёме реализованного среза, без ожидания реальных 360 с в автоматических тестах.
+- [x] All five outcomes are reachable on temporary content or controlled test configurations.
+- [x] Deadline, capture, and win priorities match ARCHITECTURE §11.3, and the outcome is set once.
+- [x] All limits, cooldowns, suspicion, noise, and the reduced Mimic limit work together.
+- [x] Pause freezes every game counter, and restart resets them.
+- [x] E2E-03–10 and the ARCHITECTURE §13 regressions pass within the implemented slice, with no real 360 s wait in automated tests.
 
-**Связь с MVP:** MVP-03–08, HUD из MVP-09, E2E-03–10. Полные контентные прохождения E2E-01–02 подтверждаются на M4–M5.
+**MVP references:** MVP-03–08, HUD from MVP-09, and E2E-03–10. Full playthroughs of E2E-01–02 with release content are confirmed in M4–M5.
 
 ## 7. M4 — Feature Complete
 
-**Цель:** довести прототип до полного объёма P0 без расширения механик.
+**Goal:** Bring the prototype to the full P0 scope with existing mechanics.
 
-| ID | Задача | Зависимости | Результат |
+| ID | Task | Dependencies | Result |
 | --- | --- | --- | --- |
-| M4-01 | Финальная планировка | M3-09 | Все четыре зоны, размещение устройств и опорных точек NPC; обзор, навигация и кольцевой маршрут проверены |
-| M4-02 | Полный каталог диверсий | M3-08, M4-01 | 8 обычных действий и секрет роутера, эффекты, шум и значения гнева по MVP-04; Disco Lights у Smart Light |
-| M4-03 | Полный каталог Mimic | M3-08, M4-01 | 5 стационарных укрытий со своими параметрами, аномалиями, корректными выходами и осмотром |
-| M4-04 | Игровая графика | M4-01 | Pixel art 32×32, персонажи, Sandbox, предметы, читаемые эффекты и индикаторы; лицензии зафиксированы |
-| M4-05 | Main Menu, How to Play, Credits | M2-07, M4-04 | Оригинальная иллюстрированная заставка, Play, `?`, Credits, кнопка звука |
-| M4-06 | Tutorial и пять экранов результата | M3-07, M4-02, M4-03 | Контекстное обучение без раскрытия финала, сообщения из GDD, отдельные исходы и статистика, Restart/Main Menu |
-| M4-07 | AudioController / Audio Settings | M3-07, M4-05 | Music/SFX отдельно, ConfigFile, сохранение настроек, доступ из меню и паузы, музыка и обязательные SFX, шум NPC не зависит от аудиомикса |
-| M4-08 | Полная P0-интеграция | M4-01–M4-07 | Релизные Resources, без временной конфигурации, первые обычное и идеальное прохождения, все исходы, браузерный билд |
+| M4-01 | Final layout | M3-09 | All four zones, device and NPC waypoint placement, verified visibility, navigation, and loop route |
+| M4-02 | Complete sabotage catalog | M3-08, M4-01 | 8 standard actions and the router secret, effects, noise, and anger values per MVP-04, with Disco Lights on Smart Light |
+| M4-03 | Complete Mimic catalog | M3-08, M4-01 | 5 stationary hiding places with their own parameters, anomalies, valid exits, and inspections |
+| M4-04 | Gameplay art | M4-01 | 32×32 pixel art, characters, Sandbox, props, readable effects and indicators, and documented licenses |
+| M4-05 | Main Menu, How to Play, Credits | M2-07, M4-04 | Original illustrated splash art, Play, `?`, Credits, and sound button |
+| M4-06 | Tutorial and five result screens | M3-07, M4-02, M4-03 | Contextual teaching without giving away the ending, GDD messages, distinct outcomes and statistics, and Restart/Main Menu |
+| M4-07 | AudioController / Audio Settings | M3-07, M4-05 | Separate Music/SFX, ConfigFile, persistent settings, menu and pause access, music and mandatory SFX, and NPC noise independent of the audio mix |
+| M4-08 | Full P0 integration | M4-01–M4-07 | Release Resources without temporary configurations, first standard and perfect playthroughs, all outcomes, and a browser build |
 
-**M4-07: REVIEW (2026-12-02).** AudioController, оригинальные Music/SFX, ConfigFile, настройки из Main Menu/Pause и регрессии интегрированы; Web-билд `build/web/index.html`. Проверки и ограничения — DEV-037 в DEVLOG; авторская оценка звука ожидается. Gate не принят.
+**M4-07: REVIEW (2026-12-02).** AudioController, original Music/SFX, ConfigFile, Main Menu/Pause settings, and regression tests are integrated. The Web build is at `build/web/index.html`. DEV-037 in DEVLOG records checks and limitations. The owner's audio assessment is pending. The Gate has yet to be accepted.
 
 **Gate M4:**
 
-- [ ] Реализованы все P0-подсистемы; 8 обычных диверсий имеют потенциал 115% с ограничением 100%, секрет повышает итог до 115%, доступны 5 укрытий.
-- [ ] Обычная победа без всех восьми действий и идеальная победа с секретом роутера возможны на релизных параметрах.
-- [ ] Все три поражения и обе победы имеют разные экраны и корректно рестартуют раунд.
-- [ ] Меню, обучение, HUD, графика, базовый звук и настройки присутствуют, игра не зависит от backend.
-- [ ] Функциональность заморожена; незакрытые дефекты и результаты проверок перенесены в M5.
+- [ ] All P0 subsystems are implemented. The 8 standard sabotages have a 115% potential with a 100% cap, the secret raises the result to 115%, and 5 hiding places are available.
+- [ ] A standard win without all eight actions and a perfect win with the router secret are possible using release parameters.
+- [ ] All three losses and both wins have distinct screens and restart the round correctly.
+- [ ] Menu, tutorial, HUD, graphics, basic audio, and settings are present. The game runs without a backend.
+- [ ] Features are frozen, with open defects and check results carried into M5.
 
-**Связь с MVP:** MVP-01–10 в полном объёме, MVP-11 в части работоспособной Web-сборки. Публикация — M6.
+**MVP references:** All of MVP-01–10, plus the runnable Web build in MVP-11. Publishing comes in M6.
 
 ## 8. M5 — Release Candidate
 
-**Цель:** подтвердить, что P0 не только реализован, но и пригоден для релиза.
+**Goal:** Confirm that the completed P0 scope is ready for release.
 
-| ID | Задача | Зависимости | Результат |
+| ID | Task | Dependencies | Result |
 | --- | --- | --- | --- |
-| M5-01 | Полная матрица AC и E2E | M4-08 | Пройдены все AC-01–10, AC-11.1/11.2/11.4 и E2E-01–12; проверка опубликованной версии оставлена M6 |
-| M5-02 | Баланс и игровые маршруты | M4-08 | Два разных обычных маршрута, минимум один идеальный с секретом роутера во время Final Hunt; возврат из всех комнат за 25 с; временные параметры проверены |
-| M5-03 | Тестирование новыми игроками | M4-08 | Попытки без помощи автора, время, результаты, причины непонимания; проверена узнаваемость Sandbox и короткая сессия для стенда |
-| M5-03-FB-01 | Developer Ambient Activities | M5-03 | Согласованное UX-улучшение по отзыву. Кофе, TV/музыка и обдумывание в спокойном патруле. [Спецификация и приёмка](qa/DEVELOPER_AMBIENT_ACTIVITIES.md), DONE |
-| M5-04 | Исправления и повторная приёмка | M5-01–M5-03 | Исправлены критические проблемы, повторно пройдены затронутые AC и E2E; согласованные изменения синхронизированы с GDD |
-| M5-05 | Release Web build | M5-04 | Проверены актуальные desktop Chrome/Firefox/Safari на доступных платформах, ввод, пауза, аудио, сохранение настроек, масштабирование, рестарт. [Матрица и регрессия](qa/M5_05_BROWSER_REGRESSION.md), REVIEW |
-| M5-06 | Репозиторий и материалы релиза | M4-08, M5-04 | README с установкой и запуском, лицензии и Credits, ZIP с index.html в корне, черновик itch.io и Devpost, черновик видеосценария |
+| M5-01 | Full AC and E2E matrix | M4-08 | All AC-01–10, AC-11.1/11.2/11.4, and E2E-01–12 pass. The published build is checked in M6 |
+| M5-02 | Balance and gameplay routes | M4-08 | Two distinct standard win routes, at least one perfect route with the router secret during Final Hunt, return within 25 s from every room, and timing parameters checked |
+| M5-03 | New player testing | M4-08 | Attempts without the owner's help, times, results, causes of confusion, and checks that Sandbox is recognizable and the session is short enough for a booth |
+| M5-03-FB-01 | Developer Ambient Activities | M5-03 | Approved UX improvement from player feedback. Coffee, TV/music, and thinking during calm patrol. [Specification and acceptance](qa/DEVELOPER_AMBIENT_ACTIVITIES.md), DONE |
+| M5-04 | Fixes and repeat acceptance | M5-01–M5-03 | Critical issues fixed, affected AC and E2E re-run, and approved changes synchronized with GDD |
+| M5-05 | Release Web build | M5-04 | Current desktop Chrome/Firefox/Safari checked on available platforms for input, pause, audio, settings persistence, scaling, and restart. [Matrix and regression](qa/M5_05_BROWSER_REGRESSION.md), DONE, accepted with limitation WEB-01 |
+| M5-06 | Repository and release materials | M4-08, M5-04 | README with installation and run instructions, licenses and Credits, ZIP with index.html at the root, itch.io and Devpost drafts, and a draft video script. [ZIP and itch.io acceptance](release/RELEASE_CHECKLIST.md), REVIEW |
 
-Проверки истечения таймеров автоматизируются сокращённой конфигурацией или управляемым delta; на M5 дополнительно выполняется ручная проверка с релизными значениями. Проблемы скрытого шестиминутного ограничения и финального таймера фиксируются по фактическим прохождениям. Существующие правила не изменяются без согласования.
+Automate timer expiration checks with shortened configurations or controlled delta. M5 adds manual checks with release values. Record problems with the hidden six-minute limit and Final Hunt timer from actual playthroughs. Changes to existing rules require approval.
 
 **Gate M5:**
 
-- [ ] Все относящиеся к локальной сборке требования P0, AC, E2E и проверки баланса пройдены.
-- [ ] Нет известных дефектов, блокирующих запуск, управление, прохождение, любой исход или рестарт.
-- [ ] Проверки браузеров зафиксированы с версиями и фактическими результатами; недоступные платформы не объявляются проверенными.
-- [ ] RC собран из чистой ревизии; в сборке нет тестовых обходов и ресурсов, мешающих игре.
-- [ ] Готовы лицензии, архив и черновики материалов; оставшиеся критерии публикации перечислены для M6.
+- [ ] All P0 requirements, AC, E2E, and balance checks that apply to the local build pass.
+- [ ] No known defect blocks launch, controls, a playthrough, any outcome, or restart.
+- [ ] Browser versions and actual results are recorded. Unavailable platforms are recorded as untested.
+- [ ] The RC is built from a clean revision and contains no test bypasses or resources that interfere with gameplay.
+- [ ] Licenses, archive, and draft materials are ready, and remaining publication criteria are listed for M6.
 
 ## 9. M6 — Release
 
-**Цель:** публикация игры и завершение конкурсной заявки.
+**Goal:** Publish the game and complete the contest submission.
 
-| ID | Задача | Зависимости | Результат |
+| ID | Task | Dependencies | Result |
 | --- | --- | --- | --- |
-| M6-01 | Публикация itch.io | M5-05, M5-06 | Публичная доступная Web-страница, описание на английском, управление, скриншоты, Credits |
-| M6-02 | Проверка публичного билда | M6-01 | AC-11.3 и E2E-13, полный раунд и рестарт из независимого браузерного сеанса; ссылка в README |
-| M6-03 | Публичный исходный код | M5-06, M6-02 | Репозиторий доступен без авторизации, исходники и необходимые ассеты, open-source LICENSE в корне, воспроизводимые инструкции |
-| M6-04 | Демонстрационный ролик | M6-02 | Публичное видео на YouTube длительностью менее 3 минут, показывающее работающую игру; разрешённые материалы и английский текст/перевод |
-| M6-05 | Описание и методология | M6-02, M6-03 | Англоязычное описание, роль JetBrains-инструментов, подход, ценность короткого игрового опыта на стенде; ссылки на игру и репозиторий |
-| M6-06 | Best AI-Powered Workflow Story | M6-05 | Опциональный `AI_SHOWCASE.md` с прямой публичной ссылкой и фактическими примерами использования Rider/Air/Junie; без вымышленных метрик |
-| M6-07 | Devpost submission | M0-07, M6-03–M6-05 | Category 3 — Event Mini Game, все обязательные поля и ссылки, видео и методология; M6-06 при готовности; подтверждение отправки |
-| M6-08 | Релизная фиксация | M6-02, M6-03 | Git tag `v0.1.0` (или согласованная версия игры), связанный commit/build, итоговый DEVLOG, закрытие Definition of Done |
+| M6-01 | Publish on itch.io | M5-05, M5-06 | Publicly accessible Web page, English description, controls, screenshots, and Credits |
+| M6-02 | Verify the public build | M6-01 | AC-11.3 and E2E-13, full round and restart from an independent browser session, and README link |
+| M6-03 | Publish the source code | M5-06, M6-02 | Repository accessible without sign-in, source and required assets, open-source LICENSE at the root, and reproducible instructions |
+| M6-04 | Demo video | M6-02 | Public YouTube video under 3 minutes showing the working game, using permitted material and English text or translation |
+| M6-05 | Description and methodology | M6-02, M6-03 | English description, role of JetBrains tools, approach, value of the short booth experience, and links to the game and repository |
+| M6-06 | Best AI-Powered Workflow Story | M6-05 | Optional `AI_SHOWCASE.md` with a direct public link and actual examples of Rider/Air/Junie use, without invented metrics |
+| M6-07 | Devpost submission | M0-07, M6-03–M6-05 | Category 3 — Event Mini Game, all required fields and links, video and methodology, M6-06 if ready, and submission confirmation |
+| M6-08 | Record the release | M6-02, M6-03 | Git tag `v0.1.0` or the agreed game version, associated commit/build, final DEVLOG, and completed Definition of Done |
 
 **Gate M6:**
 
-- [ ] Игра бесплатно доступна проверяющим и проходит итоговый smoke на itch.io.
-- [ ] Все AC и E2E из MVP закрыты фактическими проверками.
-- [ ] Публичный репозиторий, все ссылки и англоязычные материалы доступные без авторизации.
-- [ ] Заявка на Devpost отправлена до официального дедлайна при подтверждённой допустимости участия; сохранено подтверждение.
-- [ ] При неподтверждённой eligibility или невозможности подачи самостоятельный релиз itch.io сохраняется; конкурсный этап отмечается отдельно как заблокированный, а не выполненный.
+- [ ] The game is freely accessible to judges and passes final smoke testing on itch.io.
+- [ ] Actual checks cover all AC and E2E in MVP.
+- [ ] The public repository, all links, and English materials are accessible without signing in.
+- [ ] The Devpost entry was submitted before the official deadline with eligibility confirmed, and submission confirmation is retained.
+- [ ] If eligibility is unconfirmed or submission is impossible, the standalone itch.io release remains in place and the contest milestone is recorded as blocked.
 
-Публичный билд остаётся доступным как минимум до окончания judging period согласно официальным правилам. После подачи заявки в конкурсной версии допускаются только изменения, разрешённые правилами конкурса; исправления блокирующих дефектов не должны нарушать условия подачи. При обновлении билда повторяются затронутые проверки и синхронизируются ссылки/версия.
+The public build stays available at least through the judging period under the official rules. After submission, make only changes that the contest rules allow in the submitted version. Fixes for blocking defects must also comply. Repeat affected checks and synchronize links and version when updating the build.
 
-## 10. Межэтапные задачи
+## 10. Cross-milestone tasks
 
-| ID | Задача | Когда | Результат |
+| ID | Task | When | Result |
 | --- | --- | --- | --- |
-| X-01 | DEVLOG и доказательства AI workflow | M0–M6 | Для значимых срезов: задача, инструмент, изменения, ревью, результат тестов, commit; примеры для бонусной номинации |
-| X-02 | Лицензии ассетов | При добавлении каждого ресурса | Источник, автор, лицензия, атрибуция, право публикации и включения в публичный репозиторий; спорные ассеты заменяются |
-| X-03 | Арт и звук | M1–M4 | Подбор или создание оригинальных ассетов параллельно механикам; замена временной графики после M3 |
-| X-04 | CI и регрессии | M0–M6 | Импорт, headless runner на каждом изменении; Web-экспорт на контрольных точках, или локально при неисправности CI |
-| X-05 | Материалы презентации | M2–M6 | Скриншоты и фрагменты фактических билдов, краткое описание решения и демонстрация процесса; финальный ролик только на RC/релизе |
+| X-01 | DEVLOG and evidence of the AI workflow | M0–M6 | For significant slices, record the task, tool, changes, review, test result, and commit. Retain examples for the bonus category |
+| X-02 | Asset licenses | Whenever adding a resource | Source, creator, license, attribution, and permission to publish and include in the public repository. Replace questionable assets |
+| X-03 | Art and audio | M1–M4 | Select or create original assets alongside mechanics and replace temporary graphics after M3 |
+| X-04 | CI and regressions | M0–M6 | Import and headless runner on every change. Web export at gates, or run checks locally if CI fails |
+| X-05 | Presentation materials | M2–M6 | Screenshots and clips from actual builds, short description of the solution, and a workflow demo. Final video at RC or release |
 
-Материалы для AI Showcase не должны содержать промокоды, API-ключи, личные данные и приватный контекст. Настройки `.idea`, `.junie`, `.air` публикуются только после проверки и только если не противоречат требованиям ARCHITECTURE §14 к локальным файлам. Организаторы поощряют их публикацию, но она не обязательна.
+Keep promo codes, API keys, personal data, and private context out of AI Showcase materials. Publish `.idea`, `.junie`, and `.air` settings only after checking them against the local-file requirements in ARCHITECTURE §14. Organizers encourage publishing them and make it optional.
 
-## 11. Порядок работы и проверка прогресса
+## 11. Workflow and progress checks
 
-Разработка строится вокруг коротких итераций реализации и игрового тестирования. Основная единица прогресса — проверенное изменение или играбельный срез, а не объём сгенерированного кода.
+Development proceeds in short implementation and playtest iterations. Track progress by verified changes and playable slices.
 
-### 11.1. Распределение ответственности
+### 11.1. Responsibilities
 
-| Участник | Ответственность |
+| Participant | Responsibility |
 | --- | --- |
-| Автор | Приоритеты, игровые и архитектурные решения, ручное тестирование готовых билдов, описание дефектов, приёмка и публикация |
-| Junie / Codex | Реализация задач, тесты, исправления дефектов, техническое ревью, подготовка запускаемой сборки и отчёта |
-| JetBrains Air | Организация и координация агентных задач при необходимости |
+| Project owner | Priorities, game and architectural decisions, manual testing of builds, defect descriptions, acceptance, and publication |
+| Junie / Codex | Task implementation, tests, defect fixes, technical review, runnable builds, and reporting |
+| JetBrains Air | Organizing and coordinating agent tasks when needed |
 
-Роли Junie и Codex взаимозаменяемы. Для одной задачи назначается один основной агент; другой может провести независимое ревью или реализовать задачу, не конфликтующую по файлам. Автор не обязан вручную писать код или проводить построчное ревью каждого изменения, но сохраняет право проверить diff и принимает результат. Изменения утверждённых требований и архитектурных границ требуют его решения.
+Junie and Codex can fill the same roles. Assign one primary agent per task. Another can review independently or implement a task with no file conflicts. The project owner can review the diff and accepts the result, with no requirement to write code or perform line-by-line review of every change. Changes to approved requirements and architectural boundaries require the owner's decision.
 
-### 11.2. Итерация разработки
+### 11.2. Development iteration
 
-1. Выбрать задачу или небольшой связанный набор задач с выполненными зависимостями. Передать агенту ID, ссылки на AC, контекст, ограничения и ожидаемый результат. Детальные правила делегирования определяет `../AGENTS.md`.
-2. Агент реализует изменение, запускает импорт, headless-тесты и необходимые проверки, проводит самопроверку diff. При необходимости второй агент выполняет независимое ревью.
-3. Агент подготавливает проверяемый результат: для изменения игрового поведения — запускаемую сборку или сцену с инструкцией запуска; для внутренних изменений — отчёт тестов. Для значимого играбельного среза и каждого Gate — браузерный билд либо зафиксированный блокер экспорта.
-4. Агент сообщает краткий список изменений, команду или путь к сборке, результаты проверок, сценарии ручного тестирования и известные ограничения. Непроведённые проверки явно отмечаются.
-5. Автор тестирует билд, принимает результат или описывает найденные дефекты. Агент воспроизводит дефекты, исправляет их, добавляет регрессионные проверки там, где это применимо, и передаёт новую сборку на повторную проверку.
-6. После приёмки фиксируются статус задачи, связанный commit и при необходимости запись в DEVLOG. Следующая доступная задача начинается сразу; ждать условного окончания этапа не требуется.
+1. Pick a task or small group of related tasks with satisfied dependencies. Give the agent the ID, AC references, context, constraints, and expected result. See `../AGENTS.md` for detailed delegation rules.
+2. The agent implements the change, runs import, headless tests, and applicable checks, then reviews the diff. A second agent can review independently if needed.
+3. The agent provides a verifiable result. For gameplay changes, provide a runnable build or scene and launch instructions. For internal changes, provide a test report. For a significant playable slice or any Gate, provide a browser build or document the export blocker.
+4. The agent reports the changes, command or build path, check results, manual scenarios, and known limitations. List checks that did not run.
+5. The project owner tests the build and either accepts it or describes the defects. The agent reproduces and fixes them, adds regression checks where applicable, and submits a new build.
+6. On acceptance, record the task status, associated commit, and a DEVLOG entry where appropriate. Start the next available task as soon as its dependencies are satisfied.
 
-Независимые задачи можно выполнять параллельно (например, ассеты, тесты, документация и отдельные подсистемы). Нельзя одновременно редактировать одни и те же сцены, Resources или контракты без явного согласования. Интеграция параллельных изменений сопровождается общим smoke-тестом. Блокирующие дефекты препятствуют прохождению соответствующего Gate, но не останавливают работу над независимыми задачами.
+Independent work such as assets, tests, documentation, and separate subsystems can proceed in parallel. Coordinate explicitly before editing the same scenes, Resources, or contracts. Run a shared smoke test after integrating parallel changes. Blocking defects prevent the related Gate from passing. Independent work can continue.
 
-Статусы задач: `TODO`, `IN PROGRESS`, `REVIEW`, `DONE`, `BLOCKED`. `DONE` означает приёмку автором после необходимых проверок, а не факт генерации кода. На выходе из этапа обновляется checklist Gate и сохраняется проверенная ревизия; этапы принимаются в порядке зависимостей. Для воспроизводимости изменения оформляются атомарными коммитами или небольшими логически связанными коммитами.
+Task statuses are `TODO`, `IN PROGRESS`, `REVIEW`, `DONE`, and `BLOCKED`. `DONE` requires the owner's acceptance after the applicable checks. At the end of a milestone, update the Gate checklist and retain the verified revision. Accept milestones in dependency order. Use atomic or small logically related commits to make changes reproducible.
 
-### 11.3. Обратная связь по билдам
+### 11.3. Build feedback
 
-Дефекты фиксируются в GitHub Issues или передаются агенту в том же рабочем контексте с идентификатором задачи. Достаточно описать наблюдаемое поведение; техническую диагностику и поиск причины выполняет агент.
+Report defects in GitHub Issues or give them to the agent in the same working context with the task ID. Describe the observed behavior. The agent diagnoses the problem and finds its cause.
 
 ```markdown
-### BUG — Краткое название
-- Build / commit: если известен
-- Связанная задача: если известна
-- Шаги воспроизведения:
-- Ожидаемое поведение:
-- Фактическое поведение:
-- Скриншот / видео / лог: если есть
+### BUG — Short title
+- Build / commit: if known
+- Related task: if known
+- Steps to reproduce:
+- Expected behavior:
+- Actual behavior:
+- Screenshot / video / log: if available
 ```
 
-Блокирующими считаются дефекты запуска, управления, прохождения, фиксации исхода и рестарта, а также нарушения обязательных правил P0, препятствующие приёмке. Они исправляются до прохождения связанного Gate. Остальные дефекты фиксируются и приоритизируются автором; исправления, не блокирующие текущую приёмку, могут выполняться параллельно.
+Defects that block launch, controls, a playthrough, outcome resolution, or restart are blocking, as are violations of mandatory P0 rules that prevent acceptance. Fix these before the related Gate. The project owner records and prioritizes other defects. Fixes that leave current acceptance unblocked can proceed in parallel.
 
-### Definition of Done задачи
+### Task Definition of Done
 
-- [ ] Требование задачи выполнено и не нарушает GDD, MVP и ARCHITECTURE.
-- [ ] Код и сцены прошли техническую проверку; отсутствуют лишние зависимости и неиспользуемые заглушки.
-- [ ] Новые детерминированные правила проверяются тестами; существующие тесты проходят.
-- [ ] Для изменения игрового опыта доступна запускаемая сборка или сцена; автор проверил соответствующий сценарий. Для внутренних изменений доступны результаты применимых автоматизированных проверок.
-- [ ] Фактические результаты, известные ограничения и связанный commit зафиксированы; необходимые документы обновлены.
-- [ ] Автор принял результат. Агент не утверждает собственную задачу самостоятельно.
+- [ ] The task meets its requirement and complies with GDD, MVP, and ARCHITECTURE.
+- [ ] Code and scenes pass technical checks and contain no unnecessary dependencies or unused stubs.
+- [ ] Tests cover new deterministic rules and existing tests pass.
+- [ ] Changes to the player experience have a runnable build or scene and the project owner has checked the scenario. Internal changes have results for applicable automated checks.
+- [ ] Actual results, known limitations, and the associated commit are recorded, and relevant docs are updated.
+- [ ] The project owner accepted the result. Agents hand off their work for acceptance.
 
-## 12. Управление рисками и приоритетами
+## 12. Risk and priority management
 
-| Риск | Контроль | Точка принятия решения |
+| Risk | Mitigation | Decision point |
 | --- | --- | --- |
-| Web-экспорт или ограничения браузера | Проверка на M0, однопоточный Compatibility export, повторные smoke | M0 до механик, M3 до контента |
-| NPC слишком сложен или несправедлив | Простая FSM, явные приоритеты, визуальные сигналы, тесты навигации и осмотра | M2–M3 |
-| Конфликты таймеров и состояний | Единый tick, RoundRules, headless-регрессии с управляемым delta | M3 |
-| Perfect Win недостижим или финал непонятен | Проверить маршруты, параметры и новых игроков; корректировки только с согласованием | M3 предварительно, M5 окончательно |
-| Производство ассетов задерживает механику | Graybox, ограниченный каталог, оригинальные или разрешённые готовые ресурсы | M3–M4 |
-| Очередь непроверенных билдов и дефектов | Ограничить число одновременно переданных на приёмку срезов; исправлять блокирующие проблемы в первую очередь, параллельно выполнять независимые задачи | Каждый Gate |
-| Конфликты параллельной агентной реализации | Один владелец изменяемых файлов, небольшие задачи, сверка контрактов и интеграционный smoke-тест | Каждый срез |
-| Риск не успеть к официальному дедлайну конкурса | Сверять внешний дедлайн по Official Rules, исключать P1 и упрощать визуальную сложность без удаления P0 | Каждый Gate |
-| Недопуск к конкурсу или недоступность публикации | Проверить условия eligibility и доступ к платформам заранее, при необходимости запросить письменное уточнение | M0; повторно до M6 |
-| Поздняя подготовка заявки | DEVLOG с первого этапа, черновики на M5, отправка после готовности M6 до официального дедлайна | M5–M6 |
+| Web export or browser limitations | Test in M0, use single-threaded Compatibility export, and repeat smoke tests | M0 before mechanics, M3 before content |
+| NPC is too complex or unfair | Simple FSM, explicit priorities, visual cues, navigation and inspection tests | M2–M3 |
+| Timer and state conflicts | Single tick, RoundRules, and headless regressions with controlled delta | M3 |
+| Perfect Win is unreachable or the ending is unclear | Check routes and parameters and test with new players. Get approval for adjustments | Preliminary in M3, final in M5 |
+| Asset production delays mechanics | Graybox, limited catalog, original or permitted ready-made resources | M3–M4 |
+| Backlog of untested builds and defects | Limit slices in acceptance at once. Fix blockers first while independent work proceeds in parallel | Each Gate |
+| Conflicts between parallel agent changes | Assign one owner per file, use small tasks, check contracts, and run integration smoke testing | Each slice |
+| Missing the official contest deadline | Check the external deadline in Official Rules. Drop P1 and reduce visual complexity while retaining P0 | Each Gate |
+| Contest ineligibility or publishing access unavailable | Check eligibility and platform access ahead of time. Request written clarification if needed | M0, then again before M6 |
+| Late preparation of the submission | Keep DEVLOG from the first milestone, draft in M5, and submit once M6 is ready and before the official deadline | M5–M6 |
 
-При возникновении риска для релиза или конкурсной подачи сначала исключаются P1 и декоративные улучшения, затем сокращается сложность реализации и число вариаций ассетов без нарушения P0. При угрозе срыва обязательного P0 изменение объёма выносится на отдельное решение автора с обновлением GDD/MVP; не допускается молчаливое исключение требований. Неудавшиеся проверки и непройденные Gate не отмечаются как завершённые.
+If release or contest submission is at risk, first drop P1 and decorative improvements. Then reduce implementation complexity and asset variants within P0. If a mandatory P0 requirement is at risk, seek a separate scope decision from the owner and update GDD/MVP. Failed checks and gates stay open.
 
-## 13. P1 backlog после готовности P0
+## 13. P1 backlog after P0
 
-| ID | Возможность | Условие |
+| ID | Feature | Condition |
 | --- | --- | --- |
-| EXT-01 | Mobile Mimic (робот-пылесос) | Не ломает навигацию, укрытия и финальный маршрут |
-| EXT-02 | Дополнительные анимации, эффекты, динамическая музыка | Базовые графика и звук уже приняты |
-| EXT-03 | Дополнительные реплики | Не скрывают обязательные сигналы игроку |
-| EXT-04 | Локальные лучшие результаты | Не требуют backend, соответствуют правилам для обоих типов победы |
-| EXT-05 | Дополнительные диверсии | Только после согласования влияния на 115% и условия победы |
+| EXT-01 | Mobile Mimic (robot vacuum) | Preserves navigation, hiding places, and the final route |
+| EXT-02 | Additional animations, effects, and dynamic music | Basic graphics and audio have been accepted |
+| EXT-03 | Additional dialogue lines | Leave mandatory player cues clear |
+| EXT-04 | Local high scores | Work without a backend and follow the rules for both win types |
+| EXT-05 | Additional sabotages | Require agreement on their effect on 115% anger and win conditions |
 
-P1 не входит в критический путь. До прохождения M5 расширения P1 не начинаются. После готовности P0 и прохождения M5 автор может утвердить отдельную задачу P1, если это не ставит под угрозу стабильность релиза и конкурсную подачу. После каждого принятого расширения выполняется повторная приёмка затронутых требований. После M6 расширения планируются отдельно.
+P1 is outside the critical path and starts after M5 passes. Once P0 is complete and M5 passes, the owner can approve individual P1 tasks if they leave the release and submission stable. Repeat acceptance for requirements affected by an accepted extension. Plan extensions separately after M6.
 
-## 14. Требования к конкурсной заявке
+## 14. Contest submission requirements
 
-Источник: [актуальная страница хакатона 2026](https://cloud9.devpost.com/) и [Official Rules](https://cloud9.devpost.com/rules). Применяются правила текущего конкурса, не предыдущих сезонов. Официальный дедлайн и judging period проверяются по этим источникам перед подачей; они являются внешними ограничениями, а не датами этапов разработки.
+Sources are the [current 2026 hackathon page](https://cloud9.devpost.com/) and [Official Rules](https://cloud9.devpost.com/rules). Use the current contest rules. Check the official deadline and judging period in those sources before submitting. These are external constraints; milestones follow the development plan.
 
-- [ ] Подтверждена допустимость участия по разделу 3 Official Rules; при сомнениях получено уточнение организатора. Регистрация и полученные лицензии сами по себе не гарантируют eligibility.
-- [ ] Категория Event Mini Game (Category 3), работающая игра для короткой сессии на стенде.
-- [ ] Использован хотя бы один JetBrains-инструмент; фактическое применение описано. GRID для этой категории необязателен.
-- [ ] Публичный GitHub-репозиторий, open-source лицензия в корне, код, необходимые ассеты и инструкции запуска.
-- [ ] Доступный проверяющим браузерный билд на itch.io, бесплатно до конца judging period.
-- [ ] Описание проекта и методология на английском; инструкции и остальные материалы на английском или с переводом.
-- [ ] Публичный YouTube-ролик менее трёх минут, демонстрирующий работающую игру, без материалов, на которые нет прав.
-- [ ] Все обязательные поля submission form заполнены и заявка отправлена до официального дедлайна.
-- [ ] (Опционально) прямой URL AI Showcase для Best AI-Powered Workflow Story.
+- [ ] Confirm eligibility under section 3 of Official Rules and get clarification from the organizer if in doubt. Registration and licenses alone do not guarantee eligibility.
+- [ ] Enter Event Mini Game (Category 3) with a working game designed for a short booth session.
+- [ ] Use at least one JetBrains tool and describe how it was used. GRID is optional for this category.
+- [ ] Provide a public GitHub repository with an open-source license at the root, source code, required assets, and run instructions.
+- [ ] Provide an itch.io browser build that judges can access for free through the end of the judging period.
+- [ ] Provide an English project description and methodology, with instructions and other materials in English or accompanied by a translation.
+- [ ] Provide a public YouTube video under three minutes showing the working game and using only permitted materials.
+- [ ] Fill out all required submission form fields and send the entry before the official deadline.
+- [ ] Optionally provide a direct AI Showcase URL for Best AI-Powered Workflow Story.
 
-Документ не гарантирует допуск к конкурсу. При невозможности конкурсной подачи самостоятельный релиз игры остаётся основной целью.
+The organizer determines eligibility. If submission is impossible, the standalone game release remains the primary goal.
 
-## 15. Контрольные точки проекта
+## 15. Project milestones
 
-- [ ] Pre-production: GDD, MVP, ARCHITECTURE, ROADMAP, AGENTS и стартовый DEVLOG готовы.
+- [ ] Pre-production: GDD, MVP, ARCHITECTURE, ROADMAP, AGENTS, and the initial DEVLOG are ready.
 - [ ] M0 — Walking Skeleton.
 - [ ] M1 — Graybox.
 - [ ] M2 — Core Loop.
@@ -340,17 +342,16 @@ P1 не входит в критический путь. До прохожден
 - [ ] M4 — Feature Complete.
 - [ ] M5 — Release Candidate.
 - [ ] M6 — Release (itch.io).
-- [ ] Devpost — заявка отправлена либо отдельно зафиксирована причина невозможности подачи.
+- [ ] Devpost entry submitted or the reason submission was impossible is recorded separately.
 
-Завершение разработки подтверждается Definition of Done из MVP §11. Данный документ не заменяет фактическое тестирование и не является свидетельством реализации задач.
+Development completion is confirmed through the Definition of Done in MVP §11 and actual verification of implemented tasks.
 
+### Separate owner experiment: Room camera (2026-12-03)
 
-### Отдельный эксперимент автора: камера комнат (2026-12-03)
+Status: **REVIEW**. Related to M4-01/M4-04 and MVP-01/09. This is a separate assignment with the existing IDs and no Gate acceptance. Camera2D follows the AI, shows a room plus an adjacent area, and stays within the house in the gameplay frame. The HUD is fixed. The DEV marker locates the off-screen Developer. The configuration is `game/config/experimental_camera.tres`. The full view is available with `follow_enabled = false` and in Git at `e0b1310`. DEVLOG records checks and observed limitations. The README gives the manual scenario and Web launch instructions. Acceptance of the baseline full-view AC-01.3 is separate.
 
-Статус: **REVIEW**. Связан с M4-01/M4-04 и MVP-01/09; отдельное поручение, без нового вымышленного ID и без приёмки Gate. Camera2D следует за AI, показывает комнату и соседний участок, ограничена домом в игровой рамке. HUD фиксирован; внекадровый Developer обозначен указателем DEV. Конфигурация `game/config/experimental_camera.tres`, полный обзор доступен через `follow_enabled = false` и в Git на `e0b1310`. Проверки и фактические ограничения записаны в DEVLOG; ручной сценарий и Web-запуск — README. Эксперимент не означает приёмку основного AC-01.3 с полным обзором.
+The project owner approved the PERFECT WIN change on 2026-12-03. Implementation and repeat acceptance affect M3-06/07, M4-02/04/06/07/08, and M5-02. The extension was handed over in REVIEW with Gate states unchanged.
 
-Изменение PERFECT WIN согласовано автором 2026-12-03: реализация и повторная приёмка затрагивают M3-06/07, M4-02/04/06/07/08 и M5-02. Статус передачи расширения — REVIEW; Gate не переотмечаются.
+### SECRET WIN / PERFECT WIN — Approved extension, 2026-12-08
 
-### SECRET WIN / PERFECT WIN — утверждённое расширение, 2026-12-08
-
-Связано с M3-06, M4-06, M5-02; статус REVIEW, Gate не переотмечаются. Три победы: AI WINS без секрета, SECRET WIN при 115% и 7/8 с секретом, PERFECT WIN при 115% и 8/8 с секретом. Все требуют добровольного возврата до дедлайнов. Награды, Final Hunt и NPC не изменены. Отчёт: `docs/qa/SECRET_PERFECT_WIN_REVIEW.md`.
+Related to M3-06, M4-06, and M5-02. Status is REVIEW, with Gate states unchanged. The three wins are AI WINS without the secret, SECRET WIN at 115% with 7/8 standard sabotages and the secret, and PERFECT WIN at 115% with 8/8 and the secret. All require a voluntary return before the deadlines. Rewards, Final Hunt, and the NPC are unchanged. See `docs/qa/SECRET_PERFECT_WIN_REVIEW.md` for the report.

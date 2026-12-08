@@ -1,229 +1,230 @@
 # AGENTS.md — AI from Hell
 
-Версия: 0.1.0. Статус: Утверждено.
+[Original in Russian](AGENTS.ru.md)
 
-Общие инструкции для Junie, Codex и агентов в JetBrains Air. Автор принимает решения и тестирует билды; агенты реализуют, проверяют и исправляют. AI from Hell — одиночная 2D top-down stealth puzzle игра для Web.
+Version 0.1.0. Status: Approved.
 
-## 1. Обязательные правила
+Shared instructions for Junie, Codex, and agents in JetBrains Air. The project owner makes decisions and playtests builds. Agents implement changes, verify them, and fix defects. AI from Hell is a single-player 2D top-down stealth puzzle game for the web.
 
-- Перед изменением кода прочитай этот файл, `README.md` (если существует), актуальную задачу в [ROADMAP](docs/ROADMAP.md) и связанные разделы [GDD](docs/GDD.md), [MVP](docs/MVP.md), [ARCHITECTURE](docs/ARCHITECTURE.md). Проверь локальные инструкции в области изменяемых файлов, если они существуют.
-- Реализуй только согласованную задачу или явно порученный набор задач. Не добавляй P1 до приёмки P0 и не реализуй Out of Scope.
-- Не меняй утверждённые механики, критерии приёмки, баланс или архитектурные границы без решения автора. Не подменяй документацию собственными предположениями.
-- Делай технические выборы самостоятельно в пределах задачи. При конфликте требований, существенном изменении контракта или необходимости расширить scope сообщи автору и запроси решение; независимую безопасную работу продолжай, если возможно.
-- Не перезаписывай чужие изменения, не публикуй код, сборки или материалы конкурса без разрешения.
+## 1. Mandatory rules
 
-## 2. Контекст и источники истины
+- Before changing code, read this file, `README.md` if present, the current task in [ROADMAP](docs/ROADMAP.md), and the relevant sections of [GDD](docs/GDD.md), [MVP](docs/MVP.md), and [ARCHITECTURE](docs/ARCHITECTURE.md). Read any local instructions that apply to the files you will change.
+- Implement only the agreed task or the set of tasks explicitly assigned to you. Keep P1 pending until P0 is accepted and stay within the agreed scope.
+- Get the project owner's decision before changing approved mechanics, acceptance criteria, balance, or architectural boundaries. Follow the project documentation.
+- Make technical choices independently within the task. Bring conflicting requirements, substantial contract changes, and scope expansions to the project owner for a decision. Continue independent work where possible.
+- Preserve other contributors' changes. Get permission before publishing code, builds, or contest materials.
 
-| Документ | Ответственность |
+## 2. Context and sources of truth
+
+| Document | Responsibility |
 | --- | --- |
-| `docs/GDD.md` | Игровые правила, значения баланса и UX |
-| `docs/MVP.md` | P0/P1, требования `MVP-xx`, критерии `AC-xx`, сценарии E2E |
-| `docs/ARCHITECTURE.md` | Структура, компоненты, контракты, порядок событий, тестирование |
-| `docs/ROADMAP.md` | Задачи `M0-01` и далее, зависимости, Gate, статусы и процесс приёмки |
-| `README.md` | Зафиксированная версия Godot, команды запуска, тестов и сборки |
-| `docs/DEVLOG.md` | Фактический прогресс, решения, результаты и вклад агентов |
+| `docs/GDD.md` | Game rules, balance values, and UX |
+| `docs/MVP.md` | P0/P1, `MVP-xx` requirements, `AC-xx` criteria, and E2E scenarios |
+| `docs/ARCHITECTURE.md` | Structure, components, contracts, event order, and testing |
+| `docs/ROADMAP.md` | Tasks from `M0-01` onward, dependencies, gates, statuses, and the acceptance process |
+| `README.md` | Pinned Godot version and commands to run, test, and build the project |
+| `docs/DEVLOG.md` | Actual progress, decisions, results, and agent contributions |
 
-При расхождении документов используй каждый в его области ответственности. Не разрешай противоречие молча: укажи документ, раздел, конфликт и предлагаемый вариант. Явное решение автора фиксируется в соответствующей спецификации; документ не обновляется произвольно под уже написанный код.
+When documents disagree, use each for its stated subject. Identify the conflicting documents and sections, explain the conflict, and propose a resolution. Record the project owner's explicit decision in the relevant specification. Changes to implementation alone do not authorize changes to the specification.
 
-Статусы документов определяет автор. Не меняй их только потому, что документ был принят в разговоре.
+The project owner determines document statuses. A document's acceptance in conversation alone does not authorize changing its recorded status.
 
-## 3. Технологический стек
+## 3. Technology stack
 
-- Godot 4 (стандартная редакция без .NET); точная стабильная версия и соответствующие export templates фиксируются на M0 в README. Не обновляй движок самовольно.
-- Typed GDScript; Godot-native сцены, узлы, Signals, Resources; Compatibility renderer.
-- Desktop Web, однопоточный экспорт `Web`; игра должна работать без backend и внешних API.
-- Физический шаг 60 Hz; viewport 960 × 540, тайл 32 × 32; nearest filtering для pixel art.
-- GitHub Actions для CI; нативный headless runner на GDScript, без стороннего тестового framework.
-- Используй API зафиксированной версии Godot. При сомнениях сверяйся с её официальной документацией, а не с примерами для Godot 3 или другой версии.
+- Use standard Godot 4 without .NET. M0 pins the exact stable version and matching export templates in the README. Engine upgrades require approval.
+- Use typed GDScript and native Godot scenes, nodes, signals, and resources with the Compatibility renderer.
+- Target desktop browsers with the single-threaded `Web` export. The game must run without a backend or external APIs.
+- Use a 60 Hz physics step, a 960 × 540 viewport, 32 × 32 tiles, and nearest-neighbor filtering for pixel art.
+- Use GitHub Actions for CI and the native GDScript headless runner without a third-party test framework.
+- Use APIs from the pinned Godot version. When in doubt, consult the official documentation for that version. Godot 3 and other versions may use different APIs.
 
-## 4. Архитектурные ограничения
+## 4. Architectural constraints
 
-- Структура по игровым подсистемам в `game/`, сцены и связанные скрипты рядом. `assets/` — ассеты, `tests/` — тесты. Создавай файлы только при появлении работающей функциональности.
-- Используй композицию сцен и небольшие компоненты с явными зависимостями. Не вводи ECS, DI-контейнер, глобальный EventBus, Autoload или универсальный FSM framework.
-- `App` владеет жизненным циклом приложения и настройками; каждый новый раунд создаётся отдельным экземпляром `Round`. Не переиспользуй состояние предыдущего раунда.
-- `RoundController` координирует игровой шаг и переходы, `RoundRules` определяет итог, `RoundClock` владеет раундовыми таймерами. NPC, устройства и UI не завершают раунд самостоятельно.
-- Используй типизированные прямые вызовы для команд, Signals — для уведомлений. Не ищи произвольные объекты по всему SceneTree и не связывай соседние сцены неявными абсолютными путями.
-- Сохраняй контракты компонентов из ARCHITECTURE §6. Не меняй публичные методы, сигналы, форматы Resources или InputMap без проверки потребителей и согласования существенных изменений.
-- Resources (`.tres`) содержат определения устройств, диверсий, сложности и баланса. Изменяемое состояние конкретного раунда хранится отдельно; не мутируй общие Resources во время игрового процесса.
-- NPC использует FSM на enum, `NavigationRegion2D` / `NavigationAgent2D` и разрешённые сигналы восприятия. Запрещены скрытое знание позиции AI, телепортация NPC и захват сквозь стены.
-- UI отображает игровое состояние и отправляет намерения, но не начисляет гнев, не меняет результат и не содержит игровых правил. Аудиомикс не влияет на игровые события шума NPC.
-- Не добавляй внешний runtime-сервис, сетевую зависимость, плагин или пакет без согласования.
+- Organize `game/` by gameplay subsystem and keep scenes beside their scripts. Put assets in `assets/` and tests in `tests/`. Create files as working functionality requires them.
+- Compose scenes from small components with explicit dependencies. Keep ECS, DI containers, a global EventBus, Autoload, and general-purpose FSM frameworks out of the architecture.
+- `App` owns the application lifecycle and settings. Instantiate a new `Round` for every round with fresh state.
+- `RoundController` coordinates the game step and transitions. `RoundRules` determines the outcome. `RoundClock` owns round timers. The NPC, devices, and UI must leave round completion to these components.
+- Use typed direct calls for commands and signals for notifications. Access other scenes through explicit dependencies. Avoid arbitrary SceneTree searches and implicit absolute paths between scenes.
+- Preserve the component contracts in ARCHITECTURE §6. Check callers before changing public methods, signals, resource formats, or InputMap. Get approval for substantial changes.
+- Resources (`.tres`) define devices, sabotage, difficulty, and balance. Store mutable per-round state separately and keep shared resources immutable during play.
+- The NPC uses an enum-based FSM, `NavigationRegion2D` / `NavigationAgent2D`, and the approved perception signals. The NPC cannot know the hidden AI's location, teleport, or capture through walls.
+- The UI displays state and sends player intent. Game logic owns anger, outcomes, and rules. The audio mix has no effect on noise events the NPC can perceive.
+- Get approval before adding an external runtime service, network dependency, plugin, or package.
 
-## 5. Инварианты игрового цикла
+## 5. Game loop invariants
 
-Проверяй затронутые правила по GDD и Architecture §11. Этот раздел напоминает о критичных ограничениях, но не заменяет спецификации.
+Check affected rules against the GDD and ARCHITECTURE §11. The specifications govern these constraints.
 
-- 8 обычных одноразовых диверсий с потенциалом 115%, но пределом 100%; секрет роутера после 100% даёт итоговые 115%; первое достижение или пересечение 100% запускает Final Hunt на 25 с ровно один раз. 115% не продлевает таймер и не меняет сложность Berserk.
-- Глобальный Session Timer — 360 с со старта раунда, без отображения игроку. Временный Sandbox — 30 с, повторный вход после выхода — через 10 с; исходный побег и финальное возвращение имеют исключения по GDD.
-- Mimic — 15 с, повторный вход в то же устройство — через 3 с; в Berserk — 5 с и двукратный рост подозрительности. Новый лимит применяется к уже накопленному времени.
-- Таймеры используют единый игровой шаг и корректных владельцев; не добавляй независимые `Timer`/`await` для определения исхода или обхода паузы. Визуальные эффекты не определяют игровые правила.
-- При добровольном входе до дедлайнов при 100% без секрета фиксируется `AI_WINS`, при 115% после секрета — `PERFECT_WIN`. До 100% вход означает временное укрытие.
-- При совпадении событий в одном физическом шаге действует приоритет Architecture §11.3: `SESSION_EXPIRED` → `EMERGENCY_CONTAINMENT` → `AGENT_CAPTURED` → `PERFECT_WIN` → `AI_WINS`. Поздние события игнорируются после фиксации результата. Вход считается безопасным после подтверждения RoundController.
-- Пауза замораживает игровые счётчики; рестарт создаёт чистый Round. Настройки Music/SFX сохраняются между раундами и запусками.
-- Финальный HUD не раскрывает прямым текстом необходимость вернуться в Sandbox; используй утверждённые визуальные сигналы. Не раскрывай скрытый Session Timer в релизном HUD.
-- Временные механики ранних этапов разрешены только в объёме ROADMAP; их нельзя считать выполненными полными AC. Тестовые конфигурации не должны попадать в релизный набор как баланс по умолчанию.
+- The 8 standard one-time sabotages total a potential 115% anger, capped at 100%. The router secret raises anger to 115% after it reaches 100%. First reaching or crossing 100% triggers the 25-second Final Hunt exactly once. Reaching 115% leaves the timer and Berserk difficulty unchanged.
+- The global Session Timer runs for 360 seconds from round start and stays hidden. The temporary Sandbox stay lasts 30 seconds, with a 10-second cooldown before re-entry. The GDD specifies exceptions for the initial escape and final return.
+- Mimic lasts 15 seconds, with a 3-second cooldown before entering the same device again. Berserk reduces the limit to 5 seconds and doubles suspicion gain. Apply the new limit to time already spent in the device.
+- Advance all timers using the same game step and their designated owners. Keep outcome resolution and pause behavior independent of separate `Timer` or `await` calls and visual effects.
+- Voluntary entry before the deadlines yields `AI_WINS` at 100% without the secret or `PERFECT_WIN` at 115% after the secret. Entry below 100% provides temporary cover.
+- When events occur in the same physics step, use the priority in ARCHITECTURE §11.3: `SESSION_EXPIRED` → `EMERGENCY_CONTAINMENT` → `AGENT_CAPTURED` → `PERFECT_WIN` → `AI_WINS`. Ignore later events once the outcome is set. Entry is safe once RoundController confirms it.
+- Pause freezes gameplay counters. Restart creates a clean Round. Music/SFX settings persist between rounds and launches.
+- The Final Hunt HUD uses the approved visual cues and leaves the need to return to Sandbox implicit. Keep the Session Timer hidden in the release HUD.
+- Use temporary mechanics from early milestones only where ROADMAP allows them. Full AC remain pending until fully met. Keep test configurations out of the release defaults.
 
-## 6. Стандарты кода и контента
+## 6. Code and content standards
 
-- Файлы, каталоги, методы, переменные и сигналы: `snake_case`; классы и узлы: `PascalCase`; константы и значения enum: `UPPER_SNAKE_CASE`.
-- Код, идентификаторы, комментарии к коду и внутриигровой текст — английский. Проектная документация и отчёты автору — русский.
-- Типизируй параметры, результаты, поля и сигналы; избегай `Variant`, динамических строковых контрактов и неявных преобразований там, где известен тип.
-- Используй понятные имена, ранние возвраты, небольшие функции с одной ответственностью; комментарии объясняют причины неочевидных решений, а не повторяют код. Не устанавливай искусственные лимиты размера файлов.
-- Не копируй игровые правила между компонентами и не дублируй значения баланса в скриптах. Используй существующие настройки и расширяй их только в границах задачи.
-- Соблюдай форматирование GDScript (табы для отступов), существующий стиль проекта и порядок объявлений. Не переформатируй несвязанные файлы.
-- Для путей используй `res://` и `user://`, без абсолютных локальных путей. Проверяй регистр имён и ссылки ресурсов, особенно для Linux/CI/Web.
-- Не генерируй пустые классы, бессмысленные обёртки и TODO вместо порученной функциональности. Временная заглушка допустима только для предусмотренного Roadmap среза; ограничение указывается в отчёте.
-- При изменении сцены или Resource проверь её загрузку, ссылки, UID и настройки импорта. Не редактируй импортированный кэш `.godot/`.
-- Используй свои ассеты или материалы с разрешающей лицензией; фиксируй источник, тип лицензии и атрибуцию. Не копируй брендовые игровые материалы, защищённые спрайты или музыку без прав.
+- Use `snake_case` for files, directories, methods, variables, and signals, `PascalCase` for classes and nodes, and `UPPER_SNAKE_CASE` for constants and enum values.
+- Write code, identifiers, code comments, in-game text, and canonical project documentation in English. The `*.ru.md` files preserve the original Russian documentation. Reports to the project owner remain in Russian.
+- Type parameters, return values, fields, and signals. Where the type is known, avoid `Variant`, dynamic string contracts, and implicit conversions.
+- Use descriptive names, early returns, and small functions with a single responsibility. Use comments to explain non-obvious decisions. Avoid arbitrary file size limits.
+- Give each game rule and balance value a single owner. Reuse existing settings and extend them only within the task's scope.
+- Use tabs for GDScript indentation and follow the project's formatting and declaration order. Limit formatting changes to the task.
+- Use `res://` and `user://` paths. Check the case of paths and resource references, especially for Linux, CI, and Web.
+- Deliver working functionality without empty classes, redundant wrappers, or TODO placeholders. Use a temporary stub only for a slice that ROADMAP explicitly calls for, and report its limitations.
+- When changing a scene or resource, check its loading, references, UID, and import settings. Leave the imported `.godot/` cache alone.
+- Use original or appropriately licensed assets. Record the source, license, and attribution. Copy branded game assets, protected sprites, or music only with permission.
 
-## 7. Рабочий процесс агента
+## 7. Agent workflow
 
-### Перед реализацией
+### Before implementation
 
-1. Определи ID задачи, связанные AC, ожидаемый результат и зависимости из ROADMAP. Для бага найди соответствующее правило или задачу; не придумывай существующие ID.
-2. Проверь `git status --short`, текущую ветку, существующие сцены, тесты и реализации. Не считай наличие файла доказательством готовности.
-3. Если задача затрагивает чужую незавершённую работу, не перезаписывай её. Согласуй границу изменений.
-4. Составь короткий план реализации и проверок. Для небольшой задачи не создавай отдельный план-файл. Если запрос ясен, переходи к реализации без дополнительного подтверждения плана.
+1. Identify the task ID, related AC, expected result, and dependencies in ROADMAP. For a bug, find the relevant rule or task and use only existing IDs.
+2. Check `git status --short`, the current branch, and the relevant scenes, tests, and implementation. Establish what works before treating it as complete.
+3. If the task overlaps someone else's unfinished work, coordinate the boundary and preserve their changes.
+4. Outline the implementation and checks. Small tasks need no separate plan file. Proceed without extra plan approval when the request is clear.
 
-### Во время реализации
+### During implementation
 
-1. Реализуй минимальный работающий вертикальный срез с учётом выполненных зависимостей.
-2. Добавь или обнови связанные тесты. Для дефекта сначала воспроизведи его и по возможности зафиксируй тест, который падал до исправления.
-3. Запусти необходимые проверки; исправь обнаруженные регрессии в пределах задачи. Не ослабляй тесты, не подавляй ошибки и не меняй спецификацию ради зелёного результата.
-4. Проверь итоговый diff: архитектурные границы, импорты, ссылки сцен, случайно добавленные файлы и несвязанные изменения.
-5. Подготовь запускаемую сцену или билд и короткий сценарий проверки. Для изменений внутренних правил без визуального результата достаточно применимых автоматизированных проверок.
+1. Implement the smallest working vertical slice once its dependencies are satisfied.
+2. Add or update relevant tests. For a defect, reproduce it first and capture a failing regression test where possible.
+3. Run the required checks and fix regressions within scope. Preserve the strength of the tests, surface errors, and follow the specification.
+4. Review the final diff for architectural boundaries, imports, scene references, accidentally added files, and unrelated changes.
+5. Provide a runnable scene or build and a short verification scenario. Applicable automated checks suffice for internal rule changes with no visible effect.
 
-### После реализации
+### After implementation
 
-- Работа без календарных оценок: следующий этап после приёмки Gate; независимые задачи допускаются заранее по ROADMAP.
-- Передай результат автору в статусе `REVIEW`; при блокере — `BLOCKED` с причиной. `DONE` подтверждает только автор. Отметки в ROADMAP ведутся по принятому процессу, без самовольной отметки Gate.
-- Для значимого среза и каждого Gate подготовь браузерный билд либо явно укажи блокер экспорта.
-- Если автор сообщает баг, не требуй от него поиска причины или технического патча; диагностируй самостоятельно по доступным данным. Запрашивай только недостающие сведения, без которых воспроизведение невозможно.
-- После исправления передай новую сборку, список исправленных дефектов и результаты повторных проверок.
+- Advance to the next milestone after Gate acceptance. Independent tasks may start earlier where ROADMAP allows. Work proceeds without calendar estimates.
+- Hand the result to the project owner as `REVIEW`, or as `BLOCKED` with the reason. Only the project owner confirms `DONE`. Update ROADMAP through the agreed process and leave Gate acceptance to the owner.
+- Provide a browser build for each significant slice and every Gate, or report the exact export blocker.
+- When the project owner reports a bug, diagnose it using the evidence available. Ask only for information you need to reproduce it.
+- After fixing it, provide the new build, the fixed defects, and the results of repeated checks.
 
-## 8. Проверки и сборки
+## 8. Checks and builds
 
-Используй команды из README, когда они появились. Ниже базовые команды из Architecture §13–14, запускаемые из корня. Имя `godot` означает бинарник выбранной версии в PATH; при отличающемся пути используй фактический бинарник. На M0 сначала создай необходимые проект, runner и preset в рамках соответствующих задач; не выдавай отсутствующие проверки за пройденные.
+Follow the commands in the README once they are available. The commands below come from ARCHITECTURE §13–14 and run from the project root. `godot` means the pinned binary on PATH. Use the actual path if it differs. At M0, create the project, runner, and preset as their respective tasks require. Report unavailable checks as such.
 
 ```bash
-# Импорт проекта
+# Import the project
 godot --headless --path . --editor --import
 
-# Автоматизированные тесты
+# Automated tests
 godot --headless --path . --script res://tests/runner.gd
 
-# Запуск локального проекта
+# Run the local project
 godot --path .
 
-# Браузерная сборка
+# Browser build
 mkdir -p build/web
 godot --headless --path . --export-release Web build/web/index.html
 
-# Локальный HTTP-сервер для Web smoke (при наличии Python 3)
+# Local HTTP server for Web smoke testing (requires Python 3)
 python3 -m http.server 8000 --bind 127.0.0.1 --directory build/web
 ```
 
-Web-билд открывается по `http://127.0.0.1:8000/`, не через `file://`. Для параллельных сессий выбери свободный порт и укажи его в отчёте. Не оставляй фоновые процессы без необходимости. Для itch.io `index.html` и файлы Web-экспорта должны находиться в корне ZIP.
+Open the Web build at `http://127.0.0.1:8000/` and use HTTP instead of `file://`. For parallel sessions, choose a free port and include it in the report. Stop background processes once they are no longer needed. For itch.io, put `index.html` and the Web export files at the ZIP root.
 
-### Правила тестирования
+### Testing rules
 
-| Тип | Когда |
+| Type | When |
 | --- | --- |
-| Импорт и headless runner | После изменений кода, ресурсов, настроек проекта и сцен; после создания соответствующих инструментов |
-| Unit | Новые/изменённые детерминированные правила, границы значений, таймеры, приоритеты и регрессии |
-| Integration | Изменения состояния, взаимодействий, коллизий, навигации, UI, паузы и рестарта |
-| Web export / smoke | M0, значимые игровые срезы, каждый Gate и изменения, влияющие на экспорт или Web runtime |
-| Manual playtest | Автором на готовом билде: управление, читаемость, удовольствие, баланс и сценарии AC |
+| Import and headless runner | After changes to code, resources, project settings, or scenes once the tools exist |
+| Unit | New or changed deterministic rules, boundary values, timers, priorities, and regressions |
+| Integration | Changes to state, interactions, collisions, navigation, UI, pause, or restart |
+| Web export / smoke | M0, significant gameplay slices, each Gate, and changes affecting export or Web runtime |
+| Manual playtest | The project owner checks controls, readability, enjoyment, balance, and AC scenarios on a runnable build |
 
-Runner должен регистрировать проверки, сообщать actual/expected и завершаться ненулевым кодом при неудаче. Не используй только `assert()` как критерий успеха. В тестах управляй `delta` и конфигурацией, не жди реальных 360 с. Тесты должны быть воспроизводимы и очищать состояние между сценариями.
+The runner must register checks, report actual and expected values, and exit with a nonzero status on failure. Use a result mechanism beyond `assert()` alone. Control `delta` and configuration in tests to avoid waiting 360 real seconds. Tests must be reproducible and clean up their state between scenarios.
 
-Минимальный набор критичных регрессий определён в Architecture §13.2; сквозные сценарии — MVP §6. Проверяй затронутые случаи, а не только happy path. Успешный экспорт не равен успешному запуску в браузере; headless-тест не равен ручному playtest.
+ARCHITECTURE §13.2 lists the minimum critical regressions. MVP §6 defines E2E scenarios. Check affected edge cases as well as the happy path. Verify browser startup separately from export success and manual play separately from headless tests.
 
-При отсутствии Godot, export templates, браузера или другой возможности проверки сообщи точную команду, фактическую ошибку и что осталось проверить. Не утверждай совместимость с браузером, который не запускался.
+If Godot, export templates, a browser, or another validation requirement is unavailable, report the exact command, error, and pending check. Claim browser compatibility only for browsers actually tested.
 
-## 9. Git и параллельная работа
+## 9. Git and parallel work
 
-- Не выполняй `reset --hard`, `clean -fd`, force push, удаление веток или переписывание истории без отдельного разрешения. Не удаляй и не откатывай изменения автора или другого агента.
-- Один исполнитель отвечает за одну задачу; второй агент может провести независимое ревью. Не редактируйте одновременно один и тот же набор сцен, Resources и контрактов без координации.
-- Для независимых задач допустимы отдельные ветки/worktree, по согласованным границам файлов. Не создавай дополнительную инфраструктуру для каждой небольшой задачи.
-- Если используются worktree, не разделяй между ними изменяемые `build/` и `.godot/`. Интеграция требует общего smoke-теста.
-- Используй атомарные изменения. Если автор поручил оформить коммит, применяй Conventional Commits на английском: `feat(sandbox): implement escape interaction`, `fix(mimic): preserve suspicion on reentry`, `test(round): cover simultaneous deadlines`. Без соответствующего поручения не выполняй commit/push/merge; предложи сообщение коммита в отчёте.
-- Не изменяй CI, git hooks, правила веток и настройки IDE ради обхода проверок. Не публикуй релиз, не отправляй конкурсную заявку и не отправляй секреты во внешние сервисы самостоятельно.
-- Коммить необходимые `.gd`, `.tscn`, `.tres`, `.uid`, `.import` sidecar-файлы, `project.godot`, `export_presets.cfg`, исходные ассеты и документацию. Не коммить `.godot/`, `build/`, локальные настройки IDE, credentials, токены и промокоды. Не путай `.import` sidecar с кэшем `.godot/imported/`.
-- Перед передачей результата укажи фактическую ревизию либо факт незакоммиченных изменений; не придумывай commit hash.
+- Get separate authorization before `reset --hard`, `clean -fd`, force-pushing, deleting branches, or rewriting history. Preserve the project owner's and other agents' changes.
+- Assign one implementer per task. A second agent may review it independently. Coordinate before editing the same scenes, resources, or contracts in parallel.
+- Use separate branches or worktrees for independent tasks where the file boundaries are agreed. Keep small tasks free of unnecessary infrastructure.
+- If using worktrees, give each separate mutable `build/` and `.godot/` directories. Run a shared smoke test after integration.
+- Keep changes atomic. When the project owner requests a commit, use Conventional Commits in English, for example `feat(sandbox): implement escape interaction`, `fix(mimic): preserve suspicion on reentry`, or `test(round): cover simultaneous deadlines`. Commit, push, or merge only when asked. Otherwise, suggest a commit message in the report.
+- Keep CI, Git hooks, branch rules, and IDE settings intact when checks fail. Get authorization before publishing a release or submitting a contest entry. Keep secrets out of external services.
+- Commit required `.gd`, `.tscn`, `.tres`, `.uid`, and `.import` sidecar files, `project.godot`, `export_presets.cfg`, source assets, and documentation. Keep `.godot/`, `build/`, local IDE settings, credentials, tokens, and promo codes out of commits. Track the `.import` sidecar files separately from the `.godot/imported/` cache.
+- Report the actual revision or identify uncommitted changes when handing over the result.
 
-## 10. Ревью и исправление дефектов
+## 10. Reviews and defect fixes
 
-Если задача — review, не переписывай код без поручения. Сначала сообщи находки по серьёзности: блокирующие ошибки, нарушения GDD/MVP/Architecture, регрессии, проблемы Web и тестов; для каждой — файл/строка, сценарий, причина, предлагаемый способ исправления. Стилистические замечания вторичны. Если дефектов не обнаружено, укажи остаточные риски и непроведённые проверки.
+For a review, change code only when asked. Report findings in severity order, starting with blocking defects, violations of GDD/MVP/ARCHITECTURE, regressions, Web issues, and test issues. For each, include the file and line, scenario, cause, and proposed fix. Report style concerns after functional findings. If there are no findings, state residual risks and checks you did not run.
 
-При исправлении:
+When fixing a defect:
 
-1. Воспроизведи наблюдаемое поведение на соответствующей ревизии или объясни, почему это не удалось.
-2. Определи первопричину, а не только симптом. Проверь связанные правила и потребителей контракта.
-3. Исправь минимально необходимую область; добавь регрессионную проверку, если возможно.
-4. Повтори применимые проверки и подготовь новый билд.
+1. Reproduce the observed behavior on the relevant revision or explain what prevented reproduction.
+2. Identify the root cause and check the relevant rules and callers.
+3. Make the smallest effective fix and add a regression check where possible.
+4. Repeat the applicable checks and provide a new build.
 
-Блокирующие дефекты запуска, управления, прохождения, исходов, рестарта и обязательных требований P0 устраняются до приёмки связанного Gate. Не маскируй их косметическими изменениями.
+Fix blocking launch, control, progression, outcome, restart, and mandatory P0 defects before Gate acceptance. Cosmetic changes cannot substitute for these fixes.
 
-## 11. Документация и AI workflow
+## 11. Documentation and AI workflow
 
-- Обновляй README при изменении воспроизводимых команд запуска, сборки или тестирования.
-- В `docs/DEVLOG.md` фиксируй значимые итерации по мере работы: задача, агент/инструмент, что было сделано, наблюдаемые результаты тестов, билд или ревизия, решения автора и известные ограничения. Сохраняй реальные примеры взаимодействия и исправления дефектов для `AI_SHOWCASE.md`.
-- Не выдумывай вклад JetBrains Air, Junie или Codex, количество проверок, сэкономленное время и историю работы. Не сохраняй промокоды, секреты, персональные данные и необязательные полные логи переписки.
+- Update the README when reproducible run, build, or test commands change.
+- Record significant iterations in `docs/DEVLOG.md` as work progresses. Include the task, agent or tool, changes, observed test results, build or revision, owner decisions, and known limitations. Preserve real examples of collaboration and defect fixes for `AI_SHOWCASE.md`.
+- Record actual JetBrains Air, Junie, and Codex contributions, test counts, time savings, and work history. Keep promo codes, secrets, personal data, and unnecessary full transcripts out of documentation.
 
-## 12. Формат передачи задачи
+## 12. Task handoff format
 
-Автор может поручить задачу одной строкой: `Реализуй M0-01 по Roadmap`. Агент самостоятельно извлекает подробности, зависимости и критерии из репозитория. При необходимости используется следующий формат:
+The project owner can assign a task in one line, for example `Implement M0-01 from the Roadmap`. The agent finds the details, dependencies, and criteria in the repository. Use this format when needed:
 
 ```text
 Task: Mx-yy / BUG
-Goal: ожидаемый результат
-References: MVP-xx / AC-xx / раздел Architecture
-Scope: что входит и что не входит (если отличается от Roadmap)
-Notes: дополнительные ограничения автора
+Goal: expected result
+References: MVP-xx / AC-xx / Architecture section
+Scope: included and excluded work if it differs from ROADMAP
+Notes: additional constraints from the project owner
 ```
 
-Если задача относится к уже реализованному этапу, проверь фактическое состояние вместо повторной инициализации или замены проекта.
+For a previously implemented milestone, check the current state before making changes.
 
-## 13. Формат отчёта агента
+## 13. Agent report format
 
-Отчёт краткий, на русском; не пересказывай весь diff. Английские идентификаторы и диагностические сообщения сохраняй без перевода, когда это важно.
+Write a short report in Russian. Summarize the result and retain English identifiers and diagnostic messages when their exact wording matters.
 
 ```markdown
-## Task: Mx-yy — название
+## Task: Mx-yy — title
 Status: REVIEW / BLOCKED
 
-### Изменения
-- Что реализовано и какие AC затронуты.
+### Changes
+- What was implemented and which AC are affected.
 
-### Проверки
-- Команда — PASS / FAIL / NOT RUN; фактический результат.
+### Checks
+- Command — PASS / FAIL / NOT RUN and the actual result.
 
-### Как проверить
-- Ревизия/ветка или незакоммиченные изменения.
-- Путь к билду или команда запуска.
-- Короткие шаги и ожидаемое поведение.
+### How to verify
+- Revision, branch, or uncommitted changes.
+- Build path or launch command.
+- Short steps and expected behavior.
 
-### Ограничения
-- Известные проблемы, пропущенные проверки, решения для автора.
-- Если ограничений не выявлено, так и указать.
+### Limitations
+- Known problems, skipped checks, and decisions for the project owner.
+- State when no limitations were found.
 
 ### Git
-- Commit hash, если коммит был выполнен по поручению;
-  иначе предложенное сообщение коммита.
+- Commit hash if the owner requested a commit, or the suggested commit message.
 ```
 
-Для задачи без визуального результата вместо шагов playtest перечисли необходимые технические проверки. Не перекладывай автоматизируемую диагностику на автора. При `BLOCKED` укажи минимальное действие, необходимое для продолжения, и что уже удалось выполнить.
+For work without a visible result, list the relevant technical checks in place of playtest steps. Handle diagnostics that can be automated. When reporting `BLOCKED`, state the smallest action needed to proceed and the progress already made.
 
 ## 14. Definition of Done
 
-Перед передачей в `REVIEW` проверь применимые условия:
+Before marking work `REVIEW`, check the applicable conditions:
 
-- [ ] Согласованный scope выполнен; необходимые зависимости соблюдены.
-- [ ] Реализация соответствует GDD, MVP и ARCHITECTURE; нет несогласованных изменений правил и контрактов.
-- [ ] Структура, код и ресурсы проверены; нет лишних зависимостей, пустых заглушек и несвязанных изменений.
-- [ ] Новые правила и исправления покрыты применимыми тестами; существующие тесты прошли или блокер явно описан.
-- [ ] Для игрового изменения доступен проверяемый билд/сцена; для внутренних изменений — отчёт проверок. Для Gate доступен Web-билд либо указан блокер.
-- [ ] Выполнена самопроверка diff, предоставлены инструкция запуска, результаты и ограничения; нужные документы актуализированы.
+- [ ] The agreed scope is complete and its dependencies are satisfied.
+- [ ] The implementation follows GDD, MVP, and ARCHITECTURE. Rule and contract changes have approval.
+- [ ] The structure, code, and resources have been reviewed. The diff contains only relevant changes and dependencies.
+- [ ] Applicable tests cover new rules and fixes. Existing tests pass or the report identifies the blocker.
+- [ ] A playable change has a runnable build or scene. An internal change has a test report. Each Gate has a Web build or a documented blocker.
+- [ ] The diff has been reviewed and the handoff includes launch instructions, results, limitations, and updated documentation.
 
-Окончательный `DONE` требует приёмки автором в соответствии с ROADMAP §11. Агент не вправе объявлять работу принятой только на основании собственных тестов.
+Final `DONE` status requires acceptance from the project owner under ROADMAP §11. Test results alone do not grant acceptance.
