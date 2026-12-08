@@ -25,6 +25,8 @@ var facing_direction: Vector2 = Vector2.LEFT
 var _navigation_ready: bool = false
 var _has_navigation_target: bool = false
 var _last_navigation_target: Vector2
+var _empty_path_frame: int = -1
+var _empty_path_retries: int = 0
 var _captured_agent_offset: Vector2
 var _inspection_device: Device
 var _game_balance: GameBalance
@@ -294,6 +296,15 @@ func _advance_navigation(
 	_update_navigation_target(target_position, force_target_refresh)
 	var next_path_position: Vector2 = _navigation_agent.get_next_path_position()
 	if not _navigation_agent.is_target_reachable():
+		# A newly registered map can briefly return no path. Retry across physics
+		# frames before treating that response as an unreachable authored target.
+		if _navigation_agent.get_current_navigation_path().is_empty():
+			if _empty_path_frame != Engine.get_physics_frames():
+				_empty_path_frame = Engine.get_physics_frames()
+				_empty_path_retries += 1
+			if _empty_path_retries <= 3:
+				velocity = Vector2.ZERO
+				return NavigationStatus.MOVING
 		velocity = Vector2.ZERO
 		_has_navigation_target = false
 		return NavigationStatus.UNREACHABLE
@@ -341,6 +352,8 @@ func _update_navigation_target(target_position: Vector2, force_refresh: bool = f
 		return
 
 	_navigation_agent.target_position = target_position
+	_empty_path_retries = 0
+	_empty_path_frame = -1
 	_last_navigation_target = target_position
 	_has_navigation_target = true
 

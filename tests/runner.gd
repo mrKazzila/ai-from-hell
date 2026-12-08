@@ -708,12 +708,7 @@ func _test_developer_patrol_route() -> void:
 				developer.global_position.distance_to(previous_position)
 			)
 		_check_bool("Developer physically reaches each patrol point", waypoint_reached, true)
-		_check_bool(
-			"Developer stops near each patrol point",
-			developer.global_position.distance_to(waypoint_position)
-				<= navigation_agent.target_desired_distance + 0.1,
-			true
-		)
+		_check_float("Developer stops near each patrol point %s at %s" % [waypoint_position, developer.global_position], developer.global_position.distance_to(waypoint_position), 0.0, navigation_agent.target_desired_distance + 0.1)
 
 	for _frame_index: int in range(600):
 		if developer.brain.state == DeveloperBrain.State.WORK:
@@ -2151,8 +2146,10 @@ func _test_sandbox_temporary_limit() -> void:
 	_check_bool("Sandbox warning plays its generated tone", warning_player.stream != null and warning_player.playing, true)
 	round.advance_gameplay(4.99)
 	_check_bool("Sandbox remains occupied immediately before expiry", agent.is_in_sandbox(), true)
+	var expected_destination: Device = house.find_relocation_target(house.get_sandbox().global_position, &"", agent)
+	_check_bool("temporary visit has an eligible destination", expected_destination != null, true)
 	round.advance_gameplay(0.01)
-	_check_bool("expired visit relocates directly into Mimic", agent.current_mimic_device == device, true)
+	_check_bool("expired visit relocates directly into Mimic", agent.current_mimic_device == expected_destination, true)
 	_check_bool("relocated AI remains hidden and possessed", agent.location_state == AIAgent.LocationState.POSSESSED and not agent.visible, true)
 	_check_bool(
 		"relocation does not publish an intermediate Free state",
@@ -2163,7 +2160,7 @@ func _test_sandbox_temporary_limit() -> void:
 	var hud: Control = round.get_node("Interface/HUD") as Control
 	_check_bool(
 		"Sandbox deadline relocation immediately switches the HUD to the destination Mimic",
-		(hud.get_node("Context/Contents/Columns/Shelter/MimicDeviceLabel") as Label).text == "MIMIC — %s" % device.definition.display_name
+		(hud.get_node("Context/Contents/Columns/Shelter/MimicDeviceLabel") as Label).text == "MIMIC — %s" % agent.current_mimic_device.definition.display_name
 			and (hud.get_node("Context/Contents/Columns/Shelter/MimicTimerLabel") as Label).visible,
 		true
 	)
@@ -2190,7 +2187,7 @@ func _test_m4_content_catalog() -> void:
 	]
 	var expected_positions: Array[Vector2] = [
 		Vector2(224.0, 72.0),
-		Vector2(320.0, 160.0),
+		Vector2(400.0, 160.0),
 		Vector2(400.0, 80.0),
 		Vector2(768.0, 120.0),
 		Vector2(880.0, 192.0),
@@ -3394,7 +3391,8 @@ func _test_developer_return_to_work() -> void:
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var house: House = round.get_node("House") as House
 	round.set_physics_process(false)
-	var last_known_position: Vector2 = Vector2(224.0, 112.0)
+	var last_known_position: Vector2 = developer.global_position + Vector2(-80.0, 0.0)
+	developer.facing_direction = Vector2.LEFT
 	_check_bool("return-to-work setup releases AI from Sandbox", agent.release_from_sandbox(last_known_position), true)
 	round.advance_gameplay(developer.difficulty_profile.detection_duration)
 	_check_bool("Developer detects the free AI", developer.brain.state == DeveloperBrain.State.CHASE, true)

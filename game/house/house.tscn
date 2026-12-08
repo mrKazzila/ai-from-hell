@@ -460,7 +460,7 @@ text = "SERVER"
 horizontal_alignment = 1
 
 [node name="WorkPC" type="Node2D" parent="DeviceLocations"]
-position = Vector2(320, 160)
+position = Vector2(400, 160)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/WorkPC"]
 offset_left = -20.0
