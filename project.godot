@@ -13,6 +13,7 @@ config_version=5
 config/name="AI from Hell"
 run/main_scene="res://game/app/app.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/ui/favicon.png"
 
 [display]
 
