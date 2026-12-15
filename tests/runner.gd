@@ -35,6 +35,8 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	# Exercise initial navigation synchronization before other rounds populate the map.
+	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
 	await _run_test("Fullscreen requests once on mouse press", Callable(self, "_test_fullscreen_input"))
 	await _run_test("Developer thought bubbles follow context and yield to danger", Callable(self, "_test_developer_thoughts"))
 	await _run_test("ambient devices preserve live perception and damage", Callable(self, "_test_ambient_devices"))
@@ -73,7 +75,6 @@ func _run_tests() -> void:
 	await _run_test("player input exposes interaction intent", Callable(self, "_test_interaction_intent_api"))
 	await _run_test("interaction selection respects distance and action", Callable(self, "_test_interaction_selection"))
 	await _run_test("round contains a graybox house", Callable(self, "_test_round_contains_house"))
-	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
 	await _run_test("Developer starts at its work point", Callable(self, "_test_developer_work_start"))
 	await _run_test("Developer initial patrol waits five seconds only once", Callable(self, "_test_developer_initial_patrol"))
 	await _run_test("Developer patrols and returns to Work", Callable(self, "_test_developer_patrol_route"))
@@ -1914,7 +1915,8 @@ func _test_m4_visual_assets() -> void:
 	var developer_sprite: Sprite2D = round.get_node_or_null("Actors/Developer/Body") as Sprite2D
 	var ai_agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
-	var sandbox_sprite: Sprite2D = house.get_node_or_null("Sandbox/Cell") as Sprite2D
+	var sandbox_glow: SandboxGlow = house.get_node_or_null("Sandbox/Glow") as SandboxGlow
+	var sandbox_outline: Line2D = house.get_node_or_null("Sandbox/CageOutline") as Line2D
 	var smart_light_sprite: Sprite2D = house.get_node_or_null("InteractionTargets/SmartLight/Visual") as Sprite2D
 	_check_bool(
 		"AI Agent has its own pixel-art sprite",
@@ -1970,11 +1972,30 @@ func _test_m4_visual_assets() -> void:
 		true
 	)
 	_check_bool(
-		"Sandbox uses a distinct pixel-art enclosure",
-		sandbox_sprite != null
-			and sandbox_sprite.texture == art_atlas
-			and sandbox_sprite.region_enabled
-			and sandbox_sprite.region_rect.size == Vector2(96.0, 64.0),
+		"Sandbox presents a compact projected platform instead of a barred cell",
+		sandbox_glow != null
+			and sandbox_outline != null
+			and sandbox_outline.points.size() == 9
+			and sandbox_outline.points[0] == sandbox_outline.points[-1]
+			and house.get_node_or_null("Sandbox/Cell") == null
+			and house.get_node_or_null("Sandbox/SandboxLabel") == null,
+		true
+	)
+	_check_bool("room name labels are removed from the House", house.get_node_or_null("RoomLabels") == null, true)
+	var environment_svg: String = FileAccess.get_file_as_string("res://assets/sprites/environment_details.svg")
+	_check_bool(
+		"winter room decorations include two garlands and the Christmas tree",
+		environment_svg.contains("id=\"kitchen-garland\"")
+			and environment_svg.contains("id=\"bedroom-garland\"")
+			and environment_svg.contains("id=\"living-room-tree\""),
+		true
+	)
+	var floor_svg: String = FileAccess.get_file_as_string("res://assets/sprites/floor_details.svg")
+	_check_bool(
+		"room-specific decorative rugs are present",
+		floor_svg.contains("id=\"study-reading-rug\"")
+			and floor_svg.contains("id=\"kitchen-woven-mat\"")
+			and floor_svg.contains("id=\"living-room-holiday-rug\""),
 		true
 	)
 	_check_bool(
@@ -2210,6 +2231,16 @@ func _test_sandbox_start_and_escape() -> void:
 	var house: House = round.get_node("House") as House
 	var interaction_prompt: Label = round.get_node("Interface/HUD/Context/Contents/Columns/Actions/InteractionPrompt") as Label
 	var objective_label: Label = round.get_node("Interface/HUD/Progress/Contents/ObjectiveLabel") as Label
+	var sandbox_bounds: Rect2 = house.get_sandbox_bounds()
+	var cage_center: Vector2 = house.get_node("Sandbox").global_position
+	_check_bool(
+		"Sandbox movement keeps the 32-pixel AI inside the current cage",
+		sandbox_bounds.position.x >= cage_center.x - 16.0
+		and sandbox_bounds.end.x <= cage_center.x + 16.0
+		and sandbox_bounds.position.y >= cage_center.y - 5.0
+		and sandbox_bounds.end.y <= cage_center.y + 5.0,
+		true
+	)
 	_check_bool("round begins In Sandbox", agent.is_in_sandbox(), true)
 	_check_bool("initial objective names Sandbox escape", objective_label.text == "Escape the Sandbox", true)
 	_check_bool("E outside exit zone does not escape", not round.request_interaction(), true)
@@ -4851,14 +4882,14 @@ func _test_spawn_points_fit_agent() -> void:
 	camera.zoom = Vector2.ONE
 	camera.force_update_scroll()
 	await process_frame
-	var sandbox_cell: Sprite2D = house.get_node("Sandbox/Cell") as Sprite2D
-	sandbox_cell.position.x += 1200.0
+	var sandbox_outline: Line2D = house.get_node("Sandbox/CageOutline") as Line2D
+	sandbox_outline.position.x += 1200.0
 	_check_bool(
 		"viewport validation detects a visual object moved out of frame",
 		not _house_visuals_fit_viewport(house, viewport),
 		true
 	)
-	sandbox_cell.position.x -= 1200.0
+	sandbox_outline.position.x -= 1200.0
 	var furniture_blocks_agent: bool = false
 	for child: Node in house.get_node("Furniture").get_children():
 		if child is Furniture and not agent.can_occupy_position(child.global_position):
@@ -5878,8 +5909,9 @@ func _test_pol_d_presentation() -> void:
 	var ambience: Node2D = round.get_node("House/RoomAmbience") as Node2D
 	var glow: Node2D = round.get_node("House/Sandbox/Glow") as Node2D
 	var sandbox: Sandbox = round.get_node("House/Sandbox") as Sandbox
+	var sandbox_outline: Line2D = sandbox.get_node("CageOutline") as Line2D
 	_check_bool("POL-D floor decoration is below walls and furniture", ambience.get_index() < round.get_node("House/Walls").get_index(), true)
-	_check_bool("POL-D glow is below cage", glow.get_index() < sandbox.get_node("Cell").get_index(), true)
+	_check_bool("POL-D glow is below the state-responsive outline", glow.get_index() < sandbox_outline.get_index(), true)
 	var audio: AudioController = app.get_node("AudioController") as AudioController
 	audio.set_settings(false, true)
 	audio.stop_round_effects()

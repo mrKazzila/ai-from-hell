@@ -1637,3 +1637,9 @@ Working copy in REVIEW. Upload and publication are pending project owner accepta
 ### 2026-12-08 — English documentation (Codex, REVIEW)
 
 Codex translated project documentation in parallel. The English versions use the established paths, and the complete Russian originals are preserved beside them as `.ru.md` files. The migration includes the current M5-06 notes, Roadmap changes, and working release documents. Documentation checks covered original file contents, Markdown links, section coverage, and technical references. Godot tests, export, and browser checks were not run for this documentation change.
+
+### 2026-12-15 — Room presentation defect fixes (Codex, REVIEW)
+
+Reduced the Sandbox movement bounds to match the compact projected cage, shifted the bedroom garland away from the passage, and moved the study desk lamp clear of the Work PC. The garland and lamp glow coordinates follow the artwork. Added a focused Sandbox geometry assertion to the existing escape scenario. The pre-existing uncommitted room presentation work remains in place.
+
+The focused Sandbox scenario passed on the installed Godot 4.8 binary: 1 test, 14 checks, 0 failures. Project import exited successfully. The project is pinned to Godot 4.7.2, which was not available locally. Web export was attempted with 4.8 and failed because its `web_nothreads_debug.zip` and `web_nothreads_release.zip` templates were missing. The visual changes and the pinned-version build remain for owner review after Godot 4.7.2 and matching templates are available. No commit was made.

@@ -77,6 +77,12 @@ python3 -m http.server 8028 --bind 127.0.0.1 --directory build/pol-d-web
 
 The build is in `build/pol-d-web/`, with screenshots and logs in `build/pol-d-review/`. The existing `tools/` filter excludes the preview from Web exports. Screenshots show staged states. The [DEVLOG](docs/DEVLOG.md) entry for POL-D records the results, limitations, and manual scenario. The project owner accepted POL-B/POL-C and POL-D on 2026-12-04. Gate M5 awaits separate acceptance.
 
+To keep a new capture separate from accepted review screenshots, pass `--output-dir=res://build/<review-name>/` after `--capture`. Without this option, the preview keeps using `build/pol-d-review/`.
+
+```bash
+godot --path . --disable-vsync --max-fps 120 --script res://tools/polish_preview.gd -- --capture --output-dir=res://build/pol-winter-review/
+```
+
 ### POL-C — Character & HUD (POL-07/08, accepted)
 
 The in-world NPC and portrait share facial expressions. The Developer reacts briefly to detection, losing the trail, sabotage, a level increase, and Berserk. The color-coded meter shows thresholds and a separate bonus segment. [Report and manual checklist](docs/qa/POL_C_CHARACTER_HUD_REVIEW.md).

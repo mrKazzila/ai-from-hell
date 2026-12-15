@@ -44,7 +44,7 @@ func get_patrol_points() -> Array[Marker2D]:
 
 func get_sandbox_bounds() -> Rect2:
 	var sandbox_position: Vector2 = $Sandbox.global_position
-	return Rect2(sandbox_position + Vector2(-40.0, -24.0), Vector2(80.0, 48.0))
+	return Rect2(sandbox_position + Vector2(-14.0, -5.0), Vector2(28.0, 10.0))
 
 
 func get_sandbox() -> Sandbox:
