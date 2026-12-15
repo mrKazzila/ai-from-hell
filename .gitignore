@@ -16,3 +16,8 @@ build/
 *.pfx
 *.keystore
 *.jks
+
+# Local development history and generated artifacts
+/.maintainer/
+*.log
+export_credentials.cfg

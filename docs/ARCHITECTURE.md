@@ -1,7 +1,5 @@
 # AI from Hell — Technical Architecture
 
-[Original in Russian](ARCHITECTURE.ru.md)
-
 | Parameter | Value |
 | --- | --- |
 | Version | 0.1.0 |
@@ -47,96 +45,17 @@ All contributors and CI use the same Godot editor version and matching export te
 
 ## 3. Repository Structure
 
-The Godot project lives at the repository root (`res://`). Organize files by game subsystem and keep related scenes and scripts together.
+- `game/`: scenes, typed scripts and resources grouped by subsystem.
+- `assets/`: source artwork, audio, import sidecars and provenance notices.
+- `tests/`: headless runner, fixtures, navigation and UI checks.
+- `tools/`: reusable music generation, preview and Web tools.
+- `docs/`: gameplay rules, acceptance criteria and engineering contracts.
+- `.github/`: CI, community guidelines and contribution templates.
 
-```text
-.
-├── project.godot
-├── export_presets.cfg
-├── README.md
-├── AGENTS.md
-├── .gitignore
-├── docs/
-│   ├── GDD.md
-│   ├── MVP.md
-│   ├── ARCHITECTURE.md
-│   ├── ROADMAP.md
-│   └── DEVLOG.md
-├── game/
-│   ├── app/
-│   │   ├── app.tscn
-│   │   └── app.gd
-│   ├── round/
-│   │   ├── round.tscn
-│   │   ├── round_controller.gd
-│   │   ├── round_rules.gd
-│   │   ├── round_clock.gd
-│   │   ├── round_result.gd
-│   │   └── anger_meter.gd
-│   ├── world/
-│   │   ├── house/
-│   │   │   ├── house.tscn
-│   │   │   └── house.gd
-│   │   ├── device_registry.gd
-│   │   └── interaction_area.gd
-│   ├── actors/
-│   │   ├── ai/
-│   │   │   ├── ai_agent.tscn
-│   │   │   ├── ai_agent.gd
-│   │   │   └── player_input.gd
-│   │   └── developer/
-│   │       ├── developer.tscn
-│   │       ├── developer.gd
-│   │       ├── developer_brain.gd
-│   │       ├── perception.gd
-│   │       └── investigation_event.gd
-│   ├── devices/
-│   │   ├── device.tscn
-│   │   ├── device.gd
-│   │   ├── device_definition.gd
-│   │   ├── mimic_slot.gd
-│   │   ├── sabotage_action.gd
-│   │   └── variants/
-│   ├── sandbox/
-│   │   ├── sandbox.tscn
-│   │   └── sandbox.gd
-│   ├── config/
-│   │   ├── game_balance.gd
-│   │   ├── difficulty_profile.gd
-│   │   └── default_balance.tres
-│   ├── content/
-│   │   ├── devices/
-│   │   └── sabotages/
-│   ├── ui/
-│   │   ├── main_menu/
-│   │   ├── hud/
-│   │   ├── pause_menu/
-│   │   ├── audio_settings/
-│   │   ├── how_to_play/
-│   │   ├── credits/
-│   │   ├── tutorial/
-│   │   └── result/
-│   └── audio/
-│       ├── audio_controller.gd
-│       └── audio_settings_store.gd
-├── assets/
-│   ├── sprites/
-│   ├── tilesets/
-│   ├── ui/
-│   ├── fonts/
-│   ├── music/
-│   └── sfx/
-├── tests/
-│   ├── runner.gd
-│   ├── unit/
-│   ├── integration/
-│   └── fixtures/
-└── build/                       # Ignored by Git
-```
-
-This is the target P0 layout. Add files as their tasks are implemented and keep empty directories and unused stubs out of commits.
-
-Use `snake_case` for files and directories, `PascalCase` for classes and nodes, `snake_case` for methods, properties, and signals, and `UPPER_SNAKE_CASE` for constants and enum values. Use English for code, technical identifiers, MVP in-game text, and project documentation. Russian documentation originals are preserved beside the primary English files with the `.ru.md` suffix.
+The project root contains Godot configuration, README, LICENSE and AGENTS.md.
+`RoundController` is the class in `game/round/round.gd`; House lives in
+`game/house/`. The contracts below describe responsibilities, not a required
+one-file-per-component layout.
 
 ## 4. Scenes and Application Lifecycle
 
@@ -567,7 +486,7 @@ mkdir -p build/web
 godot --headless --path . --export-release Web build/web/index.html
 ```
 
-Use a local HTTP server to test the files instead of opening them through `file://`. The itch.io ZIP contains `index.html` at its root and all Godot Web build files. Check the release in current Chrome, Firefox, and Safari on available desktop platforms. Actual tests establish compatibility. CI can run import, headless tests, and Web export. The Roadmap defines the specific provider and configuration.
+Use a local HTTP server to test the files instead of opening them through `file://`. The itch.io ZIP contains `index.html` at its root and all Godot Web build files. Check the release in current Chrome, Firefox, and Safari on available desktop platforms. Actual tests establish compatibility. CI can run import, headless tests, and Web export. The GitHub Actions workflow in `.github/workflows/ci.yml` defines CI configuration.
 
 Record asset licenses and sources as assets are added, and include required attribution in Credits. The game requires no external API or backend. All sabotages and devices are simulations within the game world.
 
@@ -583,19 +502,6 @@ Record asset licenses and sources as assets are added, and include required attr
 | New visual effects | Presentation nodes and event subscriptions that leave round rules intact |
 
 Adding content under the same game rules should require no rewrite of RoundRules. Detailed designs for mobile Mimic, multiple maps, and other P1 or out-of-scope features wait until P0 is ready.
-
-## 16. Technical Milestones
-
-| MVP Milestone | Architectural Outcome |
-| --- | --- |
-| M0 | Root Godot project, App, basic InputMap, minimal runner, Web preset, and first build |
-| M1 | House, physics layers, AIAgent, Sandbox, and basic devices |
-| M2 | RoundController, AngerMeter, RoundClock, RoundRules, basic DeveloperBrain, and outcome |
-| M3 | Full Mimic and Sandbox mechanics, NPC priorities, both deadlines, coordinated tick, HUD, and regression coverage |
-| M4 | All P0 content, map, 5 outcomes, UI, audio, and settings |
-| M5–M6 | Integration checks, balance, Web release, and publication |
-
-The order follows the MVP. `ROADMAP.md` details internal tasks and dependencies. At each milestone, build the minimum working component needed for the next playable build.
 
 ## 17. Architecture Decisions and Constraints
 

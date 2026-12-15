@@ -1,7 +1,5 @@
 # AI from Hell — Game Design Document
 
-[Original in Russian](GDD.ru.md)
-
 | Parameter | Value |
 | --- | --- |
 | Version | 0.3.0 |
@@ -458,40 +456,6 @@ The minimum set covers interaction, successful sabotage, detection warning, devi
 - A Perfect Win requires the router secret after 100% and all eight regular sabotages. The secret with 7/8 gives SECRET WIN. Verify on the finished map that at least one route lets the player reach 115% and return in time under the usual rules.
 - Playtest the hidden 360 s overall limit. It must cap long rounds while allowing an ordinary playthrough at the target pace of 3–5 minutes.
 
-## 15. MVP Scope
-
-### 15.1. P0 — Required Scope
-
-| Component | Scope |
-| --- | --- |
-| Map | 1 house, 4 areas |
-| Characters | 1 AI, 1 Developer NPC |
-| Sandbox | Escape, shelter limit, forced relocation, re-entry lockout, final return |
-| Movement | Free movement and collisions |
-| Sabotage | 8 regular one-time actions and the router secret |
-| Mimic | 5 stationary hiding places, suspicion, inspection, stay limit, and reduced effectiveness in the Final Hunt |
-| Anger | 0–115%, 5 levels, Final Hunt at the 100% threshold, and an additional Perfect Win |
-| Timers | 25 s Final Hunt, hidden 360 s overall limit, and shelter limits |
-| NPC | FSM, patrol, reactions, detection, chase, capture |
-| UI | Menu, Audio Settings, tutorial, HUD, 2 win screens, 3 loss screens, restart |
-| Audio | Basic music and sound effects, independent switches with persistent settings |
-| Art | Readable game objects and visual feedback |
-| Build | Working browser version, published on itch.io |
-
-### 15.2. P1 — Extensions After P0 Is Ready
-
-- Mobile hiding place inside the Robot Vacuum.
-- Additional animation, sound effects, and dynamic music.
-- Comical messages from the AI and Developer.
-- Local best completion times.
-- Additional sabotages that preserve game balance.
-
-### 15.3. Out of Scope for the MVP
-
-Multiplayer, multiple houses, procedural generation, complex hacking minigames, a real LLM API inside the game, actual smart home interactions, server backend, online leaderboards, inventory, progression, combat, and a branching story campaign.
-
-These features are outside the MVP. The architecture allows later addition of maps, devices, sabotages, and NPC behaviors under the same core gameplay rules. Extensibility must avoid adding scope through unused subsystems.
-
 ## 16. Technical Constraints
 
 - Godot 4, GDScript, and the Compatibility renderer for Web export.
@@ -506,44 +470,84 @@ These features are outside the MVP. The architecture allows later addition of ma
 
 After GDD approval, separate documents describe the project architecture, Godot scene structure, implementation milestones, and task details.
 
-## 17. MVP Readiness Criteria
+## Developer ambient behavior
 
-- [ ] The player can start a round from the main menu and leave the Sandbox voluntarily.
-- [ ] All four sections of the house are reachable, collisions work, and an alternate return route exists.
-- [ ] All eight regular sabotages and the secret work, record completion once, and provide clear feedback.
-- [ ] The player can reach 100% anger without completing every sabotage.
-- [ ] The player can enter and leave all five Mimic-compatible devices. Suspicion rises and falls according to the rules.
-- [ ] The Developer reacts to visible AI, noise, and suspicious devices using only the signals available to him.
-- [ ] The player can break a chase and wait out danger in the Sandbox for up to 30 s without losing progress. The limit is disabled at the start and after the result.
-- [ ] After 30 s, the AI automatically moves to an available device, or to the exit point if no device is available. Sandbox re-entry is locked for 10 s after leaving temporary shelter.
-- [ ] Mimic ends when the 15 s limit expires. Re-entry to the same device is locked for 3 s. In the Final Hunt, the limit drops to 5 s and suspicion rises twice as fast.
-- [ ] The Developer cannot capture the AI inside the Sandbox after voluntary entry.
-- [ ] Reaching 100% anger begins the Final Hunt and its 25 s countdown. The Sandbox lights up without explicit text directions or arrows.
-- [ ] Voluntary return at 100% anger without the secret before both timers expire gives AI WINS regardless of the re-entry lockout.
-- [ ] The eight regular sabotages have a potential of 115%, capped at 100%. The secret adds 15%. The anger meter shows values above 100%, while Berserk intensity and the Final Hunt timer stay unchanged.
-- [ ] Voluntary return at 115% anger after the secret and before both timers expire gives SECRET WIN! with 7/8 regular sabotages or PERFECT WIN! with 8/8.
-- [ ] Final Hunt timeout triggers Emergency Containment and the EMERGENCY CONTAINMENT screen.
-- [ ] The global timer starts with the round, stays hidden in the HUD, and shows the separate SESSION EXPIRED screen after 360 s of active gameplay regardless of progress.
-- [ ] When both timers expire together, the game records Session Timeout. Entering the Sandbox after either timer expires cannot win the round.
-- [ ] Pause freezes game timers. Resuming continues from the same values.
-- [ ] Capture of a free or hidden AI forces a return and shows the distinct AGENT CAPTURED screen. Each of the three loss screens explains the cause and displays the privileges revocation message.
-- [ ] Restart fully resets game state, allowing replay without reloading the page.
-- [ ] At least two routes and sabotage orders can lead to regular victory. At least one route allows PERFECT WIN.
-- [ ] A new player can understand the controls and infer the final objective from visual cues without help from the project owner.
-- [ ] The main menu offers Play, help via `?`, Credits, and Audio Settings. The results screen offers a restart and a return to the menu.
-- [ ] Music and Sound Effects can be muted independently from the main and pause menus. Changes leave gameplay noise intact and persist on restart and browser reopen when local storage is available.
-- [ ] The browser version launches and supports a full round on itch.io.
+## 3. Three activities
 
-## 18. Risks
+| ID | Activity | Where | Base duration **on site** | Animation / cue | Condition |
+|---|---|---|---|---|---|
+| `COFFEE_BREAK` | Make or drink coffee | Kitchen, Coffee Machine | **4–6 s** | Pause at the machine, mug or steam, brief satisfied or tired expression | Device available for everyday use and destination reachable |
+| `TV_BREAK` | Watch TV or listen to music | Living Room, Television **or** Smart Speaker | **3–5 s** | Turn toward the device, a brief relaxed pose or a musical note | Selected device available and destination reachable |
+| `THINKING` | Think through a hard problem | Workstation or a suitable patrol point | **2–4 s** | Thinking pose, `…`, or a short thought or grumble | No higher-priority events |
 
-| Risk | Mitigation |
-| --- | --- |
-| Complex NPC behavior | One FSM, a limited set of events, target priorities, and predictable visibility rules. |
-| Final Hunt too easy or impossible | Configurable speeds, sight, routes, detection time, return timer, and Mimic parameters. Test a full round. |
-| Hiding lets rounds drag on | Sandbox and Mimic time limits, forced relocation/exit, re-entry lockouts, one-time sabotages, and a global limit of 360 s. |
-| Perfect Win is unreachable | Verify a route that completes the router secret after reaching 100% within both timers. Tune the map and action durations. |
-| Unexpected loss to the hidden timer | Margin above the target pace, a separate screen explaining the cause of defeat, and testing with new players. |
-| Player misses the final goal | Familiar cell icon, Sandbox pulsing, and high-contrast countdown. Test with new players without hints from the project owner. |
-| Hiding places and capture reasons are hard to read | Suspicion and inspection indicators with clear visual cues. |
-| Content production scope grows | One map, a fixed action catalog, and reusable devices. |
-| Web export problems | Verify the Compatibility renderer and browser build before producing the main content. |
+**Important:** The duration excludes travel to the device. The Developer must walk to the activity. Skip the attempt and resume ordinary behavior if the path is unavailable or travel clearly disrupts the existing patrol.
+
+`TV_BREAK` is **one activity type** with two possible targets. No separate complex systems for watching and listening are needed.
+
+### Sample short thoughts (original lines)
+
+- Calm: `"One more fix..."`, `"Coffee first."`, `"Looks fine to me."`
+- Annoyed: `"Why is this failing?"`, `"It worked yesterday..."`, `"Where are my logs?"`
+- Thinking: `"Race condition?"`, `"Maybe the cache..."`, `"One more test."`
+
+These lines illustrate the tone. Short bubbles must remain readable at the actual camera zoom and clear of player prompts.
+
+## 4. Behavior rules
+
+### Priorities
+
+**Capture / Chase / Final Hunt > Investigate / Inspect > Ambient Activity > ordinary Patrol/Work.**
+
+Ambient activity is available **only** when no higher-priority target or event is pending. Detection and reactions remain active during activities. On alert, the NPC must immediately cancel the activity, clear its visuals, and continue the existing FSM.
+
+Use a small component or scheduler integrated with the existing NPC behavior to avoid a competing independent FSM. Choose the exact structure after inspecting the code.
+
+### Mood context
+
+| State/mood | Ambient behavior |
+|---|---|
+| Calm (`Calm`) | All three activities allowed |
+| Annoyed (`Annoyed`) | Coffee and brief Thinking remain available. TV is less frequent or skipped |
+| Suspicious or searching for AI (`Suspicious` or active Investigate) | Do not start activities or pause an investigation |
+| Fury (`Furious`, `Berserk`) | Do not start activities. Emotions can appear through the existing system |
+| `Final Hunt`, `Chase`, `Capture` | Activities forbidden and canceled immediately |
+
+Map these moods to the existing states if code names differ. Keep the existing set of anger states.
+
+### Controlled randomness
+
+Proposed **starting** settings. Changes after playtesting require separate approval.
+
+- Check activity eligibility at a **safe transition** between Patrol/Work waypoints, avoiding per-frame checks.
+- Probability of choosing an activity at an eligible opportunity: **30–40%**.
+- Global cooldown between activity starts: **25–40 s**, with variation to avoid a fixed rhythm.
+- Avoid repeating the same activity type twice in a row when other eligible options exist.
+- Run at most one activity at a time.
+- Skip unavailable devices or destinations without retrying every frame.
+- Use a controlled RNG seed or replaceable generator in tests. Real play should retain variation.
+
+The rule allows long gaps between activities. Gameplay takes priority over variety.
+
+### Interaction with devices
+
+- If the Coffee Machine, TV, or speaker was sabotaged, skip relaxed ambient animations on the broken device.
+- If the game already reacts to sabotage through Inspect/Investigate, use that priority mechanism without duplicating the reaction or awarding anger again.
+- Ambient actions must not mark a device as visited by the player, perform sabotage, reset progress, or change gameplay flags.
+
+### Thought bubbles
+
+A separate `DeveloperThought` UI component reads Developer state and uses its own random generator. The first thought can appear after 2–4 s while the NPC is still at Work PC. Subsequent lines start 12–20 s apart when there is a safe position on screen. They last 2–3 s and may disappear sooner on a context change.
+
+A single catalog contains 34 English lines. Work and Patrol use different calm lines. Thinking, Coffee, and TV/Music get their own variations after arrival. Annoyed and Suspicious give complaints, and Furious gives short emotional lines. The last five lines shown are excluded from the next draw. Warnings and the threat-level label remain visible independently of thoughts.
+
+Thoughts are limited to safe Work, Patrol, and on-site breaks. They stay hidden during Chase, Capture, Investigate, Inspect, Repair, Final Hunt, outcome resolution, and Sandbox/Mimic warnings. Pause closes the current line. The thin-framed panel is drawn in HUD coordinates inside the map area. If room above is insufficient, it appears below the NPC, yields to device prompts, and adds an ellipsis to long text.
+
+
+### Ambient presentation constraints
+
+- Preserve the Developer's canonical hair, glasses, **orange-brown clothes**, and identifiable silhouette across animations.
+- Favor small poses, such as a turn, lean, mug gesture, or thoughtful expression.
+- Keep thought bubbles light, small, brief, and distinct from AI detection cues. Avoid showing a thought throughout an entire activity.
+- Use the visual language of the existing HUD and Main Menu, without copying unrelated outside assets.
+- Add sound only if a suitable lightweight asset is available, with volume and mute through the existing Audio UI. Voice lines are optional.
+- Keep the count of persistent Web processes and expensive effects from increasing.
