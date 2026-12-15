@@ -1,7 +1,5 @@
 # AI from Hell — MVP Specification
 
-[Original in Russian](MVP.ru.md)
-
 | Parameter | Value |
 | --- | --- |
 | Version | 0.1.0 |
@@ -232,22 +230,6 @@ The secret catalog entry is `Dial Up`, Router, study, +15%, no gameplay noise, a
 - [ ] AC-11.3. The published itch.io page lets players launch the game, finish a round, and replay without reloading the page.
 - [ ] AC-11.4. Credits list the creators, tools, and required third-party asset attribution. Licenses permit use and publication.
 
-## 5. Playable Build Sequence
-
-The milestones define implementation order and checkpoints. `ROADMAP.md` records specific tasks, dates, and dependencies.
-
-| Milestone | Outcome | Gate |
-| --- | --- | --- |
-| M0 — Walking Skeleton | Godot project, test scene, input, and first Web export | The build runs in a browser and the character responds to controls |
-| M1 — Graybox | Sandbox, simplified house geometry, collisions, and interactions | The player can leave the cell, move between areas, and interact with a test device |
-| M2 — Core Loop | NPC, detection, chase, simple hiding, reduced sabotage set, anger, and round outcomes | The complete loop from escape to regular victory or capture is playable with temporary content |
-| M3 — Vertical Slice | Full Mimic and Sandbox behavior, noise, anger levels, Final Hunt, overall limit, and integrated HUD | Gameplay systems work together, including timers, pause, and round reset |
-| M4 — Feature Complete | All four areas, eight regular sabotages and the router secret, five hiding places, six outcomes, menus, tutorial, settings, and required audiovisual feedback | All P0 requirements are implemented. Regular and Perfect Wins and all three losses can be verified |
-| M5 — Release Candidate | Balance, bug fixes, licenses, and browser build | Acceptance criteria, end-to-end scenarios, and the Definition of Done pass before publication |
-| M6 — Release | Public version on itch.io | A full round has been verified in the published build |
-
-Temporary art and abbreviated data are allowed in M0–M3. Keep test settings out of release configuration. Consider P1 only after P0 is ready.
-
 ## 6. End-to-End Acceptance Scenarios
 
 Run these scenarios on an integrated build. Verify deterministic rules and boundary values separately from manual playthroughs.
@@ -281,18 +263,6 @@ Before release, complete the following checks.
 - [ ] Check that new players can recognize the rules and that typical rounds match the 3–5 minute target pace without routine surprise losses to the hidden limit.
 - [ ] Record actual routes, times, outcomes, and issues. Keep approved rule or parameter changes in sync with the GDD.
 
-## 8. P1 — Extensions After P0 Is Ready
-
-| ID | Feature |
-| --- | --- |
-| EXT-01 | Mobile Mimic inside the Robot Vacuum |
-| EXT-02 | Extra animations, effects, and dynamic music |
-| EXT-03 | More humorous messages and lines from the AI and Developer |
-| EXT-04 | Local best completion times |
-| EXT-05 | Additional sabotages that preserve balance |
-
-Basic music, required sound effects, the Robot Vacuum sabotage, and messages for all six outcomes are required at P0 and are already included before the corresponding P1 extensions. New sabotages must preserve the required conditions for regular and Perfect Win. Catalog changes require approval and GDD alignment.
-
 ## 9. Out of Scope
 
 Multiplayer, multiple houses, procedural generation, complex hacking minigames, a real LLM API, real smart home controls, server backend, online leaderboards, inventory, progression, combat, and a branching story campaign.
@@ -307,7 +277,7 @@ Do not sacrifice P0 readiness to add stubs or general-purpose subsystems for the
 - Verify the deterministic rules for anger, one-time actions, timers, and outcomes independently of graphics.
 - Check browser export before producing main content. Use external assets only with suitable licenses.
 
-`ARCHITECTURE.md` covers the structure of scenes, nodes, and scripts, the event mechanism, and test tooling. `ROADMAP.md` covers dates, tasks, and dependencies. `AGENTS.md` covers agent workflows.
+[Architecture](ARCHITECTURE.md) covers component contracts and test tooling. [Agent instructions](../AGENTS.md) cover development workflows. Use GitHub Issues for proposed work; this document preserves acceptance criteria, not a release status report.
 
 ## 11. Definition of Done
 
@@ -323,3 +293,19 @@ The release MVP is ready when every condition below is met.
 - [ ] The GDD and MVP describe the actual release behavior with no unapproved deviations.
 
 Missing P1 features do not delay publication.
+
+## Developer ambient regression criteria
+
+These AC identifiers belong to the Developer ambient behavior task, distinct from
+the MVP identifiers above.
+
+- **AC-01:** `COFFEE_BREAK`, `TV_BREAK`, and `THINKING` can be observed in the calm state when conditions allow.
+- **AC-02:** Behavior varies between sessions, without constant repetition or a fixed time slot.
+- **AC-03:** The NPC walks to the device through existing navigation and returns to ordinary behavior.
+- **AC-04:** Unavailable and sabotaged devices are excluded. Neither anger nor sabotage progress changes again.
+- **AC-05:** The Developer can react to AI during an activity. `Chase`, `Investigate`, `Final Hunt`, and `Capture` interrupt it without perceptible delay.
+- **AC-06:** Cancellation leaves no stuck bubbles, invisible movement blocks, late callbacks, or broken routes.
+- **AC-07:** Visuals follow the canonical character and current style. Labels stay clear of the HUD.
+- **AC-08:** Regular win, `SECRET WIN`, `PERFECT WIN`, losses, Sandbox, Mimic, timers, and routes still work.
+- **AC-09:** Godot import, the full test runner, Web export, and available browser smoke tests pass. State verification limits.
+- **AC-10:** The finished build is manually playable with activities enabled, without a noticeable decline in game feel or balance.
