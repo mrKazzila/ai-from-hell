@@ -502,12 +502,16 @@ func _test_repeated_malfunction_noise() -> void:
 	round.advance_gameplay(interval)
 	_check_bool("missed sabotage remains unknown outside hearing", not developer.brain.has_device_task(device.target_id), true)
 	developer.global_position = device.global_position + Vector2(96.0, 0.0)
+	# Keep the hearing-boundary fixture stationary until the next signal.
+	# A live patrol can leave the radius while controlled time advances.
+	developer.brain.start(developer.global_position, [], developer.difficulty_profile)
 	paused = true
 	round.advance_gameplay(interval)
 	paused = false
 	_check_bool("pause cannot produce a repeated signal", not developer.brain.has_device_task(device.target_id), true)
 	round.advance_gameplay(interval - 0.1)
 	_check_bool("signal waits for its next active deadline", not developer.brain.has_device_task(device.target_id), true)
+	_check_float("observer remains at the hearing boundary", developer.global_position.distance_to(device.global_position), 96.0, 0.01)
 	round.advance_gameplay(0.11)
 	_check_bool("later signal is heard without seeing the malfunction", developer.brain.has_device_task(device.target_id), true)
 	_check_vector("repeated signal targets inspection point", developer.brain.current_target_position, device.get_inspection_position())
@@ -2246,11 +2250,12 @@ func _test_sandbox_start_and_escape() -> void:
 	_check_bool("E outside exit zone does not escape", not round.request_interaction(), true)
 	_check_bool("Space is unavailable in Sandbox", not round.request_mimic(), true)
 
-	Input.action_press(&"move_left")
-	await _wait_physics_frames(30)
-	Input.action_release(&"move_left")
-	_check_bool("movement remains inside Sandbox bounds", house.get_sandbox_bounds().has_point(agent.global_position), true)
-	_check_bool("Sandbox start movement cannot leave state", agent.is_in_sandbox(), true)
+	for action: StringName in [&"move_up", &"move_down", &"move_right", &"move_left"]:
+		Input.action_press(action)
+		await _wait_physics_frames(30)
+		Input.action_release(action)
+		_check_bool("%s remains inside Sandbox bounds" % action, sandbox_bounds.has_point(agent.global_position), true)
+		_check_bool("%s cannot leave Sandbox state" % action, agent.is_in_sandbox(), true)
 
 	Input.action_press(&"move_right")
 	await _wait_physics_frames(40)
@@ -2425,14 +2430,14 @@ func _test_m4_content_catalog() -> void:
 		&"smart_light",
 	]
 	var expected_positions: Array[Vector2] = [
-		Vector2(224.0, 72.0),
+		Vector2(224.0, 52.0),
 		Vector2(400.0, 160.0),
-		Vector2(400.0, 80.0),
-		Vector2(768.0, 120.0),
-		Vector2(880.0, 192.0),
-		Vector2(592.0, 416.0),
+		Vector2(400.0, 56.0),
+		Vector2(780.0, 88.0),
+		Vector2(904.0, 184.0),
+		Vector2(592.0, 420.0),
 		Vector2(760.0, 320.0),
-		Vector2(240.0, 432.0),
+		Vector2(278.0, 450.0),
 		Vector2(320.0, 320.0),
 	]
 	var expected_mimic: Array[bool] = [false, true, true, false, true, true, false, true, false]
@@ -2476,7 +2481,9 @@ func _test_m4_content_catalog() -> void:
 			device.target_id == expected_device_ids[device_index],
 			true
 		)
-		_check_vector("catalog device is placed at its M4-01 marker", device.global_position, expected_positions[device_index])
+		_check_vector("%s catalog device matches the room layout" % device.target_id, device.global_position, expected_positions[device_index])
+		var marker: Node2D = house.get_node("DeviceLocations").get_node(NodePath(String(device.name))) as Node2D
+		_check_vector("%s device agrees with its location marker" % device.target_id, device.global_position, marker.global_position)
 		_check_bool(
 			"device Mimic availability matches the approved five-device catalog",
 			device.is_action_available(InteractionTarget.MIMIC_ACTION),
@@ -5140,6 +5147,8 @@ func _measure_distance(horizontal_action: StringName, vertical_action: StringNam
 	root.add_child(round)
 	_check_bool("movement sample waits for the active Round", await _wait_for_round_active(round), true)
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	# Measure free movement on open floor, independently of Sandbox bounds.
+	_check_bool("movement sample releases AI onto open floor", agent.release_from_sandbox(Vector2(160.0, 192.0)), true)
 	Input.action_press(horizontal_action)
 	if vertical_action != &"":
 		Input.action_press(vertical_action)
