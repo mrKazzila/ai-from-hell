@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="512" viewBox="0 0 960 512" shape-rendering="crispEdges">
+<g transform="translate(20 0)">
 <rect x="314" y="207" width="4" height="12" fill="#735665"/>
 <rect x="314" y="209" width="3" height="1" fill="#c4b391"/>
 <rect x="319" y="205" width="4" height="14" fill="#657e78"/>
@@ -16,6 +17,7 @@
 <rect x="346" y="211" width="9" height="1" fill="#928c7b"/>
 <rect x="346" y="214" width="9" height="1" fill="#928c7b"/>
 <path d="M362 207h7v13h-7v9h17" fill="none" stroke="#493e3b" stroke-width="2"/>
+</g>
 <rect x="804" y="186" width="23" height="14" fill="#b78d5e"/>
 <rect x="806" y="188" width="19" height="10" fill="#c7a371"/>
 <rect x="809" y="191" width="12" height="2" fill="#a8b3af"/>
@@ -65,6 +67,7 @@
 <rect x="375" y="415" width="5" height="4" fill="#596f5a"/>
 
 <!-- Study: peripherals, debug notes, home lab and unpacked hardware -->
+<g transform="translate(17 0)">
 <rect x="335" y="225" width="27" height="10" fill="#30323d"/>
 <rect x="336" y="226" width="25" height="8" fill="#727b7d"/>
 <rect x="337" y="227" width="2" height="2" fill="#b0b0a1"/>
@@ -93,7 +96,8 @@
 <path d="M389 225v-6h10v6" fill="none" stroke="#303440" stroke-width="3"/>
 <rect x="386" y="224" width="4" height="8" fill="#596777"/>
 <rect x="398" y="224" width="4" height="8" fill="#596777"/>
-<g transform="translate(0 -46)">
+</g>
+<g transform="translate(-14 -46)">
 <rect x="270" y="91" width="78" height="3" fill="#55483e"/>
 <rect x="275" y="94" width="3" height="6" fill="#51464b"/>
 <rect x="340" y="94" width="3" height="6" fill="#51464b"/>
@@ -154,6 +158,7 @@
 <rect x="46" y="235" width="18" height="2" fill="#9c805e"/>
 <rect x="47" y="237" width="16" height="1" fill="#bdb79f"/>
 <!-- Kitchen: coffee ritual, delivery dinner and used dishes -->
+<g transform="translate(32 0)">
 <rect x="778" y="65" width="13" height="16" fill="#8c7360"/>
 <rect x="778" y="63" width="13" height="3" fill="#30323d"/>
 <rect x="781" y="70" width="7" height="6" fill="#c0aa81"/>
@@ -162,6 +167,7 @@
 <rect x="804" y="79" width="1" height="3" fill="#51464b"/>
 <rect x="796" y="76" width="7" height="8" fill="#b7ad92"/>
 <rect x="797" y="76" width="5" height="2" fill="#5a4438"/>
+</g>
 <rect x="887" y="80" width="3" height="5" fill="#9faaa3"/>
 <rect x="888" y="81" width="1" height="3" fill="#51464b"/>
 <rect x="880" y="78" width="7" height="8" fill="#9faaa3"/>
@@ -244,7 +250,7 @@
 <rect x="143" y="349" width="7" height="1" fill="#93917e"/>
 <rect x="143" y="352" width="7" height="1" fill="#93917e"/>
 <rect x="149" y="343" width="3" height="3" fill="#9d9b8a"/>
-<g transform="translate(-230 -70)">
+<g transform="translate(-246 -70)">
 <path d="M375 437h9l5 4v17h-7v-12h-2v13h-14v-13h-2v11h-5v-17l7-3h4v-5h8v5z" fill="#66717e"/>
 <rect x="369" y="434" width="7" height="5" fill="#465461"/>
 <rect x="371" y="440" width="1" height="5" fill="#b4b1a0"/>
@@ -272,4 +278,109 @@
 <rect x="264" y="418" width="9" height="2" fill="#72756e"/>
 <rect x="266" y="412" width="5" height="6" fill="#8c9995"/>
 </g>
+<!-- A small seasonal layer: two strings of lights and an original pixel tree. -->
+<g id="kitchen-garland" transform="translate(0 16)">
+  <path d="M512 47 C532 54 542 63 558 59 S586 56 602 61 S631 57 648 59 S666 54 686 49" fill="none" stroke="#403244" stroke-width="2"/>
+  <path d="M512 46 C532 53 542 62 558 58 S586 55 602 60 S631 56 648 58 S666 53 686 48" fill="none" stroke="#826478" stroke-width="1"/>
+  <rect x="526" y="52" width="5" height="7" fill="#ff778c"/><rect x="527" y="53" width="3" height="4" fill="#ffd2a0"/>
+  <rect x="556" y="56" width="5" height="7" fill="#ffd166"/><rect x="557" y="57" width="3" height="4" fill="#fff0ad"/>
+  <rect x="586" y="53" width="5" height="7" fill="#7ce7f3"/><rect x="587" y="54" width="3" height="4" fill="#d5ffff"/>
+  <rect x="616" y="57" width="5" height="7" fill="#a5e58b"/><rect x="617" y="58" width="3" height="4" fill="#e8ffd2"/>
+  <rect x="646" y="53" width="5" height="7" fill="#ff9f67"/><rect x="647" y="54" width="3" height="4" fill="#ffe0a6"/>
+  <rect x="676" y="49" width="5" height="7" fill="#d9a8ff"/><rect x="677" y="50" width="3" height="4" fill="#f2dcff"/>
+</g>
+<g id="bedroom-garland" transform="translate(224 -15)">
+  <path d="M38 290 C56 297 69 307 84 303 S112 297 128 302 S157 306 174 299 S193 294 216 291" fill="none" stroke="#403244" stroke-width="2"/>
+  <path d="M38 289 C56 296 69 306 84 302 S112 296 128 301 S157 305 174 298 S193 293 216 290" fill="none" stroke="#826478" stroke-width="1"/>
+  <rect x="52" y="296" width="5" height="7" fill="#ffd166"/><rect x="53" y="297" width="3" height="4" fill="#fff0ad"/>
+  <rect x="82" y="300" width="5" height="7" fill="#7ce7f3"/><rect x="83" y="301" width="3" height="4" fill="#d5ffff"/>
+  <rect x="112" y="296" width="5" height="7" fill="#ff778c"/><rect x="113" y="297" width="3" height="4" fill="#ffd2a0"/>
+  <rect x="142" y="300" width="5" height="7" fill="#a5e58b"/><rect x="143" y="301" width="3" height="4" fill="#e8ffd2"/>
+  <rect x="172" y="296" width="5" height="7" fill="#ffd166"/><rect x="173" y="297" width="3" height="4" fill="#fff0ad"/>
+  <rect x="202" y="292" width="5" height="7" fill="#7ce7f3"/><rect x="203" y="293" width="3" height="4" fill="#d5ffff"/>
+</g>
+<!-- Kitchen counter garnish and a lived-in bedside touch. -->
+<rect x="837" y="64" width="5" height="13" fill="#514344"/><rect x="838" y="66" width="3" height="8" fill="#c97757"/>
+<rect x="846" y="61" width="6" height="16" fill="#464653"/><rect x="847" y="63" width="4" height="11" fill="#9c7658"/>
+<rect x="857" y="68" width="11" height="3" fill="#d1b998"/><rect x="859" y="66" width="7" height="2" fill="#f1e0c4"/>
+<rect x="189" y="416" width="12" height="5" fill="#51414a"/><rect x="191" y="414" width="7" height="3" fill="#c69470"/>
+<rect x="205" y="421" width="12" height="5" fill="#51414a"/><rect x="207" y="419" width="7" height="3" fill="#8ab5ad"/>
+<!-- Christmas tree replaces the living-room corner plant. -->
+<g id="living-room-tree">
+  <rect x="899" y="435" width="8" height="12" fill="#684838"/>
+  <rect x="886" y="442" width="34" height="3" fill="#182c31"/>
+  <path d="M902 383 L898 390 H901 L894 398 H898 L888 408 H894 L883 420 H890 L878 432 H926 L914 420 H921 L910 408 H916 L906 398 H910 L903 390 H906 Z" fill="#123a39"/>
+  <path d="M902 388 L899 394 H902 L896 401 H900 L891 410 H897 L887 422 H894 L882 431 H900 V440 H904 V431 H922 L910 422 H917 L907 410 H913 L904 401 H908 L902 394 H905 Z" fill="#1c6254"/>
+  <path d="M902 398 L899 403 H902 L896 410 H900 L891 419 H898 L888 429 H900 V436 H904 V429 H916 L906 419 H912 L904 410 H908 L902 403 H905 Z" fill="#27816b"/>
+  <path d="M900 403 L895 409 M909 414 L914 419 M898 423 L891 429 M906 430 L913 434" fill="none" stroke="#79c88c" stroke-width="2"/>
+  <path d="M902 376 L904 381 L909 381 L905 384 L907 389 L902 386 L898 389 L899 384 L895 381 L900 381 Z" fill="#ffe18a"/>
+  <rect x="891" y="400" width="5" height="5" fill="#572d48"/><rect x="892" y="401" width="3" height="3" fill="#ff778c"/>
+  <rect x="905" y="406" width="5" height="5" fill="#3b3d55"/><rect x="906" y="407" width="3" height="3" fill="#7ce7f3"/>
+  <rect x="887" y="413" width="5" height="5" fill="#574634"/><rect x="888" y="414" width="3" height="3" fill="#ffd166"/>
+  <rect x="903" y="418" width="5" height="5" fill="#572d48"/><rect x="904" y="419" width="3" height="3" fill="#ff778c"/>
+  <rect x="894" y="426" width="5" height="5" fill="#3b3d55"/><rect x="895" y="427" width="3" height="3" fill="#7ce7f3"/>
+  <rect x="911" y="431" width="5" height="5" fill="#574634"/><rect x="912" y="432" width="3" height="3" fill="#ffd166"/>
+</g>
+<g id="tree-presents">
+  <rect x="878" y="445" width="14" height="11" fill="#a84e53"/><rect x="884" y="445" width="3" height="11" fill="#f3c76e"/><rect x="878" y="449" width="14" height="2" fill="#e8796d"/>
+  <rect x="895" y="449" width="18" height="12" fill="#287a78"/><rect x="903" y="449" width="3" height="12" fill="#f0d283"/><rect x="895" y="453" width="18" height="2" fill="#57b6a7"/>
+  <rect x="914" y="443" width="12" height="13" fill="#d1944d"/><rect x="918" y="443" width="3" height="13" fill="#fff0ad"/><rect x="914" y="448" width="12" height="2" fill="#f1bc60"/>
+</g>
+<!-- Study cable runs, notes and a stack of manuals. -->
+<path d="M142 104H181V96H224V65 M154 110H196V101H400V64 M247 101V84H280V49" fill="none" stroke="#292433" stroke-width="3"/>
+<path d="M170 100v8m68 -10v7m128 -8v8" stroke="#60505a" stroke-width="3"/>
+<path d="M134 216h14v20h-14z M152 224h14v18h-14z M169 212h14v18h-14z" fill="#88726b"/>
+<path d="M137 221h8m-8 4h6m12 4h8m-8 4h5m14 -16h8m-8 4h6" stroke="#584750" stroke-width="2"/>
+<path d="M80 188h25v6H80z M78 200h25v5H78z M342 185h25v6h-25z" fill="#ae6454"/>
+<path d="M82 194h26v6H82z M345 191h26v6h-26z" fill="#63878b"/>
+<path d="M82 191h21m-18 6h21m-26 6h21m243 -15h21m-18 6h22" stroke="#d1b78b" stroke-width="2"/>
+<!-- Pantry, spice jars and hanging copper pans. -->
+<path d="M542 35h153v25H542z" fill="#352736"/><path d="M545 37h147v19H545z" fill="#745141"/>
+<path d="M549 41h11v12h-11z M597 42h11v11h-11z M661 40h11v13h-11z" fill="#ba6650"/>
+<path d="M565 43h11v10h-11z M613 40h11v13h-11z M677 42h11v11h-11z" fill="#95a16b"/>
+<path d="M581 42h11v11h-11z M629 43h11v10h-11z M645 41h11v12h-11z" fill="#d39c53"/>
+<path d="M550 40h9m7 2h9m7 -1h9m7 0h9m7 -2h9m7 3h9m7 -2h9m7 -1h9m7 2h9" stroke="#edd2a1" stroke-width="2"/>
+<path d="M552 47h5m11 1h5m11 0h5m11 0h5m11 -1h5m11 2h5m11 -2h5m11 0h5m11 1h5" stroke="#ecd9b0" stroke-width="4"/>
+<path d="M807 107h64m-56 0v10m16 -10v10m16 -10v10m16 -10v10" stroke="#564335" stroke-width="3"/>
+<g fill="#93674e" stroke="#322b32" stroke-width="2"><circle cx="815" cy="122" r="6"/><circle cx="831" cy="122" r="6"/><circle cx="847" cy="122" r="6"/><circle cx="863" cy="122" r="6"/></g>
+<path d="M494 212h55v29h-55z" fill="#673e34"/><path d="M495 214h53m-53 11h53m-53 10h53" stroke="#b5764c" stroke-width="5"/>
+<path d="M499 208h8v9h-8z M514 209h9v9h-9z M531 207h10v10h-10z" fill="#ce5d43"/><path d="M505 206h8v8h-8z M523 211h8v8h-8z M540 210h6v7h-6z" fill="#e0a64d"/>
+<path d="M500 206h6v-4h4v5h-4v3h-6z M518 207h5v-4h5v5h-6v3h-4z M536 206v-5h7v4h-4v4z" fill="#7c9961"/>
+<path d="M563 221h54v23h-54z" fill="#996249"/><path d="M568 221v23m9 -23v23m9 -23v23m9 -23v23m9 -23v23m9 -23v23M563 226h54m-54 10h54" stroke="#c09673" stroke-width="2"/>
+<path d="M573 224h22v4h5v8h-23v-4h-4z" fill="#d99247"/><path d="M577 225l5 5m3 -5l5 5m3 -3l4 4" stroke="#ffca7b" stroke-width="3"/>
+<!-- Living room record sleeves, lamp and tree tinsel. -->
+<path d="M720 449h144v26H720z" fill="#322736"/><path d="M718 473h148" stroke="#956449" stroke-width="4"/>
+<path d="M727 453v18m30 -18v18m30 -18v18m30 -18v18m30 -18v18" stroke="#a86851" stroke-width="8"/>
+<path d="M737 453v18m30 -18v18m30 -18v18m30 -18v18m30 -18v18" stroke="#557782" stroke-width="8"/>
+<path d="M747 453v18m30 -18v18m30 -18v18m30 -18v18" stroke="#b48e69" stroke-width="8"/>
+<path d="M724 456h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6m4 0h6" stroke="#dac696" stroke-width="2"/>
+<path d="M896 400l13 6m-20 8l24 7m-28 4l27 6" stroke="#ecc76e" fill="none" stroke-width="1.5"/>
+<path d="M516 427v32m-9 0h18 M53 309v12m-7 0h14" stroke="#c48454" stroke-width="3"/>
+<path d="M510 414h12l6 14h-24z M47 296h12l6 13H41z" fill="#ea9852"/>
+<path d="M514 415h4l3 12h-10z M51 297h4l3 11H48z" fill="#ffda85"/>
+<g id="study-desk-lamp" transform="translate(24 0)">
+<path d="M410 182v16m-8 0h16" stroke="#c48454" stroke-width="3"/>
+<path d="M404 171h12l6 13h-24z" fill="#ea9852"/>
+<path d="M408 172h4l3 11h-10z" fill="#ffda85"/>
+</g>
+<!-- Bedroom quilt, pillows, slippers. -->
+<path d="M49 321h39v11H49z M93 321h39v11H93z" fill="#e0c7af" stroke="#a6897c" stroke-width="2"/>
+<path d="M46 364h79v19H46z" fill="#914e59"/><path d="M46 366h79m-79 14h79" stroke="#d49778" stroke-width="2"/>
+<path d="M49 373h74" stroke="#e5b286" stroke-width="5" stroke-dasharray="4 4"/>
+<path d="M81 406h8v14h-8z M94 410h8v14h-8z" fill="#af6c61" stroke="#302736" stroke-width="2"/>
+<path d="M82 411h6m7 4h6" stroke="#dea486" stroke-width="3"/>
+<!-- Bookshelves, framed landscapes and potted plants along the perimeter. -->
+<path d="M140 37h65v26h-65z M501 298h73v27h-73z M84 444h77v28H84z" fill="#442e31" stroke="#241f2a" stroke-width="4"/>
+<path d="M143 60h59m302 262h67M87 469h71" stroke="#ad7351" stroke-width="3"/>
+<path d="M145 42h5v16h-5z M165 44h6v14h-6z M187 43h6v15h-6z M506 305h6v15h-6z M529 302h6v18h-6z M551 306h6v14h-6z M90 450h7v17h-7z M113 452h6v15h-6z M134 454h6v13h-6z" fill="#ae6455"/>
+<path d="M152 45h5v13h-5z M173 42h6v16h-6z M195 41h5v17h-5z M514 302h6v18h-6z M537 305h5v15h-5z M559 304h8v16h-8z M99 454h5v13h-5z M121 450h5v17h-5z M142 449h6v18h-6z" fill="#63868a"/>
+<path d="M159 41h4v17h-4z M181 45h4v13h-4z M522 304h5v16h-5z M544 303h5v17h-5z M106 449h5v18h-5z M128 451h4v16h-4z M150 453h5v14h-5z" fill="#ba925b"/>
+<path d="M146 48h54 M507 311h60 M91 457h64" stroke="#e2ba82" stroke-dasharray="4 3" stroke-width="2"/>
+<path d="M348 38h31v24h-31z M590 298h31v24h-31z M354 300h31v24h-31z" fill="#5e5773" stroke="#2d222d" stroke-width="8"/>
+<path d="M348 38h31v24h-31z M590 298h31v24h-31z M354 300h31v24h-31z" fill="none" stroke="#c59870" stroke-width="3"/>
+<path d="M350 56l9 -8 6 6 5 -4 7 6v4h-27z M592 316l9 -8 6 6 5 -4 7 6v4h-27z M356 318l9 -8 6 6 5 -4 7 6v4h-27z" fill="#304958"/>
+<path d="M352 42h6v6h-6z M594 302h6v6h-6z M358 304h6v6h-6z" fill="#f3b474"/>
+<path d="M51 191h14v12H51z M421 61h14v12h-14z M505 78h14v12h-14z M714 67h14v12h-14z M897 227h14v12h-14z M643 313h14v12h-14z M50 454h14v12H50z M415 452h14v12h-14z" fill="#a35e44" stroke="#362734" stroke-width="2"/>
+<path d="M58 192l-10 -9m10 7l9 -12m-9 5v-10 M428 62l-10 -9m10 7l9 -12m-9 5v-10 M512 79l-10 -9m10 7l9 -12m-9 5V60 M721 68l-10 -9m10 7l9 -12m-9 5V49 M904 228l-10 -9m10 7l9 -12m-9 5v-10 M650 314l-10 -9m10 7l9 -12m-9 5v-10 M57 455l-10 -9m10 7l9 -12m-9 5v-10 M422 453l-10 -9m10 7l9 -12m-9 5v-10" fill="none" stroke="#39685a" stroke-width="8"/>
+<path d="M49 181h6m3 -5h5 M419 51h6m3 -5h5 M503 68h6m3 -5h5 M712 57h6m3 -5h5 M895 217h6m3 -5h5 M641 303h6m3 -5h5 M48 444h6m3 -5h5 M413 442h6m3 -5h5" stroke="#80a865" stroke-width="4"/>
 </svg>

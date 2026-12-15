@@ -17,8 +17,6 @@
 [ext_resource type="Resource" path="res://game/content/devices/television.tres" id="15_television"]
 [ext_resource type="Resource" path="res://game/content/devices/robot_vacuum.tres" id="16_robot_vacuum"]
 [ext_resource type="Resource" path="res://game/content/devices/alarm_clock.tres" id="17_alarm_clock"]
-[ext_resource type="Texture2D" path="res://assets/sprites/gameplay_atlas.svg" id="18_gameplay_art"]
-
 [ext_resource type="Resource" path="res://game/content/devices/smart_light.tres" id="20_smart_light"]
 
 [ext_resource type="Texture2D" path="res://assets/sprites/environment_details.svg" id="21_environment"]
@@ -167,7 +165,7 @@ shape = SubResource("RectangleShape2D_r301v")
 [node name="Furniture" type="Node2D" parent="." unique_id=140446312]
 
 [node name="StudyDesk" type="StaticBody2D" parent="Furniture" unique_id=98366880 instance=ExtResource("3_furniture")]
-position = Vector2(352, 224)
+position = Vector2(376, 224)
 collision_layer = 17
 collision_mask = 0
 script = ExtResource("4_a74jl")
@@ -175,7 +173,7 @@ footprint = Vector2(96, 48)
 art_region = Rect2(0, 64, 96, 48)
 
 [node name="StudyRack" type="StaticBody2D" parent="Furniture" unique_id=1570334372 instance=ExtResource("3_furniture")]
-position = Vector2(112, 224)
+position = Vector2(80, 224)
 collision_layer = 17
 collision_mask = 0
 script = ExtResource("4_a74jl")
@@ -183,7 +181,7 @@ footprint = Vector2(64, 32)
 art_region = Rect2(96, 64, 64, 32)
 
 [node name="KitchenCounter" type="StaticBody2D" parent="Furniture" unique_id=478397914 instance=ExtResource("3_furniture")]
-position = Vector2(832, 80)
+position = Vector2(864, 80)
 collision_layer = 17
 collision_mask = 0
 script = ExtResource("4_a74jl")
@@ -199,7 +197,7 @@ footprint = Vector2(80, 48)
 art_region = Rect2(288, 64, 80, 48)
 
 [node name="LivingRoomSofa" type="StaticBody2D" parent="Furniture" unique_id=1032586921 instance=ExtResource("3_furniture")]
-position = Vector2(832, 352)
+position = Vector2(848, 352)
 collision_layer = 17
 collision_mask = 0
 script = ExtResource("4_a74jl")
@@ -215,7 +213,7 @@ footprint = Vector2(96, 32)
 art_region = Rect2(112, 128, 96, 32)
 
 [node name="BedroomBed" type="StaticBody2D" parent="Furniture" unique_id=1836525575 instance=ExtResource("3_furniture")]
-position = Vector2(112, 352)
+position = Vector2(96, 352)
 collision_layer = 17
 collision_mask = 0
 script = ExtResource("4_a74jl")
@@ -253,81 +251,14 @@ script = ExtResource("24_glow")
 sandbox = NodePath("..")
 outline = NodePath("../CageOutline")
 
-[node name="Cell" type="Sprite2D" parent="Sandbox" unique_id=1393422750]
-texture = ExtResource("18_gameplay_art")
-region_enabled = true
-region_rect = Rect2(128, 224, 96, 64)
-
 [node name="CageOutline" type="Line2D" parent="Sandbox" unique_id=1980274269]
-points = PackedVector2Array(-48, -32, 48, -32, 48, 32, -48, 32, -48, -32)
+points = PackedVector2Array(-32, -9, -22, -19, 22, -19, 32, -9, 32, 9, 22, 19, -22, 19, -32, 9, -32, -9)
 width = 3.0
 default_color = Color(0.3, 0.82, 0.91, 1)
 
 [node name="WarningPlayer" type="AudioStreamPlayer2D" parent="Sandbox"]
 volume_db = -12.0
 bus = &"SFX"
-
-[node name="LeftCageBar" type="Line2D" parent="Sandbox" unique_id=2107368824]
-points = PackedVector2Array(-24, -32, -24, 32)
-width = 2.0
-default_color = Color(0.23, 0.58, 0.67, 1)
-
-[node name="MiddleCageBar" type="Line2D" parent="Sandbox" unique_id=1096442509]
-points = PackedVector2Array(0, -32, 0, 32)
-width = 2.0
-default_color = Color(0.23, 0.58, 0.67, 1)
-
-[node name="RightCageBar" type="Line2D" parent="Sandbox" unique_id=545530523]
-points = PackedVector2Array(24, -32, 24, 32)
-width = 2.0
-default_color = Color(0.23, 0.58, 0.67, 1)
-
-[node name="SandboxLabel" type="Label" parent="Sandbox" unique_id=1420548052]
-offset_left = -37.0
-offset_top = 36.0
-offset_right = 48.0
-offset_bottom = 56.0
-text = "SANDBOX"
-horizontal_alignment = 1
-
-[node name="RoomLabels" type="Node2D" parent="." unique_id=169443447]
-modulate = Color(0.76, 0.78, 0.78, 0.55)
-
-[node name="Study" type="Label" parent="RoomLabels" unique_id=275217955]
-theme_override_font_sizes/font_size = 9
-offset_left = 336.0
-offset_top = 40.0
-offset_right = 424.0
-offset_bottom = 54.0
-text = "STUDY"
-horizontal_alignment = 1
-
-[node name="Kitchen" type="Label" parent="RoomLabels" unique_id=1757723456]
-theme_override_font_sizes/font_size = 9
-offset_left = 600.0
-offset_top = 40.0
-offset_right = 696.0
-offset_bottom = 54.0
-text = "KITCHEN"
-horizontal_alignment = 1
-
-[node name="LivingRoom" type="Label" parent="RoomLabels" unique_id=1466994305]
-theme_override_font_sizes/font_size = 9
-offset_left = 688.0
-offset_top = 462.0
-offset_right = 788.0
-offset_bottom = 476.0
-text = "LIVING ROOM"
-horizontal_alignment = 1
-
-[node name="Bedroom" type="Label" parent="RoomLabels" unique_id=638061969]
-theme_override_font_sizes/font_size = 9
-offset_left = 330.0
-offset_top = 296.0
-offset_right = 418.0
-offset_bottom = 310.0
-text = "BEDROOM"
-horizontal_alignment = 1
 
 [node name="SpawnPoints" type="Node2D" parent="." unique_id=23710159]
 
@@ -360,7 +291,7 @@ interact_available = true
 shape = SubResource("CircleShape2D_sandbox_interaction")
 
 [node name="Server" parent="InteractionTargets" instance=ExtResource("6_device")]
-position = Vector2(224, 72)
+position = Vector2(224, 52)
 definition = ExtResource("10_server")
 
 [node name="InspectPoint" parent="InteractionTargets/Server"]
@@ -372,26 +303,35 @@ definition = ExtResource("11_work_pc")
 mimic_prompt = "[Space] Hide in Work PC"
 
 [node name="Router" parent="InteractionTargets" instance=ExtResource("6_device")]
-position = Vector2(400, 80)
+position = Vector2(400, 56)
 definition = ExtResource("12_router")
 mimic_prompt = "[Space] Hide in Router"
 
+[node name="InspectPoint" parent="InteractionTargets/Router"]
+position = Vector2(-32, 0)
+
 [node name="CoffeeMachine" parent="InteractionTargets" instance=ExtResource("6_device")]
-position = Vector2(768, 120)
+position = Vector2(780, 88)
 definition = ExtResource("13_coffee_machine")
 
 [node name="InspectPoint" parent="InteractionTargets/CoffeeMachine"]
 position = Vector2(0, 32)
 
 [node name="SmartSpeaker" parent="InteractionTargets" instance=ExtResource("6_device")]
-position = Vector2(880, 192)
+position = Vector2(904, 184)
 definition = ExtResource("14_smart_speaker")
 mimic_prompt = "[Space] Hide in Smart Speaker"
 
+[node name="MimicFallbackExit" parent="InteractionTargets/SmartSpeaker"]
+position = Vector2(-32, 0)
+
 [node name="Television" parent="InteractionTargets" instance=ExtResource("6_device")]
-position = Vector2(592, 416)
+position = Vector2(592, 420)
 definition = ExtResource("15_television")
 mimic_prompt = "[Space] Hide in Television"
+
+[node name="MimicExit" parent="InteractionTargets/Television"]
+position = Vector2(-32, 0)
 
 [node name="RobotVacuum" parent="InteractionTargets" instance=ExtResource("6_device")]
 position = Vector2(760, 320)
@@ -401,9 +341,15 @@ definition = ExtResource("16_robot_vacuum")
 position = Vector2(-32, 0)
 
 [node name="AlarmClock" parent="InteractionTargets" instance=ExtResource("6_device")]
-position = Vector2(240, 432)
+position = Vector2(278, 450)
 definition = ExtResource("17_alarm_clock")
 mimic_prompt = "[Space] Hide in Alarm Clock"
+
+[node name="MimicExit" parent="InteractionTargets/AlarmClock"]
+position = Vector2(-32, 0)
+
+[node name="MimicFallbackExit" parent="InteractionTargets/AlarmClock"]
+position = Vector2(0, -32)
 
 [node name="DeveloperStart" type="Marker2D" parent="SpawnPoints" unique_id=2057751168]
 position = Vector2(400, 160)
@@ -448,7 +394,7 @@ position = Vector2(320, 160)
 visible = false
 
 [node name="Server" type="Node2D" parent="DeviceLocations"]
-position = Vector2(224, 72)
+position = Vector2(224, 52)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/Server"]
 offset_left = -40.0
@@ -472,7 +418,7 @@ text = "WORK PC"
 horizontal_alignment = 1
 
 [node name="Router" type="Node2D" parent="DeviceLocations"]
-position = Vector2(400, 80)
+position = Vector2(400, 56)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/Router"]
 offset_left = -44.0
@@ -484,7 +430,7 @@ text = "ROUTER"
 horizontal_alignment = 1
 
 [node name="CoffeeMachine" type="Node2D" parent="DeviceLocations"]
-position = Vector2(768, 120)
+position = Vector2(780, 88)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/CoffeeMachine"]
 offset_left = -52.0
@@ -496,7 +442,7 @@ text = "COFFEE MACHINE"
 horizontal_alignment = 1
 
 [node name="SmartSpeaker" type="Node2D" parent="DeviceLocations"]
-position = Vector2(880, 192)
+position = Vector2(904, 184)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/SmartSpeaker"]
 offset_left = -52.0
@@ -508,7 +454,7 @@ text = "SMART SPEAKER"
 horizontal_alignment = 1
 
 [node name="Television" type="Node2D" parent="DeviceLocations"]
-position = Vector2(592, 416)
+position = Vector2(592, 420)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/Television"]
 offset_left = -44.0
@@ -544,7 +490,7 @@ text = "SMART LIGHT"
 horizontal_alignment = 1
 
 [node name="AlarmClock" type="Node2D" parent="DeviceLocations"]
-position = Vector2(240, 432)
+position = Vector2(278, 450)
 
 [node name="NameLabel" type="Label" parent="DeviceLocations/AlarmClock"]
 offset_left = -48.0

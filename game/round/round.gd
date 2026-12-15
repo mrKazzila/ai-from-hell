@@ -22,6 +22,7 @@ enum Phase { READY, ACTIVE, FINAL_HUNT, RESOLVING, FINISHED }
 
 @onready var _house: House = $House
 @onready var _sandbox: Sandbox = $House/Sandbox
+@onready var _sandbox_glow: SandboxGlow = $House/Sandbox/Glow
 @onready var _agent: AIAgent = $Actors/AIAgent
 @onready var _developer: Developer = $Actors/Developer
 @onready var _hud: RoundHUD = $Interface/HUD
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_device_caption.camera = _camera
 	_device_caption.agent = _agent
 	_device_caption.developer = _developer
+	_sandbox_glow.configure_agent(_agent)
 	final_hunt_started.connect(_house.start_final_hunt_presentation)
 	final_hunt_started.connect(_hud.present_final_hunt)
 	round_finished.connect(_house.stop_final_hunt_presentation)

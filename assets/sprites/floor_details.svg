@@ -330,4 +330,30 @@
 <rect x="680" y="212" width="56" height="2" fill="#777c66"/>
 <rect x="192" y="339" width="82" height="2" fill="#626276"/>
 <rect x="192" y="387" width="82" height="2" fill="#626276"/>
+<g id="study-reading-rug" transform="translate(-54 0)">
+  <rect x="208" y="126" width="124" height="68" fill="#302630"/>
+  <rect x="212" y="130" width="116" height="60" fill="#557776"/>
+  <rect x="216" y="134" width="108" height="52" fill="#354750"/>
+  <path d="M220 138 H320 V182 H220 Z M224 142 H316 V178 H224 Z" fill="none" stroke="#d3a26b" stroke-width="2"/>
+  <path d="M270 146 L284 160 L270 174 L256 160 Z M270 152 L278 160 L270 168 L262 160 Z" fill="#d3a26b"/>
+  <path d="M238 154 L244 160 L238 166 L232 160 Z M302 154 L308 160 L302 166 L296 160 Z" fill="#b98260"/>
+</g>
+<g id="kitchen-woven-mat" transform="translate(10 -49)">
+  <rect x="544" y="146" width="144" height="70" fill="#273739"/>
+  <rect x="548" y="150" width="136" height="62" fill="#b38461"/>
+  <rect x="554" y="156" width="124" height="50" fill="#59614d"/>
+  <path d="M560 162 H672 V200 H560 Z M566 168 H666 V194 H566 Z" fill="none" stroke="#d5bf89" stroke-width="2"/>
+  <path d="M616 169 L627 181 L616 193 L605 181 Z M616 175 L622 181 L616 187 L610 181 Z" fill="#d5bf89"/>
+  <path d="M580 177 L584 181 L580 185 L576 181 Z M652 177 L656 181 L652 185 L648 181 Z" fill="#d5bf89"/>
+</g>
+<g id="living-room-holiday-rug">
+  <path d="M653 355h210v72H653z" fill="#563640" stroke="#ab765a" stroke-width="3"/>
+  <path d="M660 362h196v58H660z" fill="none" stroke="#db9f6b" stroke-width="3" stroke-dasharray="2 6"/>
+  <path d="M666 391l17 -17 17 17 -17 17z M704 391l17 -17 17 17 -17 17z M742 391l17 -17 17 17 -17 17z M780 391l17 -17 17 17 -17 17z M818 391l17 -17 17 17 -17 17z" fill="#764749" stroke="#986051" stroke-width="3"/>
+  <path d="M677 391l6 -6 6 6 -6 6z M715 391l6 -6 6 6 -6 6z M753 391l6 -6 6 6 -6 6z M791 391l6 -6 6 6 -6 6z M829 391l6 -6 6 6 -6 6z" fill="#c88e61"/>
+</g>
+<g id="bedroom-weave">
+  <path d="M207 362l24 -24 24 24 -24 24z M216 362l15 -15 15 15 -15 15z" fill="none" stroke="#917887" stroke-width="3"/>
+  <path d="M225 362l6 -6 6 6 -6 6z M191 345l4 -4 4 4 -4 4z M263 345l4 -4 4 4 -4 4z M191 378l4 -4 4 4 -4 4z M263 378l4 -4 4 4 -4 4z" fill="#c49b94"/>
+</g>
 </svg>
