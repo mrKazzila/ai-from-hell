@@ -4,6 +4,7 @@ class_name CreditsScreen
 signal close_requested
 
 @onready var _close_button: Button = $CenterPanel/Contents/CloseButton
+@onready var _scroll: ScrollContainer = $CenterPanel/Contents/Scroll
 
 
 func _ready() -> void:
@@ -13,6 +14,8 @@ func _ready() -> void:
 
 func grab_initial_focus() -> void:
 	_close_button.grab_focus()
+	# Reset after the containers have laid out the newly visible content.
+	_scroll.set_deferred("scroll_vertical", 0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

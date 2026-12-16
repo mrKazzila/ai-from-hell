@@ -4,6 +4,18 @@ Use the pinned Godot version and import/run/export commands in [README](../READM
 CI in `.github/workflows/ci.yml` imports the project and runs the native test runner.
 It does not replace a Web export or browser playtest.
 
+The `just` recipes also require Godot 4.7.2 stable. If `godot` on PATH points to
+another version, set `GODOT_BIN` to the pinned executable in a local `.env` file
+(Git-ignored). For example, on macOS with a separate versioned installation:
+
+```dotenv
+GODOT_BIN="/Users/your-name/Applications/Godot-4.7.2.app/Contents/MacOS/Godot"
+```
+
+Then `just web` exports with that editor and serves the build. The same selection
+applies to import, native run and test recipes. Install the matching 4.7.2 export
+templates as described in README; a different editor version cannot use them.
+
 ## Automated tests
 
 After importing the project, run the full native suite:

@@ -1,7 +1,7 @@
 [group('local')]
 [doc('Run the game locally in Godot')]
-run:
-    godot --path .
+run: check-godot
+    {{quote(godot_bin)}} --path .
 
 [group('local')]
 [doc('Export and serve the Web game at http://127.0.0.1:8000/')]

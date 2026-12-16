@@ -56,18 +56,73 @@ horizontal_alignment = 1
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+follow_focus = true
 
-[node name="CreditsLabel" type="Label" parent="CenterPanel/Contents/Scroll"]
+[node name="CreditContent" type="VBoxContainer" parent="CenterPanel/Contents/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Author" type="VBoxContainer" parent="CenterPanel/Contents/Scroll/CreditContent"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Eyebrow" type="Label" parent="CenterPanel/Contents/Scroll/CreditContent/Author"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2196, 0.8941, 0.949, 1)
+theme_override_font_sizes/font_size = 14
+text = "CREATED BY"
+horizontal_alignment = 1
+
+[node name="Name" type="Label" parent="CenterPanel/Contents/Scroll/CreditContent/Author"]
+layout_mode = 2
+theme_type_variation = &"Title"
+text = "Ilya Kazakov"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Handle" type="Label" parent="CenterPanel/Contents/Scroll/CreditContent/Author"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8196, 0.4, 1)
+text = "mrKazzila"
+horizontal_alignment = 1
+
+[node name="Roles" type="Label" parent="CenterPanel/Contents/Scroll/CreditContent/Author"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Game Design · Development · QA"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="GitHubLink" type="LinkButton" parent="CenterPanel/Contents/Scroll/CreditContent/Author"]
+layout_mode = 2
+focus_mode = 2
+focus_next = NodePath("../../../../CloseButton")
+focus_previous = NodePath("../../../../CloseButton")
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(0, 36)
+theme_override_colors/font_color = Color(0.2196, 0.8941, 0.949, 1)
+theme_override_colors/font_color_hover = Color(0.7647, 1, 1, 1)
+theme_override_colors/font_color_focus = Color(1, 0.8196, 0.4, 1)
+theme_override_colors/font_color_pressed = Color(0.4392, 0.9059, 0.9373, 1)
+theme_override_font_sizes/font_size = 16
+text = "GitHub: github.com/mrKazzila"
+uri = "https://github.com/mrKazzila"
+tooltip_text = "Open the author's GitHub profile in your browser"
+
+[node name="CreditsLabel" type="Label" parent="CenterPanel/Contents/Scroll/CreditContent"]
 size_flags_horizontal = 3
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "AI from Hell\nCreated by Ilya Kazakov\nAn original game for the Cloud9 × JetBrains Global Hackathon\n\nOriginal illustration and game artwork\nMenu key art: OpenAI image generation + Codex\nCreated for this project; no third-party art assets used\n\nOriginal synth music and sound effects (MIT)\nCreated for this project with Codex\n\nTools used: Godot Engine, Junie, Codex\nProject license: MIT"
+text = "AI from Hell\nAn original game for the Cloud9 × JetBrains Global Hackathon\n\nOriginal illustration and game artwork\nMenu key art: OpenAI image generation + Codex\nCreated for this project; no third-party art assets used\n\nOriginal synth music and sound effects (MIT)\nCreated for this project with Codex\n\nTools used: Godot Engine, JetBrains Rider, Junie, Air, Codex\nProject license: MIT"
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="CloseButton" type="Button" parent="CenterPanel/Contents"]
 theme_type_variation = &"PrimaryButton"
+focus_next = NodePath("../Scroll/CreditContent/Author/GitHubLink")
+focus_previous = NodePath("../Scroll/CreditContent/Author/GitHubLink")
 custom_minimum_size = Vector2(180, 42)
 layout_mode = 2
 size_flags_horizontal = 4
