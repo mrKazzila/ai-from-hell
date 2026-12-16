@@ -25,7 +25,6 @@ POL-C, REVIEW. Основной референс — Developer в `assets/ui/mai
 - `assets/sprites/gameplay_atlas.svg`: группы `developer`, `developer-walk`, `developer-alert`, `developer-alert-walk`; одинаковая палитра, очки, капюшон и шнурки во всех кадрах. Регион 32×32 и положение кадров сохраняются.
 - `assets/ui/main_menu_hero.webp`: основной художественный референс.
 - `assets/ui/result_{win,perfect,captured,containment,expired}.webp`: проверены все пять, костюм уже соответствует референсу.
-- `assets/ui/main_menu_splash.svg`: сохранённый прежний исходник также согласован с палитрой. `main_menu_winter.svg` содержит только зимнее окружение; старые `result_*.svg` изображают AI, без Developer.
 
 Проверка всех сочетаний HUD: `godot --path . --script res://tests/ui_preview.gd -- --character --capture`. Лист 5 уровней × 7 выражений: `build/pol-c-character-review/screenshots/developer_reference_960x540.png`. При подготовке новых изображений использовать main menu и этот документ вместе: менять позу и эмоции, сохранять костюм, волосы и очки.
 

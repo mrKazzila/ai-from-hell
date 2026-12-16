@@ -4,7 +4,7 @@
 
 Original illustrations for AI from Hell, created by Codex with built-in OpenAI `imagegen` on 2026-12-04. The project's own `main_menu_hero.webp` was the only reference, supplying AI and Developer identities, palette, and art style. No third-party game artwork was used. The project MIT license applies. See `LICENSES.md`.
 
-ImageMagick converted five 2098×749 PNG sources to `result_{win,perfect,captured,containment,expired}.webp` at 1400×500, quality 88, without cropping. The original WebPs total 667100 bytes. Godot imports them as Lossy at quality 0.9 without mipmaps. The screen uses one static texture and does not add particles, shaders, gameplay timers, or delays before buttons work. Older SVGs remain in the project and the screen does not load them.
+ImageMagick converted five 2098×749 PNG sources to `result_{win,perfect,captured,containment,expired}.webp` at 1400×500, quality 88, without cropping. The original WebPs total 667100 bytes. Godot imports them as Lossy at quality 0.9 without mipmaps. The screen uses one static texture and does not add particles, shaders, gameplay timers, or delays before buttons work. The older SVGs were removed after the WebP versions replaced them.
 
 AI appears in the Sandbox in all illustrations per GDD §11. Titles, GDD messages, additional emotional subtitles, statistics, the secret badge, and buttons are separate native Controls. The preview uses prepared data. During ordinary play the game passes the final `RoundResult`.
 
