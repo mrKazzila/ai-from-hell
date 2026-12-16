@@ -1,5 +1,6 @@
 .godot/
 build/
+/just/local.just
 
 .idea/*
 !.idea/vcs.xml
