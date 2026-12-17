@@ -348,6 +348,7 @@ func _advance_sabotage(delta: float) -> void:
 		return
 
 	_agent.finish_current_action()
+	var anger_before: int = anger_meter.value
 	var started_final_hunt: bool = false
 	if active_action.kind == SabotageAction.Kind.SECRET:
 		anger_meter.add_secret_bonus(active_action.anger_gain)
@@ -367,6 +368,7 @@ func _advance_sabotage(delta: float) -> void:
 		final_hunt_started.emit(round_clock.final_hunt_seconds_remaining)
 		audio_cue_requested.emit(AudioController.Cue.BERSERK)
 	anger_changed.emit(anger_meter.value, anger_meter.get_tier(_house.balance))
+	_hud.present_sabotage(active_action.effect_id, anger_meter.value - anger_before)
 	sabotage_completed.emit(active_device.target_id, active_action.action_id)
 	audio_cue_requested.emit(AudioController.Cue.SABOTAGE)
 

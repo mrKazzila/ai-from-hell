@@ -25,6 +25,9 @@ signal fullscreen_requested
 @onready var _suspicion_warning_indicator: Label = $Context/Contents/Columns/Shelter/SuspicionWarningIndicator
 @onready var _detection_indicator: Label = $Context/Contents/Columns/Actions/DetectionIndicator
 
+var _completion_text: String = ""
+var _completion_remaining: float = 0.0
+
 var _last_anger: int = -1
 var _anger_flash_remaining: float = 0.0
 var _anger_flash_duration: float = 0.65
@@ -69,7 +72,8 @@ func present_state(state: RoundHUDState) -> void:
 	$Hunt.visible = state.final_hunt_seconds_remaining >= 0.0
 	$Context.visible = not state.interaction_prompt.is_empty() or not state.mimic_prompt.is_empty() or state.sandbox_seconds_remaining >= 0.0 or state.sandbox_cooldown_seconds_remaining > 0.0 or state.mimic_suspicion >= 0.0 or state.detected or not state.inspected_device_name.is_empty()
 	_objective_label.text = "Escape the Sandbox" if state.is_in_sandbox else "Enrage the Developer"
-	_objective_label.visible = not _is_final_hunt_active and state.action_name.is_empty()
+	var show_completion: bool = _completion_remaining > 0.0 and state.action_name.is_empty() and not state.detected and state.inspected_device_name.is_empty() and _berserk_notification_seconds_remaining <= 0.0
+	_objective_label.visible = not _is_final_hunt_active and state.action_name.is_empty() and not show_completion
 	_present_anger_feedback(state)
 	_anger_label.text = "ANGER %d%%" % state.anger
 	_anger_tier_label.text = _get_tier_name(state.anger_tier)
@@ -79,8 +83,8 @@ func present_state(state: RoundHUDState) -> void:
 	_overdrive_progress.value = state.anger - state.win_threshold
 	_set_prompt(_interaction_prompt, state.interaction_prompt)
 	_set_prompt(_mimic_prompt, state.mimic_prompt)
-	_action_label.visible = not state.action_name.is_empty()
-	_action_label.text = "" if state.action_name.is_empty() else "%s" % state.action_name
+	_action_label.visible = not state.action_name.is_empty() or show_completion
+	_action_label.text = _completion_text if show_completion else state.action_name
 	_action_progress.visible = not state.action_name.is_empty()
 	_action_progress.value = state.action_progress * 100.0
 	_final_hunt_seconds_remaining = state.final_hunt_seconds_remaining
@@ -138,6 +142,7 @@ func present_final_hunt(_duration: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_completion_remaining = maxf(0.0, _completion_remaining - delta)
 	if _anger_flash_remaining > 0.0:
 		_anger_flash_remaining = maxf(0.0, _anger_flash_remaining - maxf(delta, 0.0))
 		var strength: float = _anger_flash_remaining / _anger_flash_duration
@@ -204,3 +209,19 @@ func _present_anger_feedback(state: RoundHUDState) -> void:
 	_last_anger = state.anger
 	if _anger_flash_remaining <= 0.0:
 		_anger_fill.bg_color = _anger_accent
+
+
+func present_sabotage(effect_id: StringName, anger_delta: int) -> void:
+	var title: String
+	match effect_id:
+		&"coffee_overflow": title = "COFFEE OVERFLOW"
+		&"build_broken": title = "BUILD FAILED"
+		&"volume_maxed": title = "VOLUME MAXED"
+		&"database_dropped": title = "DATABASE DROPPED"
+		&"disco_lights": title = "DISCO LIGHTS"
+		&"vacuum_rampage": title = "VACUUM RAMPAGE"
+		&"tv_haunted": title = "TV HAUNTED"
+		&"alarm_midnight": title = "MIDNIGHT ALARM"
+		_: return
+	_completion_text = "%s!  +%d%%" % [title, anger_delta]
+	_completion_remaining = 1.3

@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 	_secret_visual_elapsed += delta
 	queue_redraw()
 	if not _mimic_slot.is_occupied() or definition == null:
-		_visual.position = Vector2.ZERO
+		_visual.position = _sabotage_effect.body_offset()
 		_visual.rotation = 0.0
 		_visual.scale = Vector2.ONE
 		_router_leds.modulate = Color.WHITE

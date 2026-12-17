@@ -5811,6 +5811,8 @@ func _test_pol_b_feedback() -> void:
 			continue
 		_check_bool("valid action completes", device.complete_sabotage(action.action_id), true)
 		_check_bool("completion flash and effect start", feedback._completion_remaining > 0.0 and effect.is_processing(), true)
+		_check_vector("ordinary overlay stays device-sized", effect._icon.scale, Vector2.ONE)
+		_check_bool("confirmed effect matches action", effect._effect_id == action.effect_id, true)
 		round.request_pause()
 		var remaining: float = feedback._completion_remaining
 		for frame: int in range(4):
@@ -5821,7 +5823,21 @@ func _test_pol_b_feedback() -> void:
 		_check_float("completion flash expires", feedback._completion_remaining, 0.0, 0.001)
 		device.finish_repair()
 		_check_bool("repair stops effect without resetting completion", not effect.is_processing() and device.get_completed_sabotage_count() == 1, true)
+		_check_bool("repair clears local drawing and vibration", effect._effect_id == &"" and effect.body_offset() == Vector2.ZERO, true)
 	_check_bool("presentation awards no anger", round.get_anger() == 0, true)
+	var hud: RoundHUD = round.get_node("Interface/HUD") as RoundHUD
+	var state := RoundHUDState.new()
+	hud.present_sabotage(&"build_broken", 5)
+	hud.present_state(state)
+	_check_bool("confirmation uses supplied capped delta", hud._action_label.visible and hud._action_label.text == "BUILD FAILED!  +5%", true)
+	state.detected = true
+	hud.present_state(state)
+	_check_bool("detection suppresses confirmation", not hud._action_label.visible, true)
+	state.detected = false
+	hud._process(1.4)
+	hud.present_state(state)
+	_check_bool("confirmation expires", not hud._action_label.visible, true)
+
 	round.queue_free()
 	await process_frame
 
