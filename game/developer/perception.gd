@@ -60,19 +60,28 @@ func forget_target() -> void:
 func can_see_target(observer: CharacterBody2D, target: AIAgent, facing_direction: Vector2) -> bool:
 	if difficulty_profile == null or target.location_state != AIAgent.LocationState.FREE:
 		return false
-	return can_see_position(observer, target.global_position, facing_direction)
+	var vision_angle: float = difficulty_profile.vision_angle
+	if observer.global_position.distance_to(target.global_position) <= difficulty_profile.close_vision_distance:
+		vision_angle = maxf(vision_angle, difficulty_profile.close_vision_angle)
+	return _can_see_position(observer, target.global_position, facing_direction, vision_angle)
 
 
 func can_see_position(observer: CharacterBody2D, target_position: Vector2, facing_direction: Vector2) -> bool:
 	if difficulty_profile == null:
 		return false
+	return _can_see_position(observer, target_position, facing_direction, difficulty_profile.vision_angle)
+
+
+func _can_see_position(
+	observer: CharacterBody2D, target_position: Vector2, facing_direction: Vector2, vision_angle: float
+) -> bool:
 	var offset: Vector2 = target_position - observer.global_position
 	if offset.length() > difficulty_profile.vision_distance or offset.is_zero_approx():
 		return false
 	var facing: Vector2 = facing_direction.normalized()
 	if facing.is_zero_approx():
 		return false
-	if facing.dot(offset.normalized()) < cos(deg_to_rad(difficulty_profile.vision_angle * 0.5)):
+	if facing.dot(offset.normalized()) < cos(deg_to_rad(vision_angle * 0.5)):
 		return false
 	return _has_clear_line(observer, target_position)
 

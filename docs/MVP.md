@@ -161,11 +161,11 @@ The secret catalog entry is `Dial Up`, Router, study, +15%, no gameplay noise, a
 | Furious | 0.85 | 0.95 | 3 s | 220 px |
 | Berserk | 0.95 | 1.00 | 0 s | 240 px |
 
-¹ Relative to the AI's initial speed of 120 px/s. The view cone is 90°, detection takes 0.4 s, capture distance is 16 px, and inspection takes 1 s. Low, medium, and high noise radii are 96, 192, and 320 px.
+¹ Relative to the AI's initial speed of 120 px/s. The view cone is 90°, widening to 120° for a free AI within 48 px (inclusive) at every anger level. Detection takes 0.4 s, capture distance is 16 px, and inspection takes 1 s. Low, medium, and high noise radii are 96, 192, and 320 px.
 
 - [ ] AC-07.1. The NPC starts at the Work PC and transitions according to events and anger level. Before the first patrol, it waits in Work for 5 s of active time or the current level's shorter interval. Later waits follow the table. Pause freezes this wait and Restart restores the initial delay. The NPC stays in place in Work and Inspect. In Berserk, continuous patrol replaces work.
 - [ ] AC-07.2. The NPC responds to audible noise and anomalies and investigates each target upon arrival. Direct visual detection of the player has higher priority.
-- [ ] AC-07.3. Detecting the AI requires continuous visual contact within the cone for long enough. Obstacles block sight. Appearing briefly in the cone does not end the round by itself.
+- [ ] AC-07.3. Detecting the AI requires continuous visual contact within the cone for long enough. The cone is 120° within 48 px (inclusive) and 90° farther away at every anger level. Obstacles block sight. Appearing briefly in the cone does not end the round by itself.
 - [ ] AC-07.4. When it loses contact, the NPC checks the last known position and then resumes its routine. It never automatically receives the hidden AI's coordinates.
 - [ ] AC-07.5. The NPC uses accessible routes without teleporting or capturing through walls. Capture of a free AI requires direct contact within the configured distance.
 - [ ] AC-07.6. Inspection of a suspicious or witnessed device lasts 1 s and shows a visual warning. It ends the round by capture only if the AI is inside.

@@ -336,7 +336,7 @@ The AI's speed is the 1.0 baseline. Multipliers apply to the relevant NPC moveme
 
 The project owner set the wait before a new round's first patrol to 5 s of active time in Work on 2026-12-05. If the current level specifies a shorter interval, it applies. Berserk starts patrol immediately. After first entering Patrol, the normal intervals in the table apply. Pausing freezes the wait, and Restart restores the initial delay. AI detection or investigation tasks can interrupt Work earlier.
 
-The view cone is 90°. Base view distance is 160 px with a 32 px tile. It increases by 20 px per anger level and reaches 240 px in Berserk. Low, medium, and high noise are audible within 96, 192, and 320 px respectively. Base AI speed is 120 px/s. These parameters may change after playtesting.
+The view cone is 90°. For a free AI within 48 px of the Developer (inclusive), it widens to 120° at every anger level. This close-range sector still requires a direct line of sight and 0.4 s of continuous visual contact. Visual discovery of device malfunctions keeps the 90° cone. Base view distance is 160 px with a 32 px tile. It increases by 20 px per anger level and reaches 240 px in Berserk. Low, medium, and high noise are audible within 96, 192, and 320 px respectively. Base AI speed is 120 px/s. These parameters may change after playtesting.
 
 ## 11. Win and Loss Conditions
 

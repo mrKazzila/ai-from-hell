@@ -10,6 +10,8 @@ enum Tier { CALM, ANNOYED, SUSPICIOUS, FURIOUS, BERSERK }
 @export var patrol_interval: float
 @export var vision_distance: float
 @export var vision_angle: float
+@export_range(0.0, 240.0, 1.0) var close_vision_distance: float = 0.0
+@export_range(0.0, 180.0, 1.0) var close_vision_angle: float = 0.0
 @export var detection_duration: float
 @export var capture_distance: float
 @export var inspection_duration: float

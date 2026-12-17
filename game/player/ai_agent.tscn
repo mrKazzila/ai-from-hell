@@ -17,10 +17,6 @@ texture = ExtResource("3_art")
 region_enabled = true
 region_rect = Rect2(0, 32, 32, 32)
 
-[node name="Direction" type="Polygon2D" parent="."]
-polygon = PackedVector2Array(-2, -2, 2, -2, 2, -12, 5, -12, 0, -18, -5, -12, -2, -12)
-color = Color(1, 1, 1, 1)
-
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_agent")
 

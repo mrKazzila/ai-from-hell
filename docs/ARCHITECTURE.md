@@ -297,7 +297,7 @@ Among available objects, select by distance to the interaction point. Use a stab
 
 ### 9.1. Perception
 
-- For the visible AI, check distance, angle against the NPC's facing direction, and a direct line to the AI with `PhysicsDirectSpaceState2D.intersect_ray()` in the physics step. Detection requires 0.4 s of continuous contact. Losing contact before the threshold resets accumulated time.
+- For the visible AI, check distance, angle against the NPC's facing direction, and a direct line to the AI with `PhysicsDirectSpaceState2D.intersect_ray()` in the physics step. `can_see_target` widens the base 90° cone to 120° within 48 px (inclusive), using `DifficultyProfile.close_vision_distance` and `close_vision_angle`. The configured maximum view distance still applies. `can_see_position` keeps the base cone for visual discovery of device malfunctions. Detection requires 0.4 s of continuous contact. Losing contact before the threshold resets accumulated time.
 - The last known position updates only while the NPC observes the AI. After contact is lost, the NPC investigates the saved position. If the NPC sees the AI enter Mimic, the witnessed-device event is generated before the AI body is hidden.
 - Gameplay noise is an `InvestigationEvent` with type, source, coordinates, and active time/sequence number. Low, medium, and high noise use configured radii. Check the NPC's position at the time of the event. Noise sends no free agent coordinates.
 - Noisy malfunctions repeat their signal according to `GameBalance.malfunction_noise_interval_seconds` (4 s). `Device.get_malfunction_noise_level()` returns the maximum level among completed, unrepaired sabotages and NONE after repair. Developer tracks a separate perception counter per source and updates it only in `advance_step(delta)`. When the counter expires, check normal audibility through `report_noise` and convert the event to MALFUNCTION with an approach point. A known task for the device is not updated. Publish at most one repeat event per source each step and skip any missed intervals. Clear counters when a noisy malfunction is no longer present and on `start_at`. Pause and results do not update them. The gameplay signals are independent of audio mixing and visual effects.
@@ -324,7 +324,7 @@ Set `NavigationAgent2D.target_position` when the task changes or the observed ta
 | Resource | Fields |
 | --- | --- |
 | GameBalance | `player_speed`, `anger_win_threshold`, `anger_max`, `session_duration`, `final_hunt_duration`, `sandbox_duration`, `sandbox_cooldown`, `sandbox_warning`, `mimic_duration`, `mimic_berserk_duration`, `mimic_cooldown`, `mimic_warning`, `suspicion_decay_per_second`, `berserk_suspicion_multiplier`, `noise_radii`, `difficulty_profiles`, `malfunction_noise_interval_seconds` |
-| DifficultyProfile | `anger_min`, `move_speed_multiplier`, `chase_speed_multiplier`, `patrol_interval`, `vision_distance`, `vision_angle`, `detection_duration`, `capture_distance`, `inspection_duration` |
+| DifficultyProfile | `anger_min`, `move_speed_multiplier`, `chase_speed_multiplier`, `patrol_interval`, `vision_distance`, `vision_angle`, `close_vision_distance`, `close_vision_angle`, `detection_duration`, `capture_distance`, `inspection_duration` |
 | DeviceDefinition | `device_type`, `display_name`, `supports_mimic`, `seconds_to_full_suspicion`, `sabotages: Array[SabotageAction]`, references to visual/audio assets |
 | SabotageAction | `kind: Kind { ORDINARY, SECRET }`, `action_id`, `display_name`, `anger_gain`, `noise_level`, `duration`, `effect_id` |
 
