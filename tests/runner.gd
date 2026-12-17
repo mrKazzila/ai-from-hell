@@ -4117,7 +4117,7 @@ func _test_main_menu_navigation() -> void:
 	_check_bool("Credits opens as a modal", credits_modal.visible and play_button.disabled, true)
 	_check_bool(
 		"Credits identify the author named in LICENSE",
-		"Ilya Kazakov" in (credits_modal.get_node("CenterPanel/Contents/Scroll/CreditsLabel") as Label).text,
+		"Ilya Kazakov" in (credits_modal.get_node("CenterPanel/Contents/Scroll/CreditContent/Author/Identity/Name") as Label).text,
 		true
 	)
 	(credits_modal.get_node("CenterPanel/Contents/CloseButton") as Button).pressed.emit()
