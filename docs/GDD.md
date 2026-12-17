@@ -308,9 +308,29 @@ The Developer is the sole opponent. A finite state machine (FSM) controls his be
 | Chase | Pursues the visible AI. | Capture, AI entering the Sandbox, loss of visual contact, or witnessed entry into a device. |
 | Capture | Returns the captured AI to the Sandbox. | Round ends. |
 
-Priorities run from capture → visible AI → witnessed hiding place → anomaly/noise → patrol → work. When priorities tie, the more recent target wins. After losing a target, the Developer checks its last known position and then resumes his routine. At 100% anger or above, continuous patrol replaces work as the default behavior.
+Priorities run from capture → visible AI → witnessed hiding place → anomaly/noise → patrol → work. Among perceived events in the anomaly/noise/malfunction class, the Developer weighs distance, notice strength, severity, and waiting time. Direct evidence of the AI keeps its existing priority. After losing a target, the Developer checks its last known position and then resumes his routine. At 100% anger or above, continuous patrol replaces work as the default behavior.
 
-An addition approved after playtesting (2026-12-05) shuffles all distinct positions authored for the house on each patrol circuit. Positions do not repeat within a circuit. With more than one position, the first point of the new circuit differs from the last point of the previous one. Marker2D nodes with identical coordinates count as one position. A circuit interrupted by an investigation or chase resumes at the current target. Speeds, intervals, and the return to work before Berserk stay the same.
+The Developer search polish (REVIEW) groups authored patrol points by room, varies room visitation and local point order, and avoids an identical consecutive route and immediate circuit-boundary repetition. All distinct original waypoints remain in each circuit. There is a 30% chance of one return visit to the first point after visiting the other rooms. Investigation/chase interruptions preserve the current route target and index. Speeds, patrol intervals and the return to Work before Berserk stay unchanged.
+
+Each room has three authored search viewpoints with a fixed look direction. Calm/Annoyed selects one per room, Suspicious two, and Furious/Berserk three. The subset rotates each circuit. At a selected viewpoint the Developer looks for 0.8 s using ordinary perception; this is part of Patrol, not a new inspection or occupancy check. Furniture, walls, normal detection time, Mimic and Sandbox safety still apply. The waypoints require no layout or navigation mesh changes.
+
+For equal-class perceived tasks, score = notice × (10 + tier) + severity × (0.5 + 0.1 × tier) + waiting seconds × 3 − straight-line distance × 0.05. Tier is 0–4; notice is 1 for visual discovery or 1–3 for heard noise; severity is the maximum anger value of an observed device's unrepaired completed actions. Distance is a cheap planning estimate; actual movement uses navigation. No polling of player occupancy or unperceived damage participates in selection.
+
+A destination stays selected for at least 1.5 s before an equal-class alternative can replace it, and the alternative needs an 18-point advantage. After 24 s waiting, oldest-known-first selection takes precedence over that score (ties use first sequence). Hands-on Inspect/Repair finishes before another ordinary damage task. These limits do not delay visible AI or higher-priority direct AI evidence. Known unreachable damage is retained with a 5 s retry delay. Continuous Chase/direct AI evidence and navigation failures can extend waiting; 24 s is an aging threshold, not a guaranteed arrival deadline.
+
+Repairs use configurable `DeviceDefinition.repair_duration_seconds`; zero falls back to the existing global 3 s default. The separate device inspection still takes 1 s. Repair progress survives interruptions, while a new damage revision starts its own duration. Anger, completion history, repeat eligibility, the secret, and sabotage cooldown are unchanged.
+
+| Device | Previous repair | Updated repair |
+| --- | ---: | ---: |
+| Alarm Clock | 3 s | 1 s |
+| Smart Light | 3 s | 1 s |
+| Smart Speaker | 3 s | 1.2 s |
+| Coffee Machine | 3 s | 1.5 s |
+| Robot Vacuum | 3 s | 1.8 s |
+| Television | 3 s | 2 s |
+| Router | 3 s | 2.5 s |
+| Work PC | 3 s | 2.5 s |
+| Server | 3 s | 3 s |
 
 A noisy malfunction repeats its gameplay signal every 4 s of active time until repaired, using the completed sabotage's noise level and radius. If several unresolved actions have accumulated, the highest noise level applies. Audibility is checked on each signal, so the Developer can discover a malfunction later by entering its radius. A repeating signal does not update the current or pending task for a device the Developer already knows about. Quiet sabotages, including the router secret, stay quiet and can still be noticed visually. The signal reveals the device's position only and is independent of SFX. Pausing stops its countdown, and a new round clears it.
 

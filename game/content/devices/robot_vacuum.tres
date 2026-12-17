@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_definition")
+repair_duration_seconds = 1.8
 device_id = &"robot_vacuum"
 display_name = "Robot Vacuum"
 interaction_prompt = "[E] Interact with Robot Vacuum"

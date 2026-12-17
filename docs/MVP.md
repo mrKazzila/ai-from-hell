@@ -152,7 +152,7 @@ The secret catalog entry is `Dial Up`, Router, study, +15%, no gameplay noise, a
 
 ### MVP-07. Developer NPC
 
-**Scope** — Work, Patrol, Investigate, Inspect, Chase, and Capture. Priorities run from capture → visible AI → witnessed hiding place → anomaly/noise → patrol → work. When priorities tie, choose the more recent event.
+**Scope** — Work, Patrol, Investigate, Inspect, Chase, and Capture. Priorities run from capture → visible AI → witnessed hiding place → anomaly/noise → patrol → work. Perceived anomaly/noise/malfunction tasks use the distance, notice, severity, aging and decision-stability rules in GDD §10.1 (Developer search polish, REVIEW).
 
 | Level | Normal Movement Speed¹ | Chase Speed¹ | Patrol Interval | View Distance |
 | --- | ---: | ---: | ---: | ---: |
@@ -171,7 +171,7 @@ The secret catalog entry is `Dial Up`, Router, study, +15%, no gameplay noise, a
 - [ ] AC-07.5. The NPC uses accessible routes without teleporting or capturing through walls. Capture of a free AI requires direct contact within the configured distance.
 - [ ] AC-07.6. Inspection of a suspicious or witnessed device lasts 1 s and shows a visual warning. It ends the round by capture only if the AI is inside.
 - [ ] AC-07.7. A noisy malfunction repeats its signal every 4 gameplay seconds, at the original radius, until repaired. The NPC can hear it later from another room. Known tasks do not duplicate. Quiet sabotages and the secret stay quiet. Pause freezes the countdown and Restart clears it.
-- [ ] AC-07.8. Each circuit visits all distinct authored positions in random order without repeats within a circuit or across the circuit boundary when there are multiple positions. An investigation or chase interrupts the circuit, which later resumes. Work and continuous Berserk retain their rules.
+- [ ] AC-07.8. Each circuit visits all distinct original waypoints, varies room order and local order, and avoids an identical consecutive route and immediate boundary repetition. Selected search points rotate with 1/2/3 viewpoints per room at Calm–Annoyed/Suspicious/Furious–Berserk, holding normal vision for 0.8 s. One optional return visit is allowed after other rooms. An investigation or chase interrupts the circuit, which later resumes. Work and continuous Berserk retain their rules.
 
 ### MVP-08. Round Lifecycle
 

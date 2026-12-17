@@ -6,6 +6,10 @@ enum Kind { LAST_KNOWN_POSITION, NOISE, ANOMALY, WITNESSED_MIMIC_ENTRY, MALFUNCT
 var kind: Kind
 var source_id: StringName
 var source_position: Vector2
+var discovered_at: float = 0.0
+var notice_strength: float = 0.0
+var severity: float = 0.0
+var retry_after: float = 0.0
 var sequence: int
 var inspection_elapsed_seconds: float = 0.0
 var repair_elapsed_seconds: float = 0.0

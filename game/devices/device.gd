@@ -188,6 +188,23 @@ func needs_repair() -> bool:
 	return _completed_sabotage_ids.size() > _repaired_sabotage_count
 
 
+func get_repair_duration() -> float:
+	if definition != null and definition.repair_duration_seconds > 0.0:
+		return definition.repair_duration_seconds
+	return _balance.repair_duration_seconds
+
+
+# Called only after this malfunction has been seen or heard.
+func get_malfunction_severity() -> float:
+	var severity: float = 0.0
+	if definition != null:
+		for index: int in range(_repaired_sabotage_count, _completed_sabotage_ids.size()):
+			for sabotage: SabotageAction in definition.sabotages:
+				if sabotage.action_id == _completed_sabotage_ids[index]:
+					severity = maxf(severity, float(sabotage.anger_gain))
+	return severity
+
+
 func get_malfunction_noise_level() -> GameBalance.NoiseLevel:
 	var noise_level: GameBalance.NoiseLevel = GameBalance.NoiseLevel.NONE
 	if definition == null:

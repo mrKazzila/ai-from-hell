@@ -93,6 +93,7 @@ func start_round() -> void:
 		_house.balance,
 		_house.get_devices()
 	)
+	_house.configure_developer_search(_developer.brain)
 	round_clock.configure(_house.balance)
 	_try_activate_round()
 

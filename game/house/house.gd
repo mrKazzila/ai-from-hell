@@ -44,6 +44,21 @@ func get_patrol_points() -> Array[Marker2D]:
 	return patrol_points
 
 
+func configure_developer_search(brain: DeveloperBrain) -> void:
+	var points: Array[Vector2] = []
+	var focus: Dictionary[Vector2, Vector2] = {}
+	var rooms: Dictionary[Vector2, int] = {}
+	for marker: Marker2D in $SearchPoints.get_children():
+		points.append(marker.global_position)
+		focus[marker.global_position] = marker.global_position + Vector2(marker.get_meta(&"look_offset"))
+	for point: Vector2 in points:
+		rooms[point] = int(point.x >= 464.0) + 2 * int(point.y >= 272.0)
+	for marker: Marker2D in get_patrol_points():
+		var point: Vector2 = marker.global_position
+		rooms[point] = int(point.x >= 464.0) + 2 * int(point.y >= 272.0)
+	brain.configure_search_points(points, focus, rooms)
+
+
 func get_sandbox_bounds() -> Rect2:
 	var sandbox_position: Vector2 = $Sandbox.global_position
 	return Rect2(sandbox_position + Vector2(-14.0, -5.0), Vector2(28.0, 10.0))

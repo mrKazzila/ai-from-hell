@@ -12,4 +12,6 @@ enum MimicAnomaly { NONE, ROUTER_LEDS, SCREEN_GLITCH, SPEAKER_RING, TV_STATIC, A
 @export var mimic_anomaly_label: String = ""
 @export var mimic_anomaly_color: Color = Color("79e9ff")
 @export_range(0.1, 60.0, 0.1) var secret_cue_interval: float = 4.0
+# Zero uses GameBalance.repair_duration_seconds.
+@export_range(0.0, 60.0, 0.1) var repair_duration_seconds: float = 0.0
 @export var sabotages: Array[SabotageAction] = []

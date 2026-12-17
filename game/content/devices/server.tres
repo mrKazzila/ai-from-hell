@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_definition")
+repair_duration_seconds = 3.0
 device_id = &"server"
 display_name = "Server"
 interaction_prompt = "[E] Interact with Server"

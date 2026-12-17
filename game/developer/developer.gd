@@ -117,12 +117,17 @@ func report_noise(
 	event.kind = InvestigationEvent.Kind.NOISE
 	event.source_id = source_id
 	event.source_position = source_position
+	event.notice_strength = float(noise_level)
 	event.sequence = brain.reserve_event_sequence()
 	_pending_noise_events.append(event)
 	return true
 
 
 func advance_step(delta: float, target: AIAgent) -> bool:
+	brain.observer_position = global_position
+	if brain.search_at_target and brain.is_searching():
+		facing_direction = brain.get_search_facing()
+		_update_direction_marker()
 	_emotions.advance(delta)
 	_advance_body_animation(delta)
 	if brain.state == DeveloperBrain.State.CAPTURE:
@@ -192,7 +197,7 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 	if previous_state == DeveloperBrain.State.REPAIR:
 		if not is_instance_valid(_inspection_device) or not _inspection_device.needs_repair():
 			brain.finish_repair()
-		elif brain.advance_repair(delta, _game_balance.repair_duration_seconds, _inspection_device.get_completed_sabotage_count()):
+		elif brain.advance_repair(delta, _inspection_device.get_repair_duration(), _inspection_device.get_completed_sabotage_count()):
 			_inspection_device.finish_repair()
 			_malfunction_noise_elapsed.erase(_inspection_device.target_id)
 			brain.finish_repair()
@@ -282,7 +287,8 @@ func _apply_pending_noise_events() -> void:
 			event.source_position = device.get_inspection_position()
 			_observed_damage_revisions[device.target_id] = device.get_completed_sabotage_count()
 			_emotions.react(DeveloperEmotions.Reaction.SABOTAGE)
-		brain.submit_event(event.kind, event.source_id, event.source_position, event.sequence)
+		var severity: float = device.get_malfunction_severity() if is_instance_valid(device) and device.needs_repair() else 0.0
+		brain.submit_event(event.kind, event.source_id, event.source_position, event.sequence, event.notice_strength, severity)
 	_pending_noise_events.clear()
 	_has_navigation_target = false
 
@@ -311,7 +317,7 @@ func _observe_malfunctions() -> void:
 			continue
 		if not _perception.can_see_position(self, device.get_inspection_position(), facing_direction):
 			continue
-		if brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, device.target_id, device.get_inspection_position()):
+		if brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, device.target_id, device.get_inspection_position(), 0, 1.0, device.get_malfunction_severity()):
 			_observed_damage_revisions[device.target_id] = revision
 			_emotions.react(DeveloperEmotions.Reaction.MALFUNCTION)
 			_has_navigation_target = false

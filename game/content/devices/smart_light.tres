@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_definition")
+repair_duration_seconds = 1.0
 device_id = &"smart_light"
 display_name = "Smart Light"
 interaction_prompt = "[E] Interact with Smart Light"

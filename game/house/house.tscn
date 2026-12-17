@@ -390,6 +390,56 @@ position = Vector2(224, 160)
 [node name="StudyReturn" type="Marker2D" parent="PatrolPoints"]
 position = Vector2(320, 160)
 
+[node name="SearchPoints" type="Node2D" parent="."]
+
+[node name="StudyWest" type="Marker2D" parent="SearchPoints"]
+position = Vector2(144, 96)
+metadata/look_offset = Vector2(-80, -32)
+
+[node name="StudyNorth" type="Marker2D" parent="SearchPoints"]
+position = Vector2(320, 112)
+metadata/look_offset = Vector2(80, -48)
+
+[node name="StudyRack" type="Marker2D" parent="SearchPoints"]
+position = Vector2(176, 224)
+metadata/look_offset = Vector2(-32, 16)
+
+[node name="KitchenWest" type="Marker2D" parent="SearchPoints"]
+position = Vector2(640, 80)
+metadata/look_offset = Vector2(-112, -32)
+
+[node name="KitchenCounter" type="Marker2D" parent="SearchPoints"]
+position = Vector2(848, 144)
+metadata/look_offset = Vector2(64, -16)
+
+[node name="KitchenIsland" type="Marker2D" parent="SearchPoints"]
+position = Vector2(736, 240)
+metadata/look_offset = Vector2(144, 0)
+
+[node name="BedroomSouth" type="Marker2D" parent="SearchPoints"]
+position = Vector2(176, 416)
+metadata/look_offset = Vector2(-112, 32)
+
+[node name="BedroomBed" type="Marker2D" parent="SearchPoints"]
+position = Vector2(176, 304)
+metadata/look_offset = Vector2(-112, 0)
+
+[node name="BedroomDoor" type="Marker2D" parent="SearchPoints"]
+position = Vector2(400, 352)
+metadata/look_offset = Vector2(16, -48)
+
+[node name="LivingSouth" type="Marker2D" parent="SearchPoints"]
+position = Vector2(784, 416)
+metadata/look_offset = Vector2(128, 32)
+
+[node name="LivingSofa" type="Marker2D" parent="SearchPoints"]
+position = Vector2(768, 304)
+metadata/look_offset = Vector2(144, 0)
+
+[node name="LivingDoor" type="Marker2D" parent="SearchPoints"]
+position = Vector2(528, 384)
+metadata/look_offset = Vector2(-16, -80)
+
 [node name="DeviceLocations" type="Node2D" parent="."]
 visible = false
 

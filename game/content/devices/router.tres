@@ -7,6 +7,7 @@
 
 [resource]
 script = ExtResource("1_definition")
+repair_duration_seconds = 2.5
 device_id = &"router"
 display_name = "Router"
 interaction_prompt = "[E] Interact with Router"

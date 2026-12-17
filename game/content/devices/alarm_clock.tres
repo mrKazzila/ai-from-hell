@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_definition")
+repair_duration_seconds = 1.0
 device_id = &"alarm_clock"
 display_name = "Alarm Clock"
 interaction_prompt = "[E] Interact with Alarm Clock"

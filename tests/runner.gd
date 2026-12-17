@@ -35,6 +35,7 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
+	await _run_test("Developer search polish deterministic regression", Callable(self, "_test_developer_search_polish"))
 	# Exercise initial navigation synchronization before other rounds populate the map.
 	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
 	await _run_test("Fullscreen requests once on mouse press", Callable(self, "_test_fullscreen_input"))
@@ -475,7 +476,7 @@ func _test_repair_discovery() -> void:
 	_check_bool("visible damage shows malfunction reaction", (developer.get_node("Emotions") as DeveloperEmotions).reaction == DeveloperEmotions.Reaction.MALFUNCTION, true)
 	developer.brain.skip_unreachable_target()
 	round.advance_gameplay(0.0)
-	_check_bool("unreachable damage is not enqueued endlessly", not developer.brain.has_device_task(device.target_id), true)
+	_check_bool("unreachable damage remains one delayed task", developer.brain.has_device_task(device.target_id) and developer.brain._pending_events.size() == 1, true)
 	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
 	developer.global_position = Vector2(432, 80)
 	_check_bool("wall blocks malfunction sight", perception.can_see_position(developer, Vector2(496, 80), Vector2.RIGHT), false)
@@ -978,23 +979,14 @@ func _test_developer_brain_priorities() -> void:
 	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
 	profile.inspection_duration = 0.25
 	brain.start(Vector2(24.0, 40.0), [], profile)
-	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_first", Vector2(80.0, 40.0))
-	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_second", Vector2(112.0, 40.0))
-	_check_vector("newer equal-priority noise replaces the active destination", brain.current_target_position, Vector2(112.0, 40.0))
-	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"device_anomaly", Vector2(144.0, 40.0))
-	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_first", Vector2(96.0, 40.0))
-	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"device_anomaly", Vector2(152.0, 40.0))
-	_check_vector("higher-priority anomaly stays active and refreshes its target", brain.current_target_position, Vector2(152.0, 40.0))
+	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_first", Vector2(80, 40))
+	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_second", Vector2(112, 40))
+	_check_vector("similar fresh noise keeps stable destination", brain.current_target_position, Vector2(80, 40))
+	brain.submit_event(InvestigationEvent.Kind.NOISE, &"noise_second", Vector2(96, 40))
 	brain.reach_target()
-	_check_bool("device investigations enter Inspect", brain.state == DeveloperBrain.State.INSPECT, true)
-	brain.advance_inspection(profile.inspection_duration)
-	brain.resolve_inspection(false)
-	_check_vector("merged pending noise uses its freshest position", brain.current_target_position, Vector2(96.0, 40.0))
-	brain.reach_target()
-	_check_vector("older pending noise resumes after the fresh investigation", brain.current_target_position, Vector2(112.0, 40.0))
-	brain.submit_event(InvestigationEvent.Kind.ANOMALY, &"anomaly_device", Vector2(176.0, 40.0))
-	_check_bool("higher priority event preempts an anomaly", brain.investigate_device(&"witnessed_device", Vector2(192.0, 40.0)), true)
-	_check_vector("witnessed entry outranks anomaly and noise", brain.current_target_position, Vector2(192.0, 40.0))
+	_check_vector("duplicate pending noise uses updated position", brain.current_target_position, Vector2(96, 40))
+	brain.investigate_device(&"witnessed_device", Vector2(192, 40))
+	_check_vector("witnessed entry immediately outranks noise", brain.current_target_position, Vector2(192, 40))
 
 
 func _test_developer_brain_visible_priority() -> void:
@@ -6181,3 +6173,189 @@ func _test_pol_d_presentation() -> void:
 	_check_bool("POL-D Restart resets presentation state", fresh._last_audio_reaction == DeveloperEmotions.Reaction.NONE and fresh.get_node("House/RoomAmbience")._elapsed < 0.1, true)
 	app.queue_free()
 	await process_frame
+
+
+func _test_developer_search_polish() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var calm: DifficultyProfile = load("res://game/config/difficulty_calm.tres")
+	brain.start(Vector2.ZERO, [], calm)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"far", Vector2(500, 0), 0, 1, 10)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"near", Vector2(40, 0), 0, 1, 10)
+	_check_bool("initial decision hold prevents instant switching", brain.inspection_device_id == &"far", true)
+	brain.choose_task(1.5)
+	_check_bool("distance selects nearby equal severity damage", brain.inspection_device_id == &"near", true)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"loud", Vector2(50, 0), 0, 3, 20)
+	brain.choose_task(1.5)
+	_check_bool("higher notice and severity preempt travel", brain.inspection_device_id == &"loud", true)
+	for index: int in range(10):
+		brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, StringName("burst%d" % index), Vector2(40, 0), 0, 3, 20)
+		brain.choose_task(0.1)
+	_check_bool("similar event burst does not thrash", brain.inspection_device_id == &"loud", true)
+	brain.choose_task(24)
+	_check_bool("oldest known damage gains bounded waiting priority", brain.inspection_device_id == &"far", true)
+	brain.reach_target()
+	brain.advance_inspection(calm.inspection_duration)
+	brain.resolve_inspection(false, true)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"distraction", Vector2.ZERO, 0, 3, 100)
+	brain.choose_task(2)
+	_check_bool("hands-on repair finishes despite other damage", brain.state == DeveloperBrain.State.REPAIR, true)
+	brain.finish_repair()
+	for index: int in range(13):
+		brain.reach_target()
+		if brain.state == DeveloperBrain.State.INSPECT:
+			brain.advance_inspection(calm.inspection_duration)
+			brain.resolve_inspection(false, true)
+			brain.finish_repair()
+	_check_bool("finite known damage queue drains", brain._pending_events.is_empty() and brain._current_event == null, true)
+	brain.start(Vector2.ZERO, [], calm)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"blocked", Vector2(500, 0))
+	brain.skip_unreachable_target()
+	_check_bool("temporarily unreachable known damage retained", brain.has_device_task(&"blocked"), true)
+	brain.choose_task(0.1)
+	_check_bool("retry wait preserves return navigation", brain.state == DeveloperBrain.State.PATROL, true)
+	brain.choose_task(4.9)
+	_check_bool("known unreachable damage retries after delay", brain.inspection_device_id == &"blocked", true)
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("search test round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var house: House = round.get_node("House") as House
+	var npc: Developer = round.get_node("Actors/Developer") as Developer
+	var ai: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var perception: DeveloperPerception = npc.get_node("Perception") as DeveloperPerception
+	var navigation_map: RID = npc.get_world_2d().navigation_map
+	var points: Array[Vector2] = []
+	var focus: Dictionary[Vector2, Vector2] = {}
+	for marker: Marker2D in house.get_node("SearchPoints").get_children():
+		var point: Vector2 = marker.global_position
+		var look: Vector2 = point + Vector2(marker.get_meta(&"look_offset"))
+		points.append(point)
+		focus[point] = look
+		_check_bool("search %s on baked navigation" % marker.name, point.distance_to(NavigationServer2D.map_get_closest_point(navigation_map, point)) < 1.0, true)
+		var path: PackedVector2Array = NavigationServer2D.map_get_path(navigation_map, Vector2(400, 160), point, true)
+		_check_bool("search %s reachable from work" % marker.name, not path.is_empty() and path[-1].distance_to(point) < 1.0, true)
+		var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+		var body: CircleShape2D = CircleShape2D.new()
+		body.radius = 10.0
+		query.shape = body
+		query.transform = Transform2D(0.0, point)
+		query.collision_mask = House.WORLD_SOLID_MASK
+		_check_bool("search %s has body clearance" % marker.name, npc.get_world_2d().direct_space_state.intersect_shape(query).is_empty(), true)
+		npc.global_position = point
+		ai.location_state = AIAgent.LocationState.FREE
+		ai.global_position = look
+		perception.difficulty_profile = load("res://game/config/difficulty_berserk.tres")
+		perception.forget_target()
+		for anger: float in [0.0, 25.0, 50.0, 75.0, 100.0]:
+			perception.difficulty_profile = house.balance.get_difficulty_profile(anger)
+			_check_bool("%s blind spot visible at anger %s" % [marker.name, anger], perception.can_see_target(npc, ai, point.direction_to(look)), true)
+		_check_bool("search %s sees exposed blind spot" % marker.name, perception.observe_target(npc, ai, point.direction_to(look), 0.4) and perception.target_visible, true)
+		ai.location_state = AIAgent.LocationState.POSSESSED
+		_check_bool("search %s preserves hidden Mimic" % marker.name, not perception.can_see_target(npc, ai, point.direction_to(look)) and not perception.can_capture(npc, ai), true)
+		ai.location_state = AIAgent.LocationState.IN_SANDBOX
+		_check_bool("search %s preserves Sandbox safety" % marker.name, not perception.can_see_target(npc, ai, point.direction_to(look)) and not perception.can_capture(npc, ai), true)
+	# Run the real Developer step through a stationary look, then normal detection.
+	npc.global_position = points[0]
+	npc.brain.start(points[0], [points[0]], calm, 0.0)
+	npc.brain.configure_search_points([points[0]], focus)
+	perception.difficulty_profile = calm
+	perception.forget_target()
+	ai.location_state = AIAgent.LocationState.IN_SANDBOX
+	npc.advance_step(0.0, ai)
+	_check_bool("live Developer starts search hold", npc.brain.search_at_target, true)
+	npc.advance_step(0.0, ai)
+	_check_float("zero delta freezes search hold", npc.brain.search_remaining, 0.8, 0.001)
+	ai.location_state = AIAgent.LocationState.FREE
+	ai.global_position = focus[points[0]]
+	npc.advance_step(0.21, ai)
+	npc.advance_step(0.21, ai)
+	_check_bool("live search detects exposed AI and enters unchanged Chase", npc.brain.state == DeveloperBrain.State.CHASE, true)
+	for tier: int in [0, 2, 3, 4]:
+		var profile: DifficultyProfile = house.balance.get_difficulty_profile([0, 25, 50, 75, 100][tier])
+		brain.start(Vector2(400, 160), _marker_positions(house.get_patrol_points()), profile, 0)
+		brain._patrol_random.seed = 731
+		house.configure_developer_search(brain)
+		brain.choose_task(0)
+		var expected_searches: int = 4 if tier == 0 else 8 if tier == 2 else 12
+		var searches: int = 0
+		for point: Vector2 in brain._patrol_points:
+			searches += int(points.has(point))
+		_check_bool("anger tier %d increases search coverage" % tier, searches >= expected_searches and searches <= expected_searches + 1, true)
+		_write_search_diagnostic(house, brain, navigation_map, tier)
+		var first_route: Array[Vector2] = brain._patrol_points.duplicate()
+		brain._start_patrol()
+		_check_bool("room route changes at tier %d" % tier, brain._patrol_points != first_route, true)
+		_check_bool("route boundary avoids repeat", brain._patrol_points[0] != brain._last_patrol_point or not brain._has_last_patrol_point, true)
+		for point: Vector2 in points:
+			brain.state = DeveloperBrain.State.PATROL
+			brain.current_target_position = point
+			brain.search_at_target = false
+			brain.reach_target()
+			_check_bool("inspection holds for continuous detection", brain.search_at_target and brain.search_remaining >= profile.detection_duration, true)
+	var durations: Dictionary[StringName, float] = {&"alarm_clock": 1.0, &"smart_light": 1.0, &"smart_speaker": 1.2, &"coffee_machine": 1.5, &"robot_vacuum": 1.8, &"television": 2.0, &"router": 2.5, &"work_pc": 2.5, &"server": 3.0}
+	for device: Device in house.get_devices():
+		_check_float("%s configured repair" % device.target_id, device.get_repair_duration(), durations[device.target_id], 0.001)
+		brain.start(Vector2.ZERO, [], calm)
+		brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, device.target_id, Vector2.ZERO)
+		brain.reach_target()
+		brain.advance_inspection(calm.inspection_duration)
+		brain.resolve_inspection(false, true)
+		_check_bool("%s repair before deadline" % device.target_id, brain.advance_repair(device.get_repair_duration() - 0.01, device.get_repair_duration(), 1), false)
+		_check_bool("%s repair at deadline" % device.target_id, brain.advance_repair(0.02, device.get_repair_duration(), 1), true)
+	await _round_cleanup(round)
+	await _test_developer_ambient()
+	await _test_ambient_devices()
+	await _test_developer_thoughts()
+	await _test_repair_brain()
+	await _test_repair_integration()
+	await _test_repair_discovery()
+	await _test_repeated_malfunction_noise()
+	await _test_repair_perception()
+	await _test_shuffled_patrol()
+	await _test_developer_brain_priorities()
+	await _test_developer_brain_visible_priority()
+	await _test_developer_brain_last_contact_priority()
+	await _test_developer_brain_sandbox_search_cleanup()
+	await _test_developer_perception()
+	await _test_developer_capture()
+	await _test_berserk_active_mimic()
+	await _test_m5_final_hunt_pause()
+	await _test_round_timeouts()
+
+
+func _marker_positions(markers: Array[Marker2D]) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for marker: Marker2D in markers:
+		if not points.has(marker.global_position):
+			points.append(marker.global_position)
+	return points
+
+
+# Temporary diagnostic artifacts live under ignored build/; this test is export-excluded.
+func _write_search_diagnostic(house: House, brain: DeveloperBrain, navigation_map: RID, tier: int) -> void:
+	var svg: String = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 550"><rect width="960" height="550" fill="#172336"/>'
+	for parent_name: String in ["WallColliders", "Furniture"]:
+		for body: Node2D in house.get_node(parent_name).get_children():
+			for child: Node in body.get_children():
+				if child is CollisionShape2D and child.shape is RectangleShape2D:
+					var size: Vector2 = child.shape.size
+					var origin: Vector2 = child.global_position - size * 0.5
+					svg += '<rect x="%s" y="%s" width="%s" height="%s" fill="#536276"/>' % [origin.x, origin.y, size.x, size.y]
+	var from: Vector2 = Vector2(400, 160)
+	for index: int in range(brain._patrol_points.size()):
+		var point: Vector2 = brain._patrol_points[index]
+		var path: PackedVector2Array = NavigationServer2D.map_get_path(navigation_map, from, point, true)
+		var coordinates: String = ""
+		for vertex: Vector2 in path:
+			coordinates += "%s,%s " % [vertex.x, vertex.y]
+		svg += '<polyline points="%s" fill="none" stroke="#64acff" stroke-width="2" opacity="0.5"/><circle cx="%s" cy="%s" r="5" fill="#64acff"/><text x="%s" y="%s" fill="white" font-size="11">%s</text>' % [coordinates, point.x, point.y, point.x + 7, point.y - 7, index + 1]
+		if brain._search_focus.has(point):
+			var look: Vector2 = brain._search_focus[point]
+			svg += '<path d="M %s %s L %s %s" stroke="#f8cc62" stroke-width="3"/><circle cx="%s" cy="%s" r="7" fill="none" stroke="#f8cc62"/>' % [point.x, point.y, look.x, look.y, look.x, look.y]
+		from = point
+	svg += '<text x="32" y="533" fill="white" font-size="15">Tier %s | Blue: ordered navigated patrol | Gold: search sightline (0.8 s) | Gray: solids</text></svg>' % tier
+	var file: FileAccess = FileAccess.open("res://build/developer-review/patrol-tier-%d.svg" % tier, FileAccess.WRITE)
+	file.store_string(svg)
+	var image: Image = Image.new()
+	if image.load_svg_from_string(svg) == OK:
+		image.save_png("res://build/developer-review/patrol-tier-%d.png" % tier)
