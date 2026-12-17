@@ -3,7 +3,9 @@
 Use the pinned Godot version and import/run/export commands in [README](../README.md).
 CI in `.github/workflows/ci.yml` imports the project and runs the native test runner.
 The separate `.github/workflows/build-web.yml` builds a Web ZIP on manual runs
-and version tags. Its archive and checksum are retained for 14 days. The local
+and version tags. Its Actions artifact is retained for 14 days. A successful
+version-tag build also prepares an unpublished GitHub Release draft with the
+verified ZIP and SHA256 file. The local
 `just local::itch-build` command and CI use the same export and ZIP checks.
 It does not replace a Web export or browser playtest.
 
@@ -71,3 +73,41 @@ and the local maintainer archive. `.maintainer/` is Git-ignored and contains a
 `.gdignore` marker; never include it in published source archives or release ZIPs.
 Build a release from the public tracked tree, not an unrestricted ZIP of the
 working directory. Do not publish without the owner's approval.
+
+## GitHub Release drafts
+
+After the owner selects a version, create and push its tag from the intended
+public commit (replace `v1.2.3` with the actual version):
+
+```bash
+git tag v1.2.3 <commit-sha>
+git push origin v1.2.3
+```
+
+Wait for the **Build Web** workflow's `web` and `release-draft` jobs to succeed.
+The draft is created only for a `v*` tag. Manual runs from branches produce an
+Actions artifact but no release. The draft title is `AI From Hell <version>`;
+its notes are generated automatically. GitHub also supplies source code archives.
+The `release-draft` job downloads the two files from the same run, checks the
+archive's SHA256, and confirms that the remote tag points to the built commit.
+The workflow summary links to the draft and reports the archive size.
+
+Open the draft in GitHub Releases. Review the title, generated notes, ZIP,
+checksum file, licenses, and browser behavior before publication. Download the
+two attached assets and verify them locally with `sha256sum --check` from the
+directory containing both files. The attached ZIP is the Web export, not the
+Actions artifact wrapper. The owner can publish with the GitHub **Publish
+release** button or with:
+
+```bash
+gh release edit v1.2.3 --repo mrKazzila/ai-from-hell --draft=false
+```
+
+For a transient build failure, use **Re-run jobs** in the original workflow run.
+The draft job reuses an existing draft without changing
+its title or notes. It checks existing asset names and bytes, uploads only
+missing assets, and fails if an asset conflicts or the release is already
+published. If the build requires a source fix, make the fix on a new commit and
+use a new version tag. If an asset conflicts, review the conflict rather than
+replacing the release asset automatically. Keep existing tags at their original
+commits.
