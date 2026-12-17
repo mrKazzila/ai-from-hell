@@ -1,8 +1,32 @@
 extends Node
 class_name PlayerInput
 
+const GAMEPLAY_ACTIONS: Array[StringName] = [
+	&"move_left", &"move_right", &"move_up", &"move_down", &"interact", &"mimic",
+]
+
 var _interact_latched: bool = false
 var _mimic_latched: bool = false
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		return
+	_release_gameplay_actions()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key_event: InputEventKey = event as InputEventKey
+		if key_event.pressed and (key_event.meta_pressed or key_event.keycode == KEY_META):
+			_release_gameplay_actions()
+
+
+func _release_gameplay_actions() -> void:
+	for action: StringName in GAMEPLAY_ACTIONS:
+		Input.action_release(action)
+	_interact_latched = false
+	_mimic_latched = false
 
 
 func get_movement_vector() -> Vector2:
