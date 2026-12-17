@@ -41,6 +41,7 @@ var round_result: RoundResult
 var _secret_cue_remaining: float = 0.0
 var _capture_return_elapsed_seconds: float = 0.0
 var _owns_pause: bool = false
+var _audio_settings_opened_from_hud: bool = false
 var _detected: bool = false
 var _highlighted_targets: Array[InteractionTarget] = []
 var _round_initialized: bool = false
@@ -60,6 +61,7 @@ func _ready() -> void:
 	_hud.audio_settings_requested.connect(_on_hud_audio_requested)
 	_hud.fullscreen_requested.connect(_on_hud_fullscreen_requested)
 	_pause_menu.audio_settings_changed.connect(_on_audio_settings_changed)
+	_pause_menu.audio_settings_closed.connect(_on_pause_audio_settings_closed)
 	_pause_menu.main_menu_requested.connect(_on_result_main_menu_requested)
 	_pause_menu.resume_requested.connect(_on_pause_menu_resume_requested)
 	_result_screen.restart_requested.connect(_on_result_restart_requested)
@@ -150,6 +152,7 @@ func request_pause() -> bool:
 	_pause_menu.show()
 	get_tree().paused = true
 	_owns_pause = true
+	_pause_menu.grab_initial_focus()
 	return true
 
 
@@ -159,6 +162,7 @@ func request_resume() -> bool:
 	_pause_menu.hide()
 	get_tree().paused = false
 	_owns_pause = false
+	_audio_settings_opened_from_hud = false
 	return true
 
 
@@ -808,7 +812,13 @@ func _on_audio_settings_changed(music_enabled: bool, effects_enabled: bool) -> v
 
 func _on_hud_audio_requested() -> void:
 	if request_pause():
+		_audio_settings_opened_from_hud = true
 		_pause_menu.open_audio_settings()
+
+
+func _on_pause_audio_settings_closed() -> void:
+	if _audio_settings_opened_from_hud:
+		request_resume()
 
 
 func _on_hud_fullscreen_requested() -> void:

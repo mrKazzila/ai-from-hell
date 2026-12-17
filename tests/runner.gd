@@ -4638,6 +4638,7 @@ func _test_round_pause_controls() -> void:
 	_send_escape_key(false)
 	await process_frame
 	_check_bool("Escape opens the PauseMenu and pauses SceneTree", paused and pause_menu != null and pause_menu.visible, true)
+	_check_bool("Escape focuses Resume for keyboard navigation", resume_button != null and resume_button.has_focus(), true)
 	var session_at_pause: float = clock.session_seconds_remaining
 	var final_hunt_at_pause: float = clock.final_hunt_seconds_remaining
 	var mimic_at_pause: float = device.get_mimic_remaining_seconds(true)
@@ -5259,16 +5260,33 @@ func _test_audio_lifecycle() -> void:
 	_check_bool("pause freezes gameplay SFX but keeps music active", voice.stream_paused and not audio._music.stream_paused, true)
 	(pause.get_node("CenterPanel/Contents/AudioButton") as Button).pressed.emit()
 	var panel: AudioSettingsPanel = pause.get_node("AudioSettings") as AudioSettingsPanel
+	_check_bool("opening Audio Settings leaves no pause frame", not (round_controller.get_node("Interface") as CanvasLayer).get_children().any(func(child: Node) -> bool: return child is Panel), true)
 	_check_bool("pause audio panel reflects App settings", panel.visible and not (panel.get_node("CenterPanel/Contents/MusicToggle") as CheckButton).button_pressed, true)
 	var time_before: float = round_controller.round_clock.elapsed_seconds
 	panel.settings_changed.emit(true, false)
 	await process_frame
 	_check_bool("audio changes preserve pause and freeze clock", paused and is_equal_approx(time_before, round_controller.round_clock.elapsed_seconds), true)
 	_check_bool("SFX mute leaves Music audible in pause", not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")) and AudioServer.is_bus_mute(AudioServer.get_bus_index(&"SFX")), true)
-	panel.close_requested.emit()
-	_check_bool("closing Audio Settings returns to paused menu", paused and not panel.visible and (pause.get_node("CenterPanel") as Control).visible, true)
+	_send_escape_key(true)
+	await process_frame
+	_send_escape_key(false)
+	await process_frame
+	_check_bool("Escape closes Audio Settings and keeps the pause menu open", paused and pause.visible and not panel.visible and (pause.get_node("CenterPanel") as Control).visible, true)
+	_check_bool("closing Audio Settings leaves no frame", not pause.get_children().any(func(child: Node) -> bool: return child is Panel), true)
+	_check_bool("Escape returns keyboard focus to Audio Settings button", (pause.get_node("CenterPanel/Contents/AudioButton") as Button).has_focus(), true)
 	_check_bool("Resume explicitly leaves pause", round_controller.request_resume() and not paused, true)
+	_check_bool("closing the pause menu leaves no frame", not (round_controller.get_node("Interface") as CanvasLayer).get_children().any(func(child: Node) -> bool: return child is Panel), true)
 	_check_bool("Resume unpauses gameplay voices", not voice.stream_paused, true)
+	(round_controller.get_node("Interface/HUD/Utilities/AudioButton") as Button).pressed.emit()
+	_check_bool("HUD Audio Settings opens over paused gameplay", paused and pause.visible and panel.visible, true)
+	_send_escape_key(true)
+	await process_frame
+	_send_escape_key(false)
+	await process_frame
+	_check_bool("Escape from HUD Audio Settings returns to gameplay", not paused and not pause.visible and not panel.visible, true)
+	(round_controller.get_node("Interface/HUD/Utilities/AudioButton") as Button).pressed.emit()
+	(panel.get_node("CenterPanel/Contents/CloseButton") as Button).pressed.emit()
+	_check_bool("Back from HUD Audio Settings returns to gameplay", not paused and not pause.visible and not panel.visible, true)
 	_check_bool("every mandatory cue has sample data", audio._cues.size() == AudioController.Cue.size(), true)
 	for cue: AudioController.Cue in AudioController.Cue.values():
 		_check_bool("cue has nonempty audio", not audio._cues[cue].data.is_empty(), true)

@@ -10,7 +10,7 @@ signal settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
 
 func _ready() -> void:
-	MicroTransition.install(self, $CenterPanel, true)
+	MicroTransition.install(self, $CenterPanel, false)
 	for toggle: CheckButton in [_music_toggle, _effects_toggle]:
 		# Keep focus feedback in the row outline without changing its content.
 		toggle.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
