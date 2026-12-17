@@ -16,7 +16,7 @@ signal fullscreen_requested
 @onready var _action_label: Label = $Progress/Contents/ActionLabel
 @onready var _action_progress: ProgressBar = $Progress/Contents/ActionProgress
 @onready var _final_hunt_timer_label: Label = $Hunt/Contents/Clock/FinalHuntTimerLabel
-@onready var _final_hunt_sandbox_icon: Control = $Hunt/Contents/Clock/FinalHuntSandboxIcon
+@onready var _final_hunt_timer_icon: Control = $Hunt/Contents/Clock/FinalHuntTimerIcon
 @onready var _sandbox_timer_label: Label = $Context/Contents/Columns/Shelter/SandboxTimerLabel
 @onready var _sandbox_cooldown_label: Label = $Context/Contents/Columns/Shelter/SandboxCooldownLabel
 @onready var _mimic_device_label: Label = $Context/Contents/Columns/Shelter/MimicDeviceLabel
@@ -64,7 +64,7 @@ func _ready() -> void:
 
 
 func present_state(state: RoundHUDState) -> void:
-	$Progress/Contents/SabotageCount.text = "SABOTAGE  %d / %d" % [state.completed_sabotages, state.total_sabotages] + ("  ◆" if state.secret_completed else "")
+	$Progress/Contents/SabotageCount.text = "SABOTAGE  %d / %d" % [state.completed_sabotages, state.total_sabotages] + ("  SECRET" if state.secret_completed else "")
 	$Progress/Contents/SabotageProgress.max_value = maxi(state.total_sabotages, 1)
 	$Progress/Contents/SabotageProgress.value = state.completed_sabotages
 	$DeveloperPanel/Contents/Portrait.present(state.anger_tier, state.emotion_reaction)
@@ -89,17 +89,17 @@ func present_state(state: RoundHUDState) -> void:
 	_action_progress.value = state.action_progress * 100.0
 	_final_hunt_seconds_remaining = state.final_hunt_seconds_remaining
 	_final_hunt_timer_label.visible = state.final_hunt_seconds_remaining >= 0.0
-	_final_hunt_sandbox_icon.visible = _final_hunt_timer_label.visible
+	_final_hunt_timer_icon.visible = _final_hunt_timer_label.visible
 	if _final_hunt_timer_label.visible:
 		_final_hunt_timer_label.text = "FINAL HUNT  %02ds" % ceili(state.final_hunt_seconds_remaining)
 		var final_hunt_tint: Color = (
-			Color("ffd166") if state.final_hunt_seconds_remaining <= 5.0 else Color("4dd0e1")
+			Color("ff8178") if state.final_hunt_seconds_remaining <= 5.0 else Color("4dd0e1")
 		)
 		_final_hunt_timer_label.modulate = final_hunt_tint
-		_final_hunt_sandbox_icon.modulate = final_hunt_tint
+		_final_hunt_timer_icon.modulate = final_hunt_tint
 	else:
 		_final_hunt_timer_label.scale = Vector2.ONE
-		_final_hunt_sandbox_icon.scale = Vector2.ONE
+		_final_hunt_timer_icon.scale = Vector2.ONE
 	_present_local_timer(
 		_sandbox_timer_label, "SANDBOX", state.sandbox_seconds_remaining, state.sandbox_warning_active
 	)
@@ -160,7 +160,7 @@ func _process(delta: float) -> void:
 	_urgency_elapsed_seconds += maxf(delta, 0.0)
 	var pulse_scale: float = 1.0 + 0.12 * (0.5 + 0.5 * sin(_urgency_elapsed_seconds * TAU))
 	_final_hunt_timer_label.scale = Vector2.ONE * pulse_scale
-	_final_hunt_sandbox_icon.scale = Vector2.ONE * pulse_scale
+	_final_hunt_timer_icon.scale = Vector2.ONE * pulse_scale
 
 
 func _get_tier_name(tier: DifficultyProfile.Tier) -> String:

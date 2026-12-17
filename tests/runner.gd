@@ -1603,8 +1603,8 @@ func _test_berserk_active_mimic() -> void:
 			and is_zero_approx((hud.get_node("Anger/Contents/OverdriveProgress") as ProgressBar).value),
 		true
 	)
-	var final_hunt_icon: Control = round.get_node_or_null("Interface/HUD/Hunt/Contents/Clock/FinalHuntSandboxIcon") as Control
-	_check_bool("Final Hunt countdown displays the Sandbox pictogram", final_hunt_icon != null and final_hunt_icon.visible, true)
+	var final_hunt_icon: Control = round.get_node_or_null("Interface/HUD/Hunt/Contents/Clock/FinalHuntTimerIcon") as Control
+	_check_bool("Final Hunt countdown displays the timer pictogram", final_hunt_icon != null and final_hunt_icon.visible, true)
 	_check_bool("Session Timer is never displayed in HUD", round.get_node_or_null("Interface/HUD/SessionTimerLabel") == null, true)
 	_check_bool("shortened Mimic limit immediately shows its stay warning", device.is_mimic_warning_active(), true)
 	round.advance_gameplay(0.4)
@@ -4214,7 +4214,7 @@ func _test_result_screen_and_restart() -> void:
 	_check_bool(
 		"capture result shows anger, sabotage count, and elapsed time",
 		result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Anger/Value").text == "0%"
-			and result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value").text == "0"
+			and result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value").text == "0 / 8"
 			and not result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Time/Value").text.is_empty(),
 		true
 	)
@@ -4335,9 +4335,9 @@ func _test_all_result_presentations() -> void:
 		_check_bool("each outcome has its own emotional subtitle", not subtitle.is_empty() and not subtitles.has(subtitle), true)
 		subtitles.append(subtitle)
 		_check_bool("result shows the supplied anger", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Anger/Value").text == "%d%%" % anger_values[index], true)
-		_check_bool("result shows the supplied ordinary sabotage count", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value").text == str(sabotage_counts[index]), true)
+		_check_bool("result shows the supplied ordinary sabotage count", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value").text == "%d / 8" % sabotage_counts[index], true)
 		_check_bool("result formats elapsed time without showing a countdown", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Time/Value").text == "2:03.4", true)
-		_check_bool("secret marker follows supplied result and resets on the next outcome", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Secret").visible == (index in [1, 5]), true)
+		_check_bool("secret marker follows supplied result and resets on the next outcome", result_screen.get_node("CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/SecretIcon").visible == (index in [1, 5]), true)
 		var restart: Button = result_screen.get_node("CenterPanel/Contents/Actions/RestartButton") as Button
 		var menu: Button = result_screen.get_node("CenterPanel/Contents/Actions/MainMenuButton") as Button
 		_check_bool("Play Again is focused and both actions are immediately enabled", restart.has_focus() and not restart.disabled and not menu.disabled, true)
@@ -4500,10 +4500,10 @@ func _test_round_hud_indicators() -> void:
 		true
 	)
 	_check_bool(
-		"Final Hunt displays a Sandbox icon and visible urgency timer",
+		"Final Hunt displays a timer icon and visible urgency timer",
 		final_hunt_label.visible
 			and "FINAL HUNT" in final_hunt_label.text
-			and (hud.get_node("Hunt/Contents/Clock/FinalHuntSandboxIcon") as Control).visible,
+			and (hud.get_node("Hunt/Contents/Clock/FinalHuntTimerIcon") as Control).visible,
 		true
 	)
 	_check_bool(
@@ -5659,7 +5659,7 @@ func _test_secret_router() -> void:
 	_check_bool("threshold opens real router and signals once", router.is_secret_available() and cues.count(AudioController.Cue.SECRET) == 1, true)
 	_check_bool("unlock does not damage router or request NPC investigation", not router.needs_repair() and not developer.brain.has_device_task(router.target_id), true)
 	var count_label: Label = round.get_node("Interface/HUD/Progress/Contents/SabotageCount") as Label
-	_check_bool("HUD does not disclose uncompleted secret", "◆" not in count_label.text, true)
+	_check_bool("HUD does not disclose uncompleted secret", "SECRET" not in count_label.text, true)
 	round.advance_gameplay(4.0)
 	_check_bool("available secret repeats its cue", cues.count(AudioController.Cue.SECRET) == 2, true)
 	_check_bool("periodic cue creates no NPC task", not developer.brain.has_device_task(router.target_id), true)
@@ -5688,7 +5688,7 @@ func _test_secret_router() -> void:
 	_check_bool("secret completes once inside Mimic", round.get_anger() == 115 and round.anger_meter.secret_completed and router.get_completed_sabotage_count() == 1, true)
 	_check_float("secret consumes hunt time without extension", round.round_clock.final_hunt_seconds_remaining, remaining - 1.25, 0.001)
 	_check_bool("secret alone is not a win", round.round_result == null, true)
-	_check_bool("completed secret has a separate HUD marker", "◆" in count_label.text, true)
+	_check_bool("completed secret has a separate HUD marker", "SECRET" in count_label.text, true)
 	router.finish_repair()
 	_check_bool("repair cannot reopen or revoke secret", not router.is_secret_available() and not router.complete_sabotage(&"dial_up") and round.get_anger() == 115, true)
 	round.request_mimic()

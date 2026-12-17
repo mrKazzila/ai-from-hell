@@ -4,12 +4,16 @@ var failures: int = 0
 var capture: bool = false
 var results_only: bool = false
 var character_only: bool = false
+var icons_only: bool = false
 var capture_directory: String = "res://build/ui_review"
 
 
 func _initialize() -> void:
 	capture = "--capture" in OS.get_cmdline_user_args()
 	character_only = "--character" in OS.get_cmdline_user_args()
+	icons_only = "--icons" in OS.get_cmdline_user_args()
+	if icons_only:
+		capture_directory = "res://build/hud-icon-review/after"
 	results_only = "--results" in OS.get_cmdline_user_args()
 	if results_only:
 		capture_directory = "res://build/secret-perfect-review/screenshots"
@@ -23,11 +27,15 @@ func _run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	DirAccess.make_dir_recursive_absolute(capture_directory)
 	for resolution: Vector2i in [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		if icons_only and resolution == Vector2i(1920, 1080):
+			continue
 		root.size = resolution
+		if icons_only:
+			await _inspect_hunt(resolution)
 		if character_only:
 			await _inspect_character(resolution)
 			continue
-		if not results_only:
+		if not results_only and not icons_only:
 			var menu: MainMenu = load("res://game/ui/main_menu/main_menu.tscn").instantiate() as MainMenu
 			root.add_child(menu)
 			await _inspect(menu, "main_menu", resolution)
@@ -52,6 +60,8 @@ func _run() -> void:
 		var result: ResultScreen = load("res://game/round/result_screen.tscn").instantiate() as ResultScreen
 		root.add_child(result)
 		for outcome: int in range(1, 7):
+			if icons_only and outcome not in [RoundResult.Outcome.PERFECT_WIN, RoundResult.Outcome.SECRET_WIN]:
+				continue
 			var anger_values: Array[int] = [100, 115, 35, 100, 60, 115]
 			var sabotage_counts: Array[int] = [7, 8, 2, 7, 4, 7]
 			var elapsed_values: Array[float] = [123.4, 158.7, 42.6, 145.0, 360.0, 151.2]
@@ -64,6 +74,25 @@ func _run() -> void:
 		await _inspect_developer_reference()
 	print("UI layouts: failures=%d" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+func _inspect_hunt(resolution: Vector2i) -> void:
+	var hud: RoundHUD = load("res://game/round/round_hud.tscn").instantiate() as RoundHUD
+	root.add_child(hud)
+	var state: RoundHUDState = RoundHUDState.new()
+	state.total_sabotages = 8
+	state.completed_sabotages = 7
+	state.secret_completed = true
+	state.anger = 115
+	state.final_hunt_seconds_remaining = 22.0
+	hud.present_final_hunt(25.0)
+	hud.present_state(state)
+	await _inspect(hud, "final_hunt_22s", resolution)
+	state.final_hunt_seconds_remaining = 4.0
+	hud.present_state(state)
+	await _inspect(hud, "final_hunt_04s", resolution)
+	hud.queue_free()
+	await process_frame
 
 
 func _inspect(screen: Control, title: String, resolution: Vector2i) -> void:

@@ -20,6 +20,8 @@ signal main_menu_requested
 @onready var _subtitle_label: Label = $CenterPanel/Contents/SubtitleLabel
 @onready var _anger_value: Label = $CenterPanel/Contents/Stats/Metrics/Anger/Value
 @onready var _sabotages_value: Label = $CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Value
+@onready var _secret_icon: Control = $CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/SecretIcon
+@onready var _secret_label: Label = $CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/SecretLabel
 @onready var _time_value: Label = $CenterPanel/Contents/Stats/Metrics/Time/Value
 @onready var _restart_button: Button = $CenterPanel/Contents/Actions/RestartButton
 @onready var _main_menu_button: Button = $CenterPanel/Contents/Actions/MainMenuButton
@@ -43,8 +45,9 @@ func present(result: RoundResult) -> void:
 	_panel.add_theme_stylebox_override("panel", _get_panel_style(accent_color, result.outcome))
 	_anger_value.text = "%d%%" % result.anger
 	_anger_value.add_theme_color_override("font_color", accent_color)
-	_sabotages_value.text = str(result.completed_sabotages_count)
-	$CenterPanel/Contents/Stats/Metrics/Sabotages/Totals/Secret.visible = result.secret_completed
+	_sabotages_value.text = "%d / 8" % result.completed_sabotages_count
+	_secret_icon.visible = result.secret_completed
+	_secret_label.visible = result.secret_completed
 	var elapsed_tenths: int = roundi(result.elapsed_seconds * 10.0)
 	_time_value.text = "%d:%02d.%d" % [elapsed_tenths / 600, (elapsed_tenths / 10) % 60, elapsed_tenths % 10]
 	visible = true

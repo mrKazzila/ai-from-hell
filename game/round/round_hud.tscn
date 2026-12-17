@@ -1,10 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://game/round/round_hud.gd" id="1"]
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="2"]
 [ext_resource type="Script" path="res://game/round/developer_portrait.gd" id="3"]
 
 [ext_resource type="Script" path="res://game/round/anger_gauge.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/ui/hunt_stopwatch.svg" id="stopwatch"]
 
 [node name="HUD" type="Control"]
 layout_mode = 3
@@ -186,51 +187,14 @@ layout_mode = 2
 alignment = 1
 mouse_filter = 2
 
-[node name="FinalHuntSandboxIcon" type="Control" parent="Hunt/Contents/Clock"]
+[node name="FinalHuntTimerIcon" type="TextureRect" parent="Hunt/Contents/Clock"]
 layout_mode = 2
-custom_minimum_size = Vector2(20, 20)
+custom_minimum_size = Vector2(26, 26)
 mouse_filter = 2
 visible = false
-
-[node name="TopBar" type="ColorRect" parent="Hunt/Contents/Clock/FinalHuntSandboxIcon"]
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 15.0
-offset_bottom = 3.0
-mouse_filter = 2
-color = Color(0.302, 0.816, 0.91, 1)
-
-[node name="LeftBar" type="ColorRect" parent="Hunt/Contents/Clock/FinalHuntSandboxIcon"]
-offset_left = 1.0
-offset_top = 3.0
-offset_right = 3.0
-offset_bottom = 15.0
-mouse_filter = 2
-color = Color(0.302, 0.816, 0.91, 1)
-
-[node name="RightBar" type="ColorRect" parent="Hunt/Contents/Clock/FinalHuntSandboxIcon"]
-offset_left = 13.0
-offset_top = 3.0
-offset_right = 15.0
-offset_bottom = 15.0
-mouse_filter = 2
-color = Color(0.302, 0.816, 0.91, 1)
-
-[node name="FloorBar" type="ColorRect" parent="Hunt/Contents/Clock/FinalHuntSandboxIcon"]
-offset_left = 1.0
-offset_top = 13.0
-offset_right = 15.0
-offset_bottom = 15.0
-mouse_filter = 2
-color = Color(0.302, 0.816, 0.91, 1)
-
-[node name="CenterBar" type="ColorRect" parent="Hunt/Contents/Clock/FinalHuntSandboxIcon"]
-offset_left = 7.0
-offset_top = 3.0
-offset_right = 9.0
-offset_bottom = 13.0
-mouse_filter = 2
-color = Color(0.302, 0.816, 0.91, 1)
+texture = ExtResource("stopwatch")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="FinalHuntTimerLabel" type="Label" parent="Hunt/Contents/Clock"]
 theme_type_variation = &"HudLabel"
