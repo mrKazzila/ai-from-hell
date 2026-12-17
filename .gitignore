@@ -1,5 +1,7 @@
 .godot/
-build/
+build/*
+!build/
+!build/.gdignore
 !/.idea/
 .idea/*
 !.idea/vcs.xml

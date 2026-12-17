@@ -1,0 +1,1 @@
+# Keep generated builds and nested worktrees out of Godot's project scan.
