@@ -1,4 +1,5 @@
 extends Node2D
+class_name RoomAmbience
 ## Floor pools and festive light glows drawn below House objects.
 
 const POOLS: Array[Rect2] = [
@@ -39,6 +40,11 @@ func _ready() -> void:
 	_halo.gradient = Gradient.new()
 	_halo.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
 	_halo.gradient.add_point(0.45, Color(1, 1, 1, 0.24))
+
+
+func turn_off_lights() -> void:
+	visible = false
+	set_process(false)
 
 
 func _process(delta: float) -> void:

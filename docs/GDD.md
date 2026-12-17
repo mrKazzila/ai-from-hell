@@ -224,6 +224,8 @@ Whether empty or occupied, the router shows an unusual blink that differs from M
 
 The secret raises anger from 100% to 115% exactly once. It leaves the Final Hunt timer and Berserk intensity unchanged. Cancelling awards no bonus. Standard Mimic restrictions and capture/deadline priorities still apply. The NPC detects and repairs newly completed sabotages under the usual rules. Repair leaves anger intact and does not make the action available again. Unlocking the secret by itself causes no malfunction.
 
+Completing `Dial Up` turns off decorative lamps, garlands, and their ambient glows for the rest of the round. The house becomes darker while the Sandbox retains its full glow. Unlocking or cancelling the action, Mimic interactions, other sabotages, and NPC repairs do not change this lighting state. A fresh round restores normal lighting. This is presentation only and does not change NPC perception.
+
 The HUD counts regular actions only (`N / 8`), with a separate icon for the completed secret. The results screen tracks that flag separately from the number of regular actions. The game never exposes the unfinished secret through an `N / 9` counter.
 
 

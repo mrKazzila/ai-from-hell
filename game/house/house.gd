@@ -3,6 +3,8 @@ class_name House
 
 const WORLD_SOLID_MASK: int = 1
 const VISION_BLOCKER_MASK: int = 16
+const BLACKOUT_TINT: Color = Color(0.48, 0.53, 0.64, 1.0)
+const UNLIT_DECOR_SHADER: Shader = preload("res://game/house/unlit_decor.gdshader")
 
 @export var balance: GameBalance
 
@@ -92,3 +94,16 @@ func get_interaction_targets() -> Array[InteractionTarget]:
 		if child is InteractionTarget:
 			targets.append(child as InteractionTarget)
 	return targets
+
+
+func turn_off_lights() -> void:
+	modulate = BLACKOUT_TINT
+	# Cancel the inherited house tint so the cell and its glow stay fully lit.
+	_sandbox.modulate = Color(
+		1.0 / BLACKOUT_TINT.r, 1.0 / BLACKOUT_TINT.g, 1.0 / BLACKOUT_TINT.b, 1.0
+	)
+	var ambience: RoomAmbience = $RoomAmbience
+	ambience.turn_off_lights()
+	var unlit_material: ShaderMaterial = ShaderMaterial.new()
+	unlit_material.shader = UNLIT_DECOR_SHADER
+	$EnvironmentDetails.material = unlit_material

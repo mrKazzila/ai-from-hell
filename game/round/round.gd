@@ -352,6 +352,9 @@ func _advance_sabotage(delta: float) -> void:
 	var started_final_hunt: bool = false
 	if active_action.kind == SabotageAction.Kind.SECRET:
 		anger_meter.add_secret_bonus(active_action.anger_gain)
+		if active_device.target_id == &"router" and active_action.action_id == &"dial_up":
+			_house.turn_off_lights()
+			$Actors.modulate = House.BLACKOUT_TINT
 		stop_secret_cue_requested.emit()
 	else:
 		started_final_hunt = anger_meter.add_anger(active_action.anger_gain)
