@@ -3,8 +3,11 @@ class_name DeveloperEmotions
 ## Presentation only. Advanced by Developer's existing, pausable game step.
 
 enum Reaction { NONE, SABOTAGE, MALFUNCTION, LOST_AI, DETECTED, TIER_UP, BERSERK }
+enum Icon { NONE, ANNOYED, SUSPICIOUS, FURIOUS, BERSERK, SHOCK, QUESTION, ALERT, CHASE, THINKING, COFFEE, TV, MUSIC }
 
 const REACTION_SECONDS: float = 0.9
+const POP_SECONDS: float = 0.14
+const FADE_SECONDS: float = 0.18
 const TIER_COLORS: Array[Color] = [
 	Color("9de0c1"), Color("ffd166"), Color("ffa94d"), Color("ff735c"), Color("ff3355")
 ]
@@ -13,8 +16,35 @@ const TIER_NAMES: Array[String] = ["CALM", "ANNOYED", "SUSPICIOUS", "FURIOUS", "
 var tier: DifficultyProfile.Tier = DifficultyProfile.Tier.CALM
 var reaction: Reaction = Reaction.NONE
 var activity: DeveloperBrain.Activity = DeveloperBrain.Activity.NONE
+var state: DeveloperBrain.State = DeveloperBrain.State.WORK
+var activity_device_id: StringName
+var screen_frame: Rect2 = Rect2(112, 90, 688, 340)
 var _sip_seconds: float = 0.0
 var _remaining_seconds: float = 0.0
+var _shown_icon: Icon = Icon.NONE
+var _age: float = 0.0
+var _fade: float = 0.0
+var _pulse: float = 0.0
+var _thought_visible: bool = false
+var _enabled: bool = true
+
+
+func reset() -> void:
+	tier = DifficultyProfile.Tier.CALM
+	reaction = Reaction.NONE
+	activity = DeveloperBrain.Activity.NONE
+	state = DeveloperBrain.State.WORK
+	activity_device_id = &""
+	_remaining_seconds = 0.0
+	_sip_seconds = 0.0
+	_shown_icon = Icon.NONE
+	_age = 0.0
+	_fade = 0.0
+	_pulse = 0.0
+	_thought_visible = false
+	_enabled = true
+	self_modulate.a = 1.0
+	queue_redraw()
 
 
 func set_tier(value: DifficultyProfile.Tier) -> void:
@@ -22,7 +52,7 @@ func set_tier(value: DifficultyProfile.Tier) -> void:
 	tier = value
 	if increased:
 		react(Reaction.BERSERK if tier == DifficultyProfile.Tier.BERSERK else Reaction.TIER_UP)
-	queue_redraw()
+	_refresh_icon()
 
 
 func react(value: Reaction) -> void:
@@ -31,7 +61,7 @@ func react(value: Reaction) -> void:
 		return
 	reaction = value
 	_remaining_seconds = REACTION_SECONDS
-	queue_redraw()
+	_refresh_icon()
 
 
 func set_activity(value: DeveloperBrain.Activity) -> void:
@@ -39,6 +69,35 @@ func set_activity(value: DeveloperBrain.Activity) -> void:
 		return
 	activity = value
 	_sip_seconds = 1.4 if value == DeveloperBrain.Activity.COFFEE_BREAK else 0.0
+	_refresh_icon()
+
+
+func set_context(value: DeveloperBrain.State, device_id: StringName) -> void:
+	if state == value and activity_device_id == device_id:
+		return
+	state = value
+	activity_device_id = device_id
+	_refresh_icon()
+
+
+func set_thought_visible(value: bool) -> void:
+	if _thought_visible == value:
+		return
+	_thought_visible = value
+	_refresh_icon()
+
+
+func set_enabled(value: bool) -> void:
+	if _enabled == value:
+		return
+	_enabled = value
+	_refresh_icon()
+
+
+func set_screen_frame(value: Rect2) -> void:
+	if screen_frame == value:
+		return
+	screen_frame = value
 	queue_redraw()
 
 
@@ -48,14 +107,79 @@ func advance(delta: float) -> void:
 		_sip_seconds = maxf(0.0, _sip_seconds - maxf(delta, 0.0))
 		if before != ceili(_sip_seconds * 4.0):
 			queue_redraw()
-	if reaction == Reaction.NONE:
-		return
-	var previous_frame: int = ceili(_remaining_seconds * 12.0)
-	_remaining_seconds = maxf(0.0, _remaining_seconds - maxf(delta, 0.0))
-	if _remaining_seconds <= 0.0:
-		reaction = Reaction.NONE
-	if previous_frame != ceili(_remaining_seconds * 12.0):
+	if _shown_icon != Icon.NONE:
+		_age += maxf(delta, 0.0)
+		if _fade > 0.0:
+			_fade = maxf(0.0, _fade - maxf(delta, 0.0))
+			self_modulate.a = _fade / FADE_SECONDS
+			if _fade <= 0.0:
+				_shown_icon = Icon.NONE
+				self_modulate.a = 1.0
+		else:
+			self_modulate.a = 1.0
+		if _is_dangerous(_shown_icon):
+			_pulse = fposmod(_pulse + maxf(delta, 0.0), 0.8)
 		queue_redraw()
+	if reaction != Reaction.NONE:
+		_remaining_seconds = maxf(0.0, _remaining_seconds - maxf(delta, 0.0))
+		if _remaining_seconds <= 0.0:
+			reaction = Reaction.NONE
+			_refresh_icon()
+
+
+func get_icon() -> Icon:
+	if not _enabled or state == DeveloperBrain.State.CAPTURE:
+		return Icon.NONE
+	if state == DeveloperBrain.State.CHASE:
+		return Icon.CHASE
+	if tier == DifficultyProfile.Tier.BERSERK:
+		return Icon.BERSERK
+	if reaction == Reaction.DETECTED:
+		return Icon.CHASE
+	if reaction == Reaction.LOST_AI:
+		return Icon.QUESTION
+	if state == DeveloperBrain.State.INVESTIGATE or state == DeveloperBrain.State.INSPECT or state == DeveloperBrain.State.REPAIR:
+		return Icon.ALERT
+	if reaction == Reaction.SABOTAGE:
+		return Icon.SHOCK
+	if reaction == Reaction.MALFUNCTION or reaction == Reaction.TIER_UP or reaction == Reaction.BERSERK:
+		return Icon.FURIOUS
+	if _thought_visible:
+		return Icon.NONE
+	match activity:
+		DeveloperBrain.Activity.THINKING: return Icon.THINKING
+		DeveloperBrain.Activity.COFFEE_BREAK: return Icon.COFFEE
+		DeveloperBrain.Activity.TV_BREAK:
+			return Icon.MUSIC if activity_device_id == &"smart_speaker" else Icon.TV
+	match tier:
+		DifficultyProfile.Tier.ANNOYED: return Icon.ANNOYED
+		DifficultyProfile.Tier.SUSPICIOUS: return Icon.SUSPICIOUS
+		DifficultyProfile.Tier.FURIOUS: return Icon.FURIOUS
+	return Icon.NONE
+
+
+func _refresh_icon() -> void:
+	var wanted: Icon = get_icon()
+	if wanted == _shown_icon and _fade <= 0.0:
+		return
+	if wanted == Icon.NONE:
+		if not _enabled or _thought_visible or state == DeveloperBrain.State.CAPTURE:
+			_shown_icon = Icon.NONE
+			_fade = 0.0
+			self_modulate.a = 1.0
+		elif _shown_icon != Icon.NONE and _fade <= 0.0:
+			_fade = FADE_SECONDS
+	else:
+		_shown_icon = wanted
+		_age = 0.0
+		_fade = 0.0
+		_pulse = 0.0
+		self_modulate.a = 1.0
+	queue_redraw()
+
+
+static func _is_dangerous(icon: Icon) -> bool:
+	return icon == Icon.CHASE or icon == Icon.BERSERK
 
 
 func get_caption() -> String:
@@ -94,29 +218,91 @@ static func draw_expression(canvas: CanvasItem, level: DifficultyProfile.Tier, e
 
 
 func _draw() -> void:
-	var color: Color = TIER_COLORS[tier]
-	var lift: float = -2.0 if reaction != Reaction.NONE and fmod(_remaining_seconds, 0.25) > 0.125 else 0.0
-	draw_set_transform(Vector2(0, lift))
-	draw_rect(Rect2(-15, -43, 30, 25), Color("18202fee"))
-	draw_rect(Rect2(-15, -43, 30, 25), color, false, 1.0)
-	draw_set_transform(Vector2(0, -32 + lift), 0.0, Vector2.ONE * 0.55)
-	draw_expression(self, tier, reaction, color)
-	draw_set_transform(Vector2(0, lift))
-	var caption: String = get_caption() if reaction != Reaction.NONE else TIER_NAMES[tier]
-	var font: Font = ThemeDB.fallback_font
-	if activity != DeveloperBrain.Activity.NONE and reaction == Reaction.NONE:
-		match activity:
-			DeveloperBrain.Activity.COFFEE_BREAK:
-				var hand_y: float = 2 if _sip_seconds > 0.4 else 6
-				draw_rect(Rect2(7, hand_y, 7, 6), Color("f5dabd"))
-				draw_rect(Rect2(14, hand_y + 1, 3, 3), Color("f5dabd"), false, 1)
-				draw_line(Vector2(8, hand_y), Vector2(13, hand_y), Color("644030"), 1)
-			DeveloperBrain.Activity.TV_BREAK:
-				draw_circle(Vector2(11, -9), 2.5, color)
-				draw_line(Vector2(13, -9), Vector2(13, -17), color, 2)
-				draw_line(Vector2(13, -17), Vector2(17, -15), color, 2)
-			DeveloperBrain.Activity.THINKING:
-				for x: int in range(3):
-					draw_circle(Vector2(8 + x * 4, -13), 1.4, color)
-	var width: float = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	draw_string(font, Vector2(-width * 0.5, -47), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)
+	if _shown_icon == Icon.NONE:
+		return
+	var transform_to_screen: Transform2D = get_global_transform_with_canvas()
+	var zoom: float = maxf(transform_to_screen.get_scale().x, 0.01)
+	var bounds: Rect2 = screen_frame.grow(-4.0)
+	var anchor: Vector2 = transform_to_screen.origin
+	if not screen_frame.grow(10.0).has_point(anchor):
+		return
+	var extent: float = 10.0 if _shown_icon == Icon.BERSERK else 8.0
+	var center: Vector2 = Vector2(
+		clampf(anchor.x, bounds.position.x + extent * zoom, bounds.end.x - extent * zoom),
+		anchor.y - 25.0 * zoom
+	)
+	if center.y - extent * zoom < bounds.position.y:
+		center.y = anchor.y + 25.0 * zoom
+	center.y = clampf(center.y, bounds.position.y + extent * zoom, bounds.end.y - extent * zoom)
+	var local_center: Vector2 = transform_to_screen.affine_inverse() * center
+	var pop_scale: float = lerpf(0.88, 1.0, minf(_age / POP_SECONDS, 1.0))
+	var bounce: float = -1.0 if _age < 0.24 and _age >= 0.12 else 0.0
+	if _is_dangerous(_shown_icon) and _pulse < 0.4:
+		bounce -= 1.0
+	draw_set_transform(local_center + Vector2(0, bounce), 0.0, Vector2.ONE * pop_scale * 1.15)
+	_draw_icon(_shown_icon)
+
+
+func _pixel(x: int, y: int, width: int, height: int, color: Color) -> void:
+	draw_rect(Rect2(x, y, width, height), color)
+
+
+func _draw_icon(icon: Icon) -> void:
+	var amber: Color = Color("f2c076")
+	var orange: Color = Color("f29a50")
+	var red: Color = Color("ff3355")
+	var cream: Color = Color("f6dfb0")
+	var shadow: Color = Color("653d42")
+	match icon:
+		Icon.SUSPICIOUS, Icon.QUESTION:
+			_pixel(-4, -6, 7, 2, shadow)
+			_pixel(-3, -7, 6, 2, amber)
+			_pixel(2, -5, 2, 3, amber)
+			_pixel(-1, -2, 4, 2, amber)
+			_pixel(-1, 0, 2, 2, amber)
+			_pixel(-1, 4, 2, 2, cream)
+		Icon.ALERT, Icon.CHASE:
+			var color: Color = red if icon == Icon.CHASE else amber
+			_pixel(-2, -7, 5, 10, shadow)
+			_pixel(-1, -7, 3, 9, color)
+			_pixel(-1, 4, 3, 3, color)
+		Icon.THINKING:
+			for x: int in [-5, -1, 3]:
+				_pixel(x, 1, 2, 2, amber)
+		Icon.COFFEE:
+			_pixel(-5, -3, 9, 7, Color("cf7138"))
+			_pixel(-5, -4, 9, 2, cream)
+			_pixel(4, -2, 2, 5, amber)
+			_pixel(-2, -7, 1, 2, amber)
+			_pixel(1, -8, 1, 3, amber)
+		Icon.TV:
+			_pixel(-6, -5, 12, 9, shadow)
+			_pixel(-5, -4, 10, 7, orange)
+			_pixel(-3, -2, 6, 3, cream)
+			_pixel(-2, 4, 4, 2, amber)
+		Icon.MUSIC:
+			_pixel(1, -6, 2, 8, amber)
+			_pixel(3, -6, 4, 2, amber)
+			_pixel(-3, 1, 5, 3, orange)
+			_pixel(-5, 3, 4, 2, orange)
+		Icon.ANNOYED:
+			_pixel(-6, -4, 3, 2, orange)
+			_pixel(-3, -2, 3, 2, orange)
+			_pixel(0, -4, 3, 2, orange)
+			_pixel(3, -2, 3, 2, orange)
+			_pixel(-4, 2, 8, 2, amber)
+		Icon.FURIOUS, Icon.BERSERK:
+			var color: Color = red if icon == Icon.BERSERK else orange
+			var arm: int = 7 if icon == Icon.BERSERK else 5
+			_pixel(-1, -arm, 2, arm - 2, color)
+			_pixel(-1, 2, 2, arm - 2, color)
+			_pixel(-arm, -1, arm - 2, 2, color)
+			_pixel(2, -1, arm - 2, 2, color)
+			_pixel(-3, -3, 6, 6, color)
+			_pixel(-1, -1, 2, 2, cream)
+		Icon.SHOCK:
+			_pixel(-1, -6, 2, 4, cream)
+			_pixel(-1, 2, 2, 4, cream)
+			_pixel(-6, -1, 4, 2, amber)
+			_pixel(2, -1, 4, 2, amber)
+			_pixel(-2, -2, 4, 4, orange)

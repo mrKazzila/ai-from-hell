@@ -3,6 +3,8 @@ class_name Developer
 
 signal detection_changed(detected: bool)
 
+@export var show_debug_state_labels: bool = false
+
 const TARGET_POSITION_REFRESH_DISTANCE: float = 12.0
 const WALK_FRAME_CYCLE_SECONDS: float = 0.3
 const ALERT_FRAME_X: float = 96.0
@@ -40,6 +42,7 @@ var _visual_animation_elapsed_seconds: float = 0.0
 
 func _ready() -> void:
 	brain.ambient_finished.connect(_on_ambient_finished)
+	_detection_indicator.modulate.a = 1.0 if show_debug_state_labels else 0.0
 
 
 func _on_ambient_finished() -> void:
@@ -69,6 +72,7 @@ func start_at(
 	_pending_noise_events.clear()
 	_observed_damage_revisions.clear()
 	_malfunction_noise_elapsed.clear()
+	_emotions.reset()
 	_game_balance = game_balance
 	brain.base_move_speed = game_balance.agent_speed
 	_devices_by_id.clear()
@@ -194,6 +198,7 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 			brain.finish_repair()
 	_sync_inspection_device()
 	_refresh_detection_indicator(_perception.detection_confirmed)
+	_emotions.set_context(brain.state, brain.ambient_device_id)
 
 	return _perception.can_capture(self, target)
 
@@ -203,6 +208,7 @@ func confirm_capture(return_position: Vector2, target: AIAgent) -> void:
 	brain.begin_capture_return(return_position)
 	velocity = Vector2.ZERO
 	_has_navigation_target = false
+	_emotions.set_context(DeveloperBrain.State.CAPTURE, &"")
 
 
 func advance_capture_return(target: AIAgent) -> bool:

@@ -125,6 +125,10 @@ func _process(delta: float) -> void:
 		safe = false
 	var reserved: Rect2 = _device_caption.get_rect() if _device_caption.visible else Rect2()
 	_thought.advance(delta, _developer, _camera.config.world_frame, reserved, safe)
+	var emotions: DeveloperEmotions = _developer.get_node("Emotions") as DeveloperEmotions
+	emotions.set_screen_frame(_camera.config.world_frame)
+	emotions.set_thought_visible(_thought.visible)
+	emotions.set_enabled(phase == Phase.ACTIVE or phase == Phase.FINAL_HUNT)
 	if phase == Phase.FINISHED and Input.is_action_just_pressed(&"restart"):
 		restart_requested.emit()
 

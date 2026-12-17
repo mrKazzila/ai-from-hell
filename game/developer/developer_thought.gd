@@ -12,7 +12,7 @@ const GRUMBLE := ["This was working.", "Another flaky test.", "Who touched this?
 const FURIOUS := ["Enough already!", "Oh, come on!", "Again?!", "No more surprises!", "I JUST fixed that!", "That's the last straw!"]
 
 const FONT_SIZE: int = 13
-const MAX_WIDTH: float = 188.0
+const MAX_WIDTH: float = 136.0
 const HISTORY_SIZE: int = 5
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -22,6 +22,8 @@ var _remaining: float = 0.0
 var _shown_state: DeveloperBrain.State
 var _shown_activity: DeveloperBrain.Activity
 var _shown_tier: DifficultyProfile.Tier
+var _tail_large: ColorRect
+var _tail_small: ColorRect
 
 
 func _ready() -> void:
@@ -30,17 +32,29 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	clip_text = true
-	text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_theme_font_size_override("font_size", FONT_SIZE)
 	var panel: StyleBoxFlat = StyleBoxFlat.new()
-	panel.bg_color = Color("18202f")
+	panel.bg_color = Color("f6dfb0")
+	panel.border_color = Color("a96d46")
 	panel.set_border_width_all(1)
-	panel.content_margin_left = 5
-	panel.content_margin_right = 5
+	panel.set_corner_radius_all(3)
+	panel.content_margin_left = 4
+	panel.content_margin_right = 4
 	panel.content_margin_top = 2
 	panel.content_margin_bottom = 2
 	add_theme_stylebox_override("normal", panel)
+	add_theme_color_override("font_color", Color("3c3031"))
+	_tail_large = ColorRect.new()
+	_tail_large.color = panel.bg_color
+	_tail_large.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tail_large.size = Vector2(4, 4)
+	add_child(_tail_large)
+	_tail_small = ColorRect.new()
+	_tail_small.color = panel.bg_color
+	_tail_small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tail_small.size = Vector2(2, 2)
+	add_child(_tail_small)
 	hide()
 
 
@@ -79,18 +93,16 @@ func advance(delta: float, npc: Developer, frame: Rect2, reserved: Rect2, safe: 
 	var choices: Array = lines_for(state, activity, tier)
 	for previous: String in _recent:
 		choices.erase(previous)
-	text = choices[rng.randi_range(0, choices.size() - 1)]
+	var line: String = choices[rng.randi_range(0, choices.size() - 1)]
 	var font: Font = get_theme_font("font")
-	var width: float = ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
-	size = Vector2(minf(MAX_WIDTH, width + 12), 23)
+	var width: float = ceilf(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	size = Vector2(minf(MAX_WIDTH, width + 10), 23 if width + 10 <= MAX_WIDTH else 38)
+	text = line
 	if not _place_by_npc(transform_to_screen, frame, reserved):
 		text = ""
 		_until_next = 0.5
 		return
 
-	var ink: Color = DeveloperEmotions.TIER_COLORS[tier]
-	(get_theme_stylebox("normal") as StyleBoxFlat).border_color = ink
-	add_theme_color_override("font_color", ink)
 	_until_next = rng.randf_range(12.0, 20.0)
 	_remaining = rng.randf_range(2.0, 3.0)
 	_shown_state = state
@@ -105,12 +117,16 @@ func advance(delta: float, npc: Developer, frame: Rect2, reserved: Rect2, safe: 
 func _place_by_npc(npc_transform: Transform2D, frame: Rect2, reserved: Rect2) -> bool:
 	var bounds: Rect2 = frame.grow(-4)
 	var x: float = clampf(npc_transform.origin.x - size.x / 2, bounds.position.x, bounds.end.x - size.x)
-	var above: float = (npc_transform * Vector2(0, -61)).y - size.y
-	var below: float = (npc_transform * Vector2(0, 18)).y
+	var above: float = (npc_transform * Vector2(0, -25)).y - size.y
+	var below: float = (npc_transform * Vector2(0, 22)).y
 	for y: float in [above, below]:
 		var option: Rect2 = Rect2(Vector2(x, y).round(), size)
 		if bounds.encloses(option) and not reserved.intersects(option):
 			position = option.position
+			var tail_x: float = clampf(npc_transform.origin.x - position.x, 8.0, size.x - 8.0)
+			var below_character: bool = y == below
+			_tail_large.position = Vector2(tail_x + 2, -5 if below_character else size.y + 1)
+			_tail_small.position = Vector2(tail_x + 5, -8 if below_character else size.y + 6)
 			return true
 	return false
 
