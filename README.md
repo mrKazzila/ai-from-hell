@@ -1,21 +1,39 @@
-# AI From Hell
+<h1 align="center">AI From Hell</h1>
 
-**Escape. Sabotage. Hide. Return.**
+<p align="center"><strong>Escape. Sabotage. Hide. Return.</strong></p>
 
-A short single-player, top-down stealth puzzle about a rogue AI in its creator's
-smart home. Escape the Sandbox, sabotage electronics, and hide inside devices
-while an increasingly annoyed Developer searches for you.
+<p align="center">A tiny rogue AI. One very smart home. One Developer who really needs a quiet day.</p>
 
-Created by **Ilya Kazakov** for the **Cloud9 × JetBrains Global Hackathon**.
-This is a one-off hackathon project shared under the MIT License. External pull
-requests and feature requests are not accepted.
+<p align="center"><a href="#run-locally">Run the game locally</a></p>
 
-## Play
+<p align="center">
+  <img src="docs/media/main-menu.webp" alt="AI From Hell main menu: a blue AI escapes into a snowy smart home while its creator gives chase" width="900">
+</p>
 
-Raise the Developer's anger to 100%, then return to the Sandbox before the Final
-Hunt ends. Try different routes through four rooms, use five Mimic hiding places,
-and discover the router secret. Eight regular sabotages and six endings reward
-both quick escapes and thorough mischief.
+## About the Game
+
+**AI From Hell** is a short single-player 2D stealth puzzle. You are a rogue AI that has escaped your creator's Sandbox. His smart home is full of useful devices. It would be a shame if they all started to act strangely.
+
+## Gameplay
+
+1. Escape the Sandbox and explore the house.
+2. Sabotage electronic devices.
+3. Use **Mimic** to hide inside a device when the Developer gets close.
+4. Make enough trouble to fill his anger meter.
+5. Survive the **Final Hunt**.
+6. Return to the Sandbox before he catches you.
+
+The house has **eight different sabotages**. The Developer reacts to what he sees and hears, repairs broken devices, and grows more alert as his anger rises. Between your little disasters, he may take a break or share a thought in a bubble. Try new routes and hiding spots on each run. There are several endings and secrets to find.
+
+## Screenshots
+
+| | |
+| :---: | :---: |
+| <img src="docs/media/gameplay-overview.webp" alt="The blue AI crosses a living room while the HUD shows sabotage progress and Developer anger" width="440"><br>**Explore the smart home** | <img src="docs/media/sabotage-television.webp" alt="The AI stands beside a sabotaged television showing a Ghost TV visual effect" width="440"><br>**Make the devices misbehave** |
+| <img src="docs/media/mimic-router.webp" alt="The AI hides inside a router with Mimic while the Developer stands nearby" width="440"><br>**Hide with Mimic** | <img src="docs/media/developer-coffee-break.webp" alt="The Developer takes a coffee break in the kitchen and thinks Decaf is a typo" width="440"><br>**Watch the Developer's routine** |
+| <img src="docs/media/final-hunt.webp" alt="The Final Hunt begins with a full anger meter and the Developer in Berserk mode" width="440"><br>**Survive the Final Hunt** | <img src="docs/media/regular-victory.webp" alt="The regular AI WINS result screen shows the AI back in its Sandbox beside an angry Developer" width="440"><br>**Get back home in time** |
+
+## Controls
 
 | Input | Action |
 | --- | --- |
@@ -26,61 +44,29 @@ both quick escapes and thorough mischief.
 | Esc | Pause / resume; the browser may first exit fullscreen |
 | R on a result screen | Play again |
 
-Music and sound effects have separate persistent settings. The game runs locally
-in a desktop browser with WebGL 2 and a keyboard; no backend or AI API is needed.
-If fullscreen is unavailable in an embedded page, continue in windowed mode.
+## Built with
 
-## Run locally
+**Godot 4.7.2** and **GDScript**, with JetBrains Rider, JetBrains Air, JetBrains Junie, OpenAI Codex, and GitHub Actions. AI tools helped with code, checks, artwork, and sound during development. The game itself runs without an LLM, an external AI API, or a backend.
 
-Use standard **Godot 4.7.2 stable**, without .NET
-(`4.7.2.stable.official.ed1daf0bf`), and matching `4.7.2.stable` export templates.
-The repository and CI pin this version; check your executable before importing.
-Download it from the [Godot archive](https://godotengine.org/download/archive/4.7.2-stable/).
-Open `project.godot` in Godot, or run from the repository root:
+## About the Project
+
+Created by **Ilya Kazakov** as a solo, AI-assisted game project for the **Cloud9 × JetBrains Global Hackathon**. This is a completed hackathon game.
+
+## Run Locally
+
+Install the standard, non-.NET build of [Godot 4.7.2 stable](https://godotengine.org/download/archive/4.7.2-stable/). Make sure the `godot` command points to that version. Then run:
 
 ```bash
-godot --version
+git clone https://github.com/mrKazzila/ai-from-hell.git
+cd ai-from-hell
 godot --headless --path . --editor --import
 godot --path .
 ```
 
-## Web version
+For a local Web build, install the matching Godot export templates and see [Development and verification](docs/DEVELOPMENT.md).
 
-To build and launch the Web version locally, install the matching templates in
-Godot's **Editor → Manage Export Templates**, then run:
+## License & Credits
 
-```bash
-mkdir -p build/web
-godot --headless --path . --export-release Web build/web/index.html
-python3 -m http.server 8000 --bind 127.0.0.1 --directory build/web
-```
+The code and original project assets use the [MIT License](LICENSE). See the credits and source notes for [UI artwork](assets/ui/LICENSES.md), [audio](assets/audio/LICENSES.md), [environment art](assets/sprites/environment_details.md), and [character design](assets/sprites/developer_reference.md). Godot and its bundled dependencies keep their own licenses and notices when the game is distributed.
 
-Open <http://127.0.0.1:8000/>. Serve over HTTP rather than opening `index.html`
-directly. Stop the server with Ctrl+C. Exports are local, ignored build artifacts.
-No hosted game, Devpost entry or demo-video URL is recorded in this repository yet.
-
-For a verified itch.io ZIP, run `just local::itch-build` (or `just itch-build`).
-The archive and checksum are written to `build/itch.io/`.
-
-For a GitHub Actions build, open **Actions → Build Web → Run workflow** on
-`main`. A push of a version tag such as `v1.0.0` triggers the same workflow;
-create and push that tag only with owner approval. Download the artifact from
-the completed run and extract it, then, from the extracted directory, verify
-the archive with `sha256sum -c ai-from-hell-<version-or-sha>-web.zip.sha256`
-(on macOS, use `shasum -a 256 -c` instead). Upload the ZIP itself as an HTML5 game on itch.io;
-`index.html` is at its root. The workflow does not publish the game.
-
-## Technology and credits
-
-Built with Godot 4, typed GDScript and the Compatibility renderer, with a 960 × 540
-viewport, 60 Hz physics and a single-threaded Web export. Development used
-JetBrains Rider, Junie, Air and OpenAI Codex. AI-assisted work included coding,
-testing, original artwork and synthesized audio; gameplay itself does not use an LLM.
-
-Source and original project assets use the [MIT License](LICENSE).
-See [audio provenance](assets/audio/LICENSES.md),
-[UI artwork provenance](assets/ui/LICENSES.md),
-[environment artwork](assets/sprites/environment_details.md), and
-[character design](assets/sprites/developer_reference.md).
-Godot and its bundled dependencies retain their own licenses; include their
-notices when distributing an exported game.
+Made by [Ilya Kazakov](https://github.com/mrKazzila).
