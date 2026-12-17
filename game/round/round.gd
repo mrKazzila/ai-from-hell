@@ -38,6 +38,9 @@ var round_clock: RoundClock = RoundClock.new()
 var anger_meter: AngerMeter = AngerMeter.new()
 var round_rules: RoundRules = RoundRules.new()
 var round_result: RoundResult
+var sabotage_random: RandomNumberGenerator = RandomNumberGenerator.new()
+var sabotage_cooldown_remaining: float = 0.0
+var sabotage_cooldown_duration: float = 0.0
 var _secret_cue_remaining: float = 0.0
 var _capture_return_elapsed_seconds: float = 0.0
 var _owns_pause: bool = false
@@ -95,6 +98,7 @@ func start_round() -> void:
 
 
 func deactivate() -> void:
+	_clear_sabotage_cooldown()
 	process_mode = Node.PROCESS_MODE_DISABLED
 	set_process(false)
 	set_physics_process(false)
@@ -186,6 +190,7 @@ func advance_gameplay(delta: float) -> void:
 		return
 
 	_advance_secret_cue(delta)
+	sabotage_cooldown_remaining = maxf(0.0, sabotage_cooldown_remaining - maxf(delta, 0.0))
 	var sandbox_expired: bool = _sandbox.advance(delta)
 	var mimic_expired: bool = false
 	var berserk_active: bool = anger_meter.get_tier(_house.balance) == DifficultyProfile.Tier.BERSERK
@@ -333,6 +338,8 @@ func _begin_sabotage(device: Device) -> bool:
 	var next_action: SabotageAction = device.get_next_sabotage()
 	if next_action == null or next_action.duration <= 0.0:
 		return false
+	if next_action.kind == SabotageAction.Kind.ORDINARY and sabotage_cooldown_remaining > 0.0:
+		return false
 	if not _agent.begin_sabotage(device, next_action):
 		return false
 	audio_cue_requested.emit(AudioController.Cue.INTERACTION)
@@ -365,6 +372,10 @@ func _advance_sabotage(delta: float) -> void:
 			$Actors.modulate = House.BLACKOUT_TINT
 		stop_secret_cue_requested.emit()
 	else:
+		var minimum: float = maxf(0.0, _house.balance.sabotage_cooldown_min_seconds)
+		var maximum: float = maxf(minimum, _house.balance.sabotage_cooldown_max_seconds)
+		sabotage_cooldown_duration = sabotage_random.randf_range(minimum, maximum)
+		sabotage_cooldown_remaining = sabotage_cooldown_duration
 		started_final_hunt = anger_meter.add_anger(active_action.anger_gain)
 	_developer.set_difficulty_profile(_house.balance.get_difficulty_profile(anger_meter.value))
 	_developer.report_noise(
@@ -394,6 +405,18 @@ func _is_sabotage_available() -> bool:
 
 func _cancel_sabotage() -> void:
 	_agent.cancel_current_action()
+
+
+func _clear_sabotage_cooldown() -> void:
+	sabotage_cooldown_remaining = 0.0
+	sabotage_cooldown_duration = 0.0
+
+
+func _is_target_cooling_down(target: InteractionTarget) -> bool:
+	if sabotage_cooldown_remaining <= 0.0 or not target is Device:
+		return false
+	var action: SabotageAction = (target as Device).get_next_sabotage()
+	return action != null and action.kind == SabotageAction.Kind.ORDINARY
 
 
 func _enter_sandbox() -> bool:
@@ -536,6 +559,7 @@ func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = fa
 		return
 
 	phase = Phase.RESOLVING
+	_clear_sabotage_cooldown()
 	_thought.dismiss()
 	_developer.brain.cancel_ambient()
 	_device_caption.present(null, "", "")
@@ -677,6 +701,9 @@ func _sync_hud() -> void:
 		interaction_target, InteractionTarget.INTERACT_ACTION
 	)
 	state.mimic_prompt = _get_hud_prompt(mimic_target, InteractionTarget.MIMIC_ACTION)
+	if _is_target_cooling_down(interaction_target):
+		state.sabotage_cooldown_remaining = sabotage_cooldown_remaining
+		state.sabotage_cooldown_progress = sabotage_cooldown_remaining / sabotage_cooldown_duration
 	state.anger = anger_meter.value
 	state.anger_tier = anger_tier
 	state.action_name = (
@@ -742,6 +769,9 @@ func _update_tutorial(
 		)
 		return
 	if interaction_target is Device:
+		if state.sabotage_cooldown_remaining > 0.0:
+			_tutorial.hide_hint()
+			return
 		var device_hint_id: StringName = &"device_actions"
 		var device_hint: String = "Hold E to complete the highlighted sabotage."
 		if mimic_target == interaction_target:
@@ -779,6 +809,8 @@ func _update_device_caption(interaction_target: InteractionTarget, mimic_target:
 func _get_hud_prompt(target: InteractionTarget, action: StringName) -> String:
 	if target == null:
 		return ""
+	if action == InteractionTarget.INTERACT_ACTION and _is_target_cooling_down(target):
+		return "HACK COOLDOWN — %ds" % ceili(sabotage_cooldown_remaining)
 	if (
 		action == InteractionTarget.INTERACT_ACTION
 		and target.target_id == SANDBOX_EXIT_TARGET_ID

@@ -15,6 +15,8 @@ const DEFAULT_MAX_ANGER: int = 115
 @export_range(0.0, 60.0, 0.1) var initial_patrol_delay_seconds: float = 5.0
 @export_range(0.1, 60.0, 0.1) var repair_duration_seconds: float = 3.0
 @export_range(0.1, 60.0, 0.1) var malfunction_noise_interval_seconds: float = 4.0
+@export_range(0.0, 60.0, 0.1) var sabotage_cooldown_min_seconds: float = 3.0
+@export_range(0.0, 60.0, 0.1) var sabotage_cooldown_max_seconds: float = 10.0
 
 @export_range(0.0, 3600.0, 0.1) var session_duration_seconds: float = 360.0
 @export_range(0.0, 3600.0, 0.1) var final_hunt_duration_seconds: float = 25.0

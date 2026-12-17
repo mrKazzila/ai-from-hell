@@ -82,6 +82,12 @@ func present_state(state: RoundHUDState) -> void:
 	_anger_progress.value = state.anger
 	_overdrive_progress.value = state.anger - state.win_threshold
 	_set_prompt(_interaction_prompt, state.interaction_prompt)
+	var cooldown_visible: bool = state.sabotage_cooldown_remaining > 0.0
+	$Context/Contents/Columns/Actions/InteractionPrompt/CooldownLock.visible = cooldown_visible
+	$Context/Contents/Columns/Actions/CooldownProgress.visible = cooldown_visible
+	$Context/Contents/Columns/Actions/CooldownProgress.value = state.sabotage_cooldown_progress * 100.0
+	if cooldown_visible:
+		_interaction_prompt.text = "     " + state.interaction_prompt
 	_set_prompt(_mimic_prompt, state.mimic_prompt)
 	_action_label.visible = not state.action_name.is_empty() or show_completion
 	_action_label.text = _completion_text if show_completion else state.action_name

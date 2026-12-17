@@ -374,6 +374,7 @@ Game rules use numeric counters advanced by a controlled `delta` in the physics 
 | Sandbox stay / reentry | Sandbox | 30 s / 10 s |
 | Mimic stay / reentry | MimicSlot | 15 s (5 s in Berserk) / 3 s |
 | Sabotage progress | AIAgent.current_action | From SabotageAction |
+| Global regular sabotage cooldown | RoundController | One RNG sample per successful ordinary action, GameBalance.sabotage_cooldown_min_seconds / sabotage_cooldown_max_seconds (3–10 s) |
 | Detection / inspection / patrol | Perception / DeveloperBrain | From DifficultyProfile |
 | Repeating malfunction signal | Developer, separate counter per source | GameBalance.malfunction_noise_interval_seconds, 4 s |
 

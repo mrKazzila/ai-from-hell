@@ -194,6 +194,7 @@ Sabotage is an interaction near a device or inside it if the device supports Mim
 
 - The player gains anger only when the action completes.
 - Releasing E cancels the action and awards no anger.
+- Each successful regular sabotage starts one global random cooldown of 3–10 active gameplay seconds. It blocks starting another regular sabotage; movement, Mimic, Sandbox and the Router Secret remain available. Pause freezes it; restart and round completion clear it. A nearby available regular target shows a lock, remaining seconds and a small progress bar instead of the hold prompt. Expiration requires a fresh E press. These bounds are initial balance parameters for manual playtesting; sabotage hold durations and Final Hunt rules stay unchanged.
 - Each sabotage can award anger only once per round.
 - A visual marker identifies a used-up sabotage. Its devices remain available as hiding places.
 - Noise creates an event with the source coordinates that the Developer can investigate. The event itself does not reveal the AI's current position.

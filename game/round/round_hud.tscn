@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://game/round/round_hud.gd" id="1"]
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="2"]
@@ -6,6 +6,7 @@
 
 [ext_resource type="Script" path="res://game/round/anger_gauge.gd" id="4"]
 [ext_resource type="Texture2D" path="res://assets/ui/hunt_stopwatch.svg" id="stopwatch"]
+[ext_resource type="Texture2D" path="res://assets/ui/sabotage_lock.svg" id="lock"]
 
 [node name="HUD" type="Control"]
 layout_mode = 3
@@ -254,6 +255,23 @@ mouse_filter = 2
 text = ""
 visible = false
 theme_override_font_sizes/font_size = 12
+
+[node name="CooldownLock" type="TextureRect" parent="Context/Contents/Columns/Actions/InteractionPrompt"]
+visible = false
+offset_top = 1.0
+offset_right = 16.0
+offset_bottom = 17.0
+mouse_filter = 2
+texture = ExtResource("lock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CooldownProgress" type="ProgressBar" parent="Context/Contents/Columns/Actions"]
+visible = false
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+show_percentage = false
 
 [node name="MimicPrompt" type="Label" parent="Context/Contents/Columns/Actions"]
 theme_type_variation = &"HudLabel"

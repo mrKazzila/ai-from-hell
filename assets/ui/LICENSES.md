@@ -1,5 +1,7 @@
 # UI artwork
 
+`sabotage_lock.svg` is original vector artwork created for this project with Codex, distributed under the project MIT license.
+
 `github_mrkazzila_qr.png` is a locally generated QR code for `https://github.com/mrKazzila`, made with `qrencode` using medium error correction and six pixels per module. The original black modules sit on a white backing with a four-module quiet zone and 10 px rounded outer corners. It is original project UI artwork distributed under the project MIT license.
 
 `result_win.webp`, `result_perfect.webp`, `result_captured.webp`, `result_containment.webp` and `result_expired.webp` are original AI-assisted artwork generated for AI from Hell with OpenAI image generation through Codex on 2026-12-04. The sole visual reference is this project's own `main_menu_hero.webp`; no third-party game artwork was used. They are distributed under the project MIT license. Final textures are 1400 × 500, WebP quality 88. Exact prompts and integration notes: `result_art.md`. Result text, statistics and buttons remain native Godot Controls.

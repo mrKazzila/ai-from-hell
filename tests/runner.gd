@@ -62,6 +62,9 @@ func _run_tests() -> void:
 	await _run_test("repair perception interrupts for AI and never captures hidden AI", Callable(self, "_test_repair_perception"))
 	_player_input = PlayerInput.new()
 	root.add_child(_player_input)
+	await _run_test("sabotage cooldown global state, input, shelters and secret", Callable(self, "_test_sabotage_cooldown"))
+	await _run_test("sabotage cooldown restart lifecycle", Callable(self, "_test_sabotage_cooldown_restart"))
+	await _run_test("sabotage cooldown configuration and unsuccessful actions", Callable(self, "_test_sabotage_cooldown_configuration"))
 
 	await _run_test("audio settings load defaults, round-trip and handle invalid storage", Callable(self, "_test_audio_settings_store"))
 	await _run_test("audio settings work in pause and survive Round and App replacement", Callable(self, "_test_audio_lifecycle"))
@@ -2589,6 +2592,8 @@ func _test_m4_sabotage_execution() -> void:
 		for action: SabotageAction in device.definition.sabotages:
 			if action.kind == SabotageAction.Kind.SECRET:
 				continue
+			if round.sabotage_cooldown_remaining > 0.0:
+				round.advance_gameplay(round.sabotage_cooldown_remaining)
 			if action.action_id == &"brew_endless_coffee":
 				_reset_test_developer(developer, device.global_position + Vector2(-80.0, 0.0))
 			agent.global_position = device.global_position
@@ -2945,6 +2950,164 @@ func _test_mimic_sabotage_indicator() -> void:
 	_release_input_actions()
 
 
+func _test_sabotage_cooldown() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var device: Device = await _prepare_round_at_device(round)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var hud: RoundHUD = round.get_node("Interface/HUD") as RoundHUD
+	var balance: GameBalance = (round.get_node("House") as House).balance
+	_configure_stationary_developer(developer)
+	var expected_random: RandomNumberGenerator = RandomNumberGenerator.new()
+	expected_random.seed = 731
+	round.sabotage_random.seed = 731
+	var expected: float = expected_random.randf_range(balance.sabotage_cooldown_min_seconds, balance.sabotage_cooldown_max_seconds)
+	_check_float("initial minimum is 3 seconds", balance.sabotage_cooldown_min_seconds, 3.0, 0.001)
+	_check_float("initial maximum is 10 seconds", balance.sabotage_cooldown_max_seconds, 10.0, 0.001)
+	Input.action_press(&"interact")
+	_check_bool("first action starts without cooldown", round.request_interaction(), true)
+	round.advance_gameplay(0.1)
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.0)
+	_check_float("cancel does not start cooldown", round.sabotage_cooldown_remaining, 0.0, 0.001)
+	Input.action_press(&"interact")
+	round.request_interaction()
+	round.advance_gameplay(0.5)
+	_check_bool("successful ordinary action is recorded", device.get_completed_sabotage_count() == 1, true)
+	_check_float("duration is sampled once from seeded RNG", round.sabotage_cooldown_remaining, expected, 0.001)
+	_check_bool("sample stays within configured bounds", expected >= 3.0 and expected <= 10.0, true)
+	_check_bool("direct second request is blocked", round.request_interaction(), false)
+	_check_float("blocked request does not reroll", round.sabotage_cooldown_duration, expected, 0.001)
+	_check_bool("HUD replaces hold prompt", "HACK COOLDOWN" in (hud.get_node("Context/Contents/Columns/Actions/InteractionPrompt") as Label).text, true)
+	_check_bool("lock and compact bar are visible", (hud.get_node("Context/Contents/Columns/Actions/InteractionPrompt/CooldownLock") as Control).visible and (hud.get_node("Context/Contents/Columns/Actions/CooldownProgress") as Control).visible, true)
+	_configure_stationary_developer(developer)
+	var start: Vector2 = agent.global_position
+	Input.action_press(&"move_down")
+	round.advance_gameplay(0.05)
+	Input.action_release(&"move_down")
+	_check_bool("movement remains available", agent.global_position.distance_to(start) > 0.0, true)
+	_check_float("cooldown ticks while moving", round.sabotage_cooldown_remaining, expected - 0.05, 0.001)
+	_check_bool("Mimic entry remains available", round.request_mimic(), true)
+	_check_bool("ordinary action blocked inside Mimic", round.request_interaction(), false)
+	_check_bool("Mimic exit remains available", round.request_mimic(), true)
+	_check_float("Mimic does not reset cooldown", round.sabotage_cooldown_remaining, expected - 0.05, 0.001)
+	var other: Device = round.get_node("House/InteractionTargets/SmartLight") as Device
+	agent.global_position = other.global_position
+	await _wait_physics_frames(2)
+	_check_bool("switching targets cannot bypass cooldown", round.request_interaction(), false)
+	var sandbox_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	agent.global_position = sandbox_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Sandbox entry is available", round.request_interaction(), true)
+	agent.global_position = sandbox_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Sandbox exit is available", round.request_interaction(), true)
+	_check_float("Sandbox does not reset cooldown", round.sabotage_cooldown_remaining, expected - 0.05, 0.001)
+	_check_bool("pause accepted", round.request_pause(), true)
+	round.advance_gameplay(20.0)
+	_check_float("pause freezes cooldown", round.sabotage_cooldown_remaining, expected - 0.05, 0.001)
+	round.request_resume()
+	agent.global_position = device.global_position
+	await _wait_physics_frames(2)
+	round.advance_gameplay(round.sabotage_cooldown_remaining - 0.01)
+	_check_bool("blocked until last fraction of a second", round.request_interaction(), false)
+	round.advance_gameplay(0.02)
+	_check_float("cooldown clamps at zero", round.sabotage_cooldown_remaining, 0.0, 0.001)
+	_check_bool("held E does not start after expiry", agent.current_action == AIAgent.CurrentAction.NONE and device.get_completed_sabotage_count() == 1, true)
+	_check_bool("normal prompt restored", "HACK COOLDOWN" not in (hud.get_node("Context/Contents/Columns/Actions/InteractionPrompt") as Label).text and not (hud.get_node("Context/Contents/Columns/Actions/CooldownProgress") as Control).visible, true)
+	Input.action_release(&"interact")
+	round.advance_gameplay(0.0)
+	Input.action_press(&"interact")
+	round.advance_gameplay(0.5)
+	_check_bool("fresh press completes second action", device.get_completed_sabotage_count() == 2, true)
+	_check_bool("second successful sabotage starts new bounded cooldown", round.sabotage_cooldown_remaining >= 3.0 and round.sabotage_cooldown_remaining <= 10.0, true)
+	_check_float("second sample consumes next RNG value only", round.sabotage_cooldown_duration, expected_random.randf_range(3.0, 10.0), 0.001)
+	_check_bool("Final Hunt starts as before", round.phase == RoundController.Phase.FINAL_HUNT and round.get_anger() == 100, true)
+	_check_float("Final Hunt budget unchanged", round.round_clock.final_hunt_seconds_remaining, 25.0, 0.001)
+	_configure_stationary_developer(developer)
+	var router: Device = round.get_node("House/InteractionTargets/Router") as Device
+	agent.global_position = router.global_position
+	await _wait_physics_frames(2)
+	var before_secret: float = round.sabotage_cooldown_remaining
+	var rng_state: int = round.sabotage_random.state
+	_check_bool("Router Secret can start during cooldown", round.request_interaction(), true)
+	round.advance_gameplay(1.5)
+	_check_bool("Router Secret completes normally", round.anger_meter.secret_completed and round.get_anger() == 115, true)
+	_check_float("secret does not reset cooldown", round.sabotage_cooldown_remaining, before_secret - 1.5, 0.001)
+	_check_bool("secret does not sample RNG", round.sabotage_random.state == rng_state, true)
+	# Record remaining catalog flags to isolate the unchanged victory rules.
+	for target: Device in (round.get_node("House") as House).get_devices():
+		if round._get_completed_sabotage_count() >= 8:
+			break
+		var action: SabotageAction = target.get_next_sabotage()
+		if action != null and action.kind == SabotageAction.Kind.ORDINARY:
+			target.complete_sabotage(action.action_id)
+	agent.global_position = sandbox_target.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Final Hunt Sandbox return bypasses temporary lockout", round.request_interaction(), true)
+	_check_bool("Perfect Win still resolves", round.round_result != null and round.round_result.outcome == RoundResult.Outcome.PERFECT_WIN, true)
+	_check_float("round completion clears cooldown", round.sabotage_cooldown_remaining, 0.0, 0.001)
+	_check_float("round completion clears duration", round.sabotage_cooldown_duration, 0.0, 0.001)
+	_release_input_actions()
+	await _round_cleanup(round)
+
+
+func _test_sabotage_cooldown_restart() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
+	root.add_child(app)
+	app.start_round()
+	await process_frame
+	await process_frame
+	var old: RoundController = app._current_round
+	_check_bool("restart setup reaches active round", await _wait_for_round_active(old), true)
+	old.sabotage_cooldown_remaining = 7.0
+	old.sabotage_cooldown_duration = 7.0
+	app.restart_round()
+	await process_frame
+	await process_frame
+	_check_bool("Restart replaces round", app._current_round != old, true)
+	_check_float("Restart clears cooldown", app._current_round.sabotage_cooldown_remaining, 0.0, 0.001)
+	_check_float("Restart clears sampled duration", app._current_round.sabotage_cooldown_duration, 0.0, 0.001)
+	(app.get_node("AudioController") as AudioController)._music.stop()
+	app.queue_free()
+	await process_frame
+	await process_frame
+
+
+func _test_sabotage_cooldown_configuration() -> void:
+	for bounds: Vector2 in [Vector2(3.0, 3.0), Vector2(10.0, 10.0), Vector2(1.25, 2.75)]:
+		_release_input_actions()
+		var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+		var device: Device = await _prepare_round_at_device(round)
+		var house: House = round.get_node("House") as House
+		house.balance = house.balance.duplicate(true) as GameBalance
+		house.balance.sabotage_cooldown_min_seconds = bounds.x
+		house.balance.sabotage_cooldown_max_seconds = bounds.y
+		round.sabotage_random.seed = 123
+		Input.action_press(&"interact")
+		round.request_interaction()
+		round._advance_sabotage(0.5)
+		_check_bool("configured bounds constrain successful sample", round.sabotage_cooldown_remaining >= bounds.x and round.sabotage_cooldown_remaining <= bounds.y, true)
+		_check_bool("successful action recorded for configured range", device.get_completed_sabotage_count() == 1, true)
+		await _round_cleanup(round)
+	_release_input_actions()
+	var rejected_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	var target: Device = await _prepare_round_at_device(rejected_round)
+	Input.action_press(&"interact")
+	rejected_round.request_interaction()
+	var random_state: int = rejected_round.sabotage_random.state
+	# Invalidate availability between start and completion.
+	target.complete_sabotage(target.get_next_sabotage().action_id)
+	rejected_round._advance_sabotage(0.5)
+	_check_float("unsuccessful interaction does not start cooldown", rejected_round.sabotage_cooldown_remaining, 0.0, 0.001)
+	_check_bool("unsuccessful interaction does not sample RNG", rejected_round.sabotage_random.state == random_state, true)
+	_check_bool("unsuccessful interaction awards no anger", rejected_round.get_anger() == 0, true)
+	_release_input_actions()
+	await _round_cleanup(rejected_round)
+
+
 func _test_sabotage_cancel_and_complete() -> void:
 	_release_input_actions()
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
@@ -3028,6 +3191,8 @@ func _test_sabotage_cancel_and_complete() -> void:
 	_check_bool("holding through completion does not start the next action", device.get_completed_sabotage_count() == 1, true)
 	Input.action_release(&"interact")
 	round.advance_gameplay(0.01)
+	_check_bool("second action waits for global cooldown", round.request_interaction(), false)
+	round.advance_gameplay(round.sabotage_cooldown_remaining)
 	Input.action_press(&"interact")
 	_check_bool("RoundController accepts second sabotage", round.request_interaction(), true)
 	round.advance_gameplay(0.5)
@@ -5119,6 +5284,8 @@ func _perform_all_sabotages(round: RoundController, device: Device) -> void:
 	var actions_completed: int = 0
 	var action: SabotageAction = device.get_next_sabotage()
 	while action != null and actions_completed < 8:
+		if round.sabotage_cooldown_remaining > 0.0:
+			round.advance_gameplay(round.sabotage_cooldown_remaining)
 		Input.action_press(&"interact")
 		round.request_interaction()
 		round.advance_gameplay(action.duration)

@@ -3,6 +3,8 @@ class_name RoundHUDState
 
 var is_in_sandbox: bool = false
 var interaction_prompt: String = ""
+var sabotage_cooldown_remaining: float = 0.0
+var sabotage_cooldown_progress: float = 0.0
 var mimic_prompt: String = ""
 var anger: int = 0
 var anger_tier: DifficultyProfile.Tier = DifficultyProfile.Tier.CALM
