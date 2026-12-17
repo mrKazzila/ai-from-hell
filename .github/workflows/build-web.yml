@@ -1,0 +1,81 @@
+name: Build Web
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot and Web export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=4.7.2
+          base="https://github.com/godotengine/godot/releases/download/${version}-stable"
+          editor="Godot_v${version}-stable_linux.x86_64.zip"
+          templates="Godot_v${version}-stable_export_templates.tpz"
+          curl --fail --location --retry 3 --output "${RUNNER_TEMP}/${editor}" "${base}/${editor}"
+          curl --fail --location --retry 3 --output "${RUNNER_TEMP}/${templates}" "${base}/${templates}"
+          printf '%s  %s\n' 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4' "${RUNNER_TEMP}/${editor}" 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011' "${RUNNER_TEMP}/${templates}" | sha256sum --check
+          mkdir -p "${RUNNER_TEMP}/godot"
+          unzip -q "${RUNNER_TEMP}/${editor}" -d "${RUNNER_TEMP}/godot"
+          chmod +x "${RUNNER_TEMP}/godot/Godot_v${version}-stable_linux.x86_64"
+          ln -s "Godot_v${version}-stable_linux.x86_64" "${RUNNER_TEMP}/godot/godot"
+          echo "${RUNNER_TEMP}/godot" >> "${GITHUB_PATH}"
+          template_dir="${HOME}/.local/share/godot/export_templates/${version}.stable"
+          mkdir -p "${template_dir}"
+          unzip -j -q "${RUNNER_TEMP}/${templates}" 'templates/web_nothreads_release.zip' -d "${template_dir}"
+          test -s "${template_dir}/web_nothreads_release.zip"
+          test "$("${RUNNER_TEMP}/godot/godot" --version)" = '4.7.2.stable.official.ed1daf0bf'
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just
+
+      - name: Import project
+        run: godot --headless --path . --editor --import
+
+      - name: Export, package, and verify Web build
+        run: just itch-build
+
+      - name: Name artifact and report size
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == tag ]]; then
+            suffix="${GITHUB_REF_NAME}"
+          else
+            suffix="${GITHUB_SHA:0:7}"
+          fi
+          name="ai-from-hell-${suffix}-web.zip"
+          mv build/itch.io/ai-from-hell-web.zip "build/itch.io/${name}"
+          (cd build/itch.io && sha256sum "${name}" > "${name}.sha256" && sha256sum --check "${name}.sha256")
+          size=$(stat -c %s "build/itch.io/${name}")
+          echo "artifact_name=${name}" >> "${GITHUB_ENV}"
+          echo "### Web build" >> "${GITHUB_STEP_SUMMARY}"
+          echo "Archive: ${name}; size: ${size} bytes." >> "${GITHUB_STEP_SUMMARY}"
+          if (( size <= 35000000 )); then
+            echo 'Devpost 35 MB upload limit: fits.' >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo 'Devpost 35 MB upload limit: exceeds (itch.io build is still valid).' >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload Web archive and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.artifact_name }}
+          path: |
+            build/itch.io/${{ env.artifact_name }}
+            build/itch.io/${{ env.artifact_name }}.sha256
+          if-no-files-found: error
+          retention-days: 14

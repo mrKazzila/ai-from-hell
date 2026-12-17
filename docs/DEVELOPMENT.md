@@ -2,6 +2,9 @@
 
 Use the pinned Godot version and import/run/export commands in [README](../README.md).
 CI in `.github/workflows/ci.yml` imports the project and runs the native test runner.
+The separate `.github/workflows/build-web.yml` builds a Web ZIP on manual runs
+and version tags. Its archive and checksum are retained for 14 days. The local
+`just local::itch-build` command and CI use the same export and ZIP checks.
 It does not replace a Web export or browser playtest.
 
 The `just` recipes also require Godot 4.7.2 stable. If `godot` on PATH points to

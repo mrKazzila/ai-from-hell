@@ -59,6 +59,17 @@ Open <http://127.0.0.1:8000/>. Serve over HTTP rather than opening `index.html`
 directly. Stop the server with Ctrl+C. Exports are local, ignored build artifacts.
 No hosted game, Devpost entry or demo-video URL is recorded in this repository yet.
 
+For a verified itch.io ZIP, run `just local::itch-build` (or `just itch-build`).
+The archive and checksum are written to `build/itch.io/`.
+
+For a GitHub Actions build, open **Actions → Build Web → Run workflow** on
+`main`. A push of a version tag such as `v1.0.0` triggers the same workflow;
+create and push that tag only with owner approval. Download the artifact from
+the completed run and extract it, then, from the extracted directory, verify
+the archive with `sha256sum -c ai-from-hell-<version-or-sha>-web.zip.sha256`
+(on macOS, use `shasum -a 256 -c` instead). Upload the ZIP itself as an HTML5 game on itch.io;
+`index.html` is at its root. The workflow does not publish the game.
+
 ## Technology and credits
 
 Built with Godot 4, typed GDScript and the Compatibility renderer, with a 960 × 540

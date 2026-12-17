@@ -32,6 +32,7 @@ jobs:
           mkdir -p "${install_dir}"
           unzip -q "${RUNNER_TEMP}/${archive}" -d "${install_dir}"
           chmod +x "${install_dir}/Godot_v${godot_version}-stable_linux.x86_64"
+          ln -s "Godot_v${godot_version}-stable_linux.x86_64" "${install_dir}/godot"
           echo "${install_dir}" >> "${GITHUB_PATH}"
 
           actual_version="$("${install_dir}/Godot_v${godot_version}-stable_linux.x86_64" --version)"
