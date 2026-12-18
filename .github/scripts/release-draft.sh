@@ -55,56 +55,57 @@ if load_release; then
   status=reused
 else
   status=created
-  gh release create "$tag" --repo "$GH_REPO" --verify-tag --draft \
-    --title "AI From Hell ${tag}" --generate-notes
-  if ! load_release; then
-    echo "Created release ${tag} is missing from the release list" >&2
-    exit 1
-  fi
+  # gh uploads the assets using the release returned by its create request.
+  # A draft may not appear in the list immediately, even with contents:write.
+  release_url=$(gh release create "$tag" "$archive" "$checksum" \
+    --repo "$GH_REPO" --verify-tag --draft \
+    --title "AI From Hell ${tag}" --generate-notes)
 fi
 
-if [[ "$(jq -r .draft "$release_json")" != true ]]; then
-  echo "Release ${tag} is already published; refusing to modify it" >&2
-  exit 1
-fi
-if [[ "$(jq -r .tag_name "$release_json")" != "$tag" ]]; then
-  echo "Release tag does not match ${tag}" >&2
-  exit 1
-fi
-release_url=$(jq -r .html_url "$release_json")
-
-# Existing assets must match the verified files exactly. Never clobber them.
-asset_names=$(jq -r '.assets[].name' "$release_json")
-while IFS= read -r name; do
-  [[ -z "$name" ]] && continue
-  if [[ "$name" != "$archive" && "$name" != "$checksum" ]]; then
-    echo "Unexpected existing release asset: ${name}" >&2
+if [[ "$status" == reused ]]; then
+  if [[ "$(jq -r .draft "$release_json")" != true ]]; then
+    echo "Release ${tag} is already published; refusing to modify it" >&2
     exit 1
   fi
-done <<< "$asset_names"
-
-for name in "$archive" "$checksum"; do
-  count=$(jq --arg name "$name" '[.assets[] | select(.name == $name)] | length' "$release_json")
-  if (( count > 1 )); then
-    echo "Duplicate release asset: ${name}" >&2
+  if [[ "$(jq -r .tag_name "$release_json")" != "$tag" ]]; then
+    echo "Release tag does not match ${tag}" >&2
     exit 1
   fi
-  if (( count == 1 )); then
-    mkdir -p "${RUNNER_TEMP}/existing-release-assets"
-    gh release download "$tag" --repo "$GH_REPO" --pattern "$name" \
-      --dir "${RUNNER_TEMP}/existing-release-assets"
-    if ! cmp -s "$name" "${RUNNER_TEMP}/existing-release-assets/${name}"; then
-      echo "Conflicting release asset: ${name}" >&2
+  release_url=$(jq -r .html_url "$release_json")
+
+  # Existing assets must match the verified files exactly. Never clobber them.
+  asset_names=$(jq -r '.assets[].name' "$release_json")
+  while IFS= read -r name; do
+    [[ -z "$name" ]] && continue
+    if [[ "$name" != "$archive" && "$name" != "$checksum" ]]; then
+      echo "Unexpected existing release asset: ${name}" >&2
       exit 1
     fi
-  fi
-done
+  done <<< "$asset_names"
 
-for name in "$archive" "$checksum"; do
-  if ! jq -e --arg name "$name" '.assets[] | select(.name == $name)' "$release_json" > /dev/null; then
-    gh release upload "$tag" "$name" --repo "$GH_REPO"
-  fi
-done
+  for name in "$archive" "$checksum"; do
+    count=$(jq --arg name "$name" '[.assets[] | select(.name == $name)] | length' "$release_json")
+    if (( count > 1 )); then
+      echo "Duplicate release asset: ${name}" >&2
+      exit 1
+    fi
+    if (( count == 1 )); then
+      mkdir -p "${RUNNER_TEMP}/existing-release-assets"
+      gh release download "$tag" --repo "$GH_REPO" --pattern "$name" \
+        --dir "${RUNNER_TEMP}/existing-release-assets"
+      if ! cmp -s "$name" "${RUNNER_TEMP}/existing-release-assets/${name}"; then
+        echo "Conflicting release asset: ${name}" >&2
+        exit 1
+      fi
+    fi
+  done
+
+  for name in "$archive" "$checksum"; do
+    if ! jq -e --arg name "$name" '.assets[] | select(.name == $name)' "$release_json" > /dev/null; then
+      gh release upload "$tag" "$name" --repo "$GH_REPO"
+    fi
+  done
+fi
 
 {
   echo '### GitHub Release draft'
