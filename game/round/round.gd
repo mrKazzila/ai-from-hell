@@ -49,6 +49,8 @@ var _detected: bool = false
 var _highlighted_targets: Array[InteractionTarget] = []
 var _round_initialized: bool = false
 var _last_audio_reaction: DeveloperEmotions.Reaction = DeveloperEmotions.Reaction.NONE
+var _used_mimic: bool = false
+var _used_sandbox_shelter: bool = false
 
 func _ready() -> void:
 	_device_caption.camera = _camera
@@ -136,7 +138,7 @@ func _process(delta: float) -> void:
 	emotions.set_screen_frame(_camera.config.world_frame)
 	emotions.set_thought_visible(_thought.visible)
 	emotions.set_enabled(phase == Phase.ACTIVE or phase == Phase.FINAL_HUNT)
-	if phase == Phase.FINISHED and Input.is_action_just_pressed(&"restart"):
+	if phase == Phase.FINISHED and not _result_screen.is_hint_open() and Input.is_action_just_pressed(&"restart"):
 		restart_requested.emit()
 
 
@@ -441,6 +443,7 @@ func _enter_sandbox() -> bool:
 	)
 	if outcome == RoundResult.Outcome.NONE:
 		_sandbox.begin_visit()
+		_used_sandbox_shelter = true
 		audio_cue_requested.emit(AudioController.Cue.INTERACTION)
 		_developer.handle_known_sandbox_entry()
 		agent_location_changed.emit(_agent.location_state, &"")
@@ -515,6 +518,7 @@ func _enter_mimic(device: Device) -> bool:
 	var witnessed: bool = _developer.can_witness_entry(_agent)
 	if not _agent.enter_mimic(device):
 		return false
+	_used_mimic = true
 
 	if witnessed:
 		_developer.handle_known_mimic_entry(device)
@@ -577,6 +581,21 @@ func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = fa
 		round_clock.elapsed_seconds,
 		anger_meter.secret_completed
 	)
+	round_result.used_mimic = _used_mimic
+	round_result.used_sandbox_shelter = _used_sandbox_shelter
+	round_result.captured_in_mimic = (
+		outcome == RoundResult.Outcome.AGENT_CAPTURED
+		and _agent.current_mimic_device != null
+	)
+	for device: Device in _house.get_devices():
+		if device.definition == null:
+			continue
+		for action: SabotageAction in device.definition.sabotages:
+			if action.kind == SabotageAction.Kind.ORDINARY and not device.has_completed_sabotage(action.action_id):
+				round_result.unfinished_sabotages.append({
+					"device": device.definition.display_name,
+					"action": action.display_name,
+				})
 	_hud.hide()
 	_tutorial.hide_hint()
 	if outcome == RoundResult.Outcome.AGENT_CAPTURED:

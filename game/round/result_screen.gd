@@ -25,15 +25,34 @@ signal main_menu_requested
 @onready var _time_value: Label = $CenterPanel/Contents/Stats/Metrics/Time/Value
 @onready var _restart_button: Button = $CenterPanel/Contents/Actions/RestartButton
 @onready var _main_menu_button: Button = $CenterPanel/Contents/Actions/MainMenuButton
+@onready var _hint_button: Button = $CenterPanel/Contents/Actions/HintButton
+@onready var _hint_modal: Control = $HintModal
+@onready var _hint_icon: TextureRect = $HintModal/CenterPanel/Contents/Icon
+@onready var _hint_title: Label = $HintModal/CenterPanel/Contents/Title
+@onready var _hint_message: Label = $HintModal/CenterPanel/Contents/Message
+@onready var _hint_close: Button = $HintModal/CenterPanel/Contents/Actions/CloseButton
+@onready var _hint_got_it: Button = $HintModal/CenterPanel/Contents/Actions/GotItButton
+var _presented_result: RoundResult
 
 
 func _ready() -> void:
 	MicroTransition.install(self, _panel, false)
 	_restart_button.pressed.connect(_on_restart_pressed)
 	_main_menu_button.pressed.connect(_on_main_menu_pressed)
+	_hint_button.pressed.connect(_open_hint)
+	_hint_close.pressed.connect(_close_hint)
+	_hint_got_it.pressed.connect(_close_hint)
 
 
 func present(result: RoundResult) -> void:
+	_hint_modal.hide()
+	if result != _presented_result:
+		_hint_button.hide()
+		_restart_button.focus_neighbor_left = NodePath("../MainMenuButton")
+		_main_menu_button.focus_neighbor_right = NodePath("../RestartButton")
+		_main_menu_button.focus_next = NodePath("../RestartButton")
+		_restart_button.focus_previous = NodePath("../MainMenuButton")
+	_presented_result = result
 	$CenterPanel/Contents/Portrait.texture = PORTRAITS[clampi(int(result.outcome) - 1, 0, PORTRAITS.size() - 1)]
 	_title_label.text = _get_title(result.outcome)
 	_badge_label.text = _get_badge(result.outcome)
@@ -52,6 +71,40 @@ func present(result: RoundResult) -> void:
 	_time_value.text = "%d:%02d.%d" % [elapsed_tenths / 600, (elapsed_tenths / 10) % 60, elapsed_tenths % 10]
 	visible = true
 	_restart_button.grab_focus()
+
+
+func offer_hint(hint: Dictionary) -> void:
+	_hint_title.text = str(hint["title"])
+	_hint_message.text = str(hint["message"])
+	_hint_icon.texture = hint["icon"] as Texture2D
+	_hint_button.show()
+	_restart_button.focus_neighbor_left = NodePath("../HintButton")
+	_main_menu_button.focus_neighbor_right = NodePath("../HintButton")
+	_main_menu_button.focus_next = NodePath("../HintButton")
+	_restart_button.focus_previous = NodePath("../HintButton")
+
+
+func is_hint_open() -> bool:
+	return _hint_modal.visible
+
+
+func _open_hint() -> void:
+	_hint_modal.show()
+	_hint_got_it.grab_focus()
+
+
+func _close_hint() -> void:
+	_hint_modal.hide()
+	_hint_button.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _hint_modal.visible or not event.is_action_pressed(&"pause"):
+		return
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return
+	get_viewport().set_input_as_handled()
+	_close_hint()
 
 
 func _get_title(outcome: RoundResult.Outcome) -> String:

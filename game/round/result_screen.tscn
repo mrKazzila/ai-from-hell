@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://game/round/result_screen.gd" id="1_result_screen"]
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://assets/ui/secret_star.svg" id="star"]
+[ext_resource type="Texture2D" path="res://assets/ui/hint_bulb.svg" id="bulb"]
 
 [sub_resource type="StyleBoxFlat" id="stats_panel"]
 bg_color = Color(0.01, 0.025, 0.05, 0.55)
@@ -14,6 +15,22 @@ content_margin_top = 3.0
 content_margin_bottom = 3.0
 content_margin_left = 8.0
 content_margin_right = 8.0
+
+[sub_resource type="StyleBoxFlat" id="hint_panel"]
+bg_color = Color(0.055, 0.13, 0.20, 1)
+border_color = Color(0.49, 0.88, 0.95, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_left = 20
+corner_radius_bottom_right = 20
+content_margin_left = 24.0
+content_margin_right = 24.0
+content_margin_top = 20.0
+content_margin_bottom = 20.0
 
 [node name="ResultScreen" type="Control"]
 visible = false
@@ -211,3 +228,106 @@ focus_next = NodePath("../RestartButton")
 focus_previous = NodePath("../RestartButton")
 theme_override_font_sizes/font_size = 18
 text = "Main Menu"
+
+[node name="HintButton" type="Button" parent="CenterPanel/Contents/Actions"]
+visible = false
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("../MainMenuButton")
+focus_neighbor_right = NodePath("../RestartButton")
+focus_next = NodePath("../RestartButton")
+focus_previous = NodePath("../MainMenuButton")
+theme_override_font_sizes/font_size = 16
+icon = ExtResource("bulb")
+icon_max_width = 20
+text = "Need a hint?"
+
+[node name="HintModal" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Backdrop" type="ColorRect" parent="HintModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.005, 0.015, 0.035, 0.86)
+
+[node name="CenterPanel" type="PanelContainer" parent="HintModal"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -256.0
+offset_top = -170.0
+offset_right = 256.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("hint_panel")
+
+[node name="Contents" type="VBoxContainer" parent="HintModal/CenterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="HintModal/CenterPanel/Contents"]
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="HintModal/CenterPanel/Contents"]
+layout_mode = 2
+theme_type_variation = &"Title"
+theme_override_font_sizes/font_size = 26
+text = "A little hint"
+horizontal_alignment = 1
+
+[node name="Message" type="Label" parent="HintModal/CenterPanel/Contents"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Look for another way."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Actions" type="HBoxContainer" parent="HintModal/CenterPanel/Contents"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CloseButton" type="Button" parent="HintModal/CenterPanel/Contents/Actions"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("../GotItButton")
+focus_neighbor_right = NodePath("../GotItButton")
+focus_next = NodePath("../GotItButton")
+focus_previous = NodePath("../GotItButton")
+text = "Close"
+
+[node name="GotItButton" type="Button" parent="HintModal/CenterPanel/Contents/Actions"]
+theme_type_variation = &"PrimaryButton"
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("../CloseButton")
+focus_neighbor_right = NodePath("../CloseButton")
+focus_next = NodePath("../CloseButton")
+focus_previous = NodePath("../CloseButton")
+text = "Got it!"

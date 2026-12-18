@@ -12,6 +12,9 @@ var _current_round: RoundController
 var _current_menu: MainMenu
 var _restart_pending: bool = false
 var _tutorial_seen: bool = false
+var consecutive_defeats: int = 0
+var _previous_hint_id: String = ""
+var _last_counted_result: RoundResult
 var music_enabled: bool:
 	get:
 		return _audio.settings.music_enabled
@@ -42,6 +45,7 @@ func _create_round() -> void:
 	_current_round.audio_cue_requested.connect(_audio.play_cue)
 	_current_round.stop_secret_cue_requested.connect(_audio.stop_secret_cue)
 	_screen_container.add_child(_current_round)
+	_current_round.round_finished.connect(_on_round_finished)
 	_current_round.set_audio_settings(music_enabled, sound_effects_enabled)
 
 
@@ -102,3 +106,17 @@ func _remove_current_screen() -> void:
 
 func _on_audio_settings_changed(music_is_enabled: bool, effects_are_enabled: bool) -> void:
 	_audio.set_settings(music_is_enabled, effects_are_enabled)
+
+
+func _on_round_finished(result: RoundResult) -> void:
+	if result == _last_counted_result:
+		return
+	_last_counted_result = result
+	if result.outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.SECRET_WIN, RoundResult.Outcome.PERFECT_WIN]:
+		consecutive_defeats = 0
+		return
+	consecutive_defeats += 1
+	if consecutive_defeats % 2 == 0:
+		var hint: Dictionary = HintSelector.choose(result, _previous_hint_id)
+		_previous_hint_id = hint["id"]
+		(_current_round.get_node("Interface/ResultScreen") as ResultScreen).offer_hint(hint)

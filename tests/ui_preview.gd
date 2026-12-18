@@ -5,6 +5,7 @@ var capture: bool = false
 var results_only: bool = false
 var character_only: bool = false
 var icons_only: bool = false
+var hints_only: bool = false
 var capture_directory: String = "res://build/ui_review"
 
 
@@ -12,6 +13,9 @@ func _initialize() -> void:
 	capture = "--capture" in OS.get_cmdline_user_args()
 	character_only = "--character" in OS.get_cmdline_user_args()
 	icons_only = "--icons" in OS.get_cmdline_user_args()
+	hints_only = "--hints" in OS.get_cmdline_user_args()
+	if hints_only:
+		capture_directory = "res://build/hint-review/screenshots"
 	if icons_only:
 		capture_directory = "res://build/hud-icon-review/after"
 	results_only = "--results" in OS.get_cmdline_user_args()
@@ -26,6 +30,20 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(960, 540)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	DirAccess.make_dir_recursive_absolute(capture_directory)
+	if hints_only:
+		root.size = Vector2i(960, 540)
+		var screen: ResultScreen = load("res://game/round/result_screen.tscn").instantiate() as ResultScreen
+		root.add_child(screen)
+		var result_data: RoundResult = RoundResult.new(RoundResult.Outcome.AGENT_CAPTURED, 35, 2, 42.6)
+		screen.present(result_data)
+		await _inspect(screen, "defeat_without_hint", root.size)
+		screen.offer_hint(HintSelector.choose(result_data, ""))
+		await _inspect(screen, "defeat_with_hint", root.size)
+		screen._open_hint()
+		await _inspect(screen, "hint_modal", root.size)
+		print("Hint layouts: failures=%d" % failures)
+		quit(1 if failures > 0 else 0)
+		return
 	for resolution: Vector2i in [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		if icons_only and resolution == Vector2i(1920, 1080):
 			continue

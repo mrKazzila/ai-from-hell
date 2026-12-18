@@ -184,6 +184,10 @@ func get_completed_sabotage_count() -> int:
 	return _completed_sabotage_ids.size()
 
 
+func has_completed_sabotage(action_id: StringName) -> bool:
+	return _completed_sabotage_ids.has(action_id)
+
+
 func needs_repair() -> bool:
 	return _completed_sabotage_ids.size() > _repaired_sabotage_count
 

@@ -8,6 +8,10 @@ var anger: int
 var completed_sabotages_count: int
 var secret_completed: bool = false
 var elapsed_seconds: float
+var unfinished_sabotages: Array[Dictionary] = []
+var used_mimic: bool = false
+var used_sandbox_shelter: bool = false
+var captured_in_mimic: bool = false
 
 
 func _init(
