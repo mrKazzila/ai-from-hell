@@ -30,19 +30,37 @@ if [[ "$remote_commit" != "$GITHUB_SHA" ]]; then
 fi
 
 release_json="${RUNNER_TEMP}/release-draft.json"
-release_error="${RUNNER_TEMP}/release-draft-error.txt"
-if gh api "repos/${GH_REPO}/releases/tags/${tag}" > "$release_json" 2> "$release_error"; then
+release_list="${RUNNER_TEMP}/release-list.json"
+load_release() {
+  # GitHub's release-by-tag endpoint returns 404 for drafts. The list includes
+  # drafts visible to this token, including one created by an earlier run.
+  if ! gh api --paginate --slurp "repos/${GH_REPO}/releases?per_page=100" > "$release_list"; then
+    echo "Could not inspect releases for ${tag}" >&2
+    exit 1
+  fi
+  local count
+  if ! count=$(jq --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | length' "$release_list"); then
+    echo "Could not parse releases for ${tag}" >&2
+    exit 1
+  fi
+  if (( count > 1 )); then
+    echo "Multiple releases found for ${tag}" >&2
+    exit 1
+  fi
+  jq --arg tag "$tag" '.[][] | select(.tag_name == $tag)' "$release_list" > "$release_json"
+  (( count == 1 ))
+}
+
+if load_release; then
   status=reused
-elif grep -q 'HTTP 404' "$release_error"; then
-  # A missing release is the only API failure that permits creation.
+else
   status=created
   gh release create "$tag" --repo "$GH_REPO" --verify-tag --draft \
     --title "AI From Hell ${tag}" --generate-notes
-  gh api "repos/${GH_REPO}/releases/tags/${tag}" > "$release_json"
-else
-  echo "Could not inspect release for ${tag}:" >&2
-  sed -n '1,12p' "$release_error" >&2
-  exit 1
+  if ! load_release; then
+    echo "Created release ${tag} is missing from the release list" >&2
+    exit 1
+  fi
 fi
 
 if [[ "$(jq -r .draft "$release_json")" != true ]]; then
