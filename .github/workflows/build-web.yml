@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install Godot and Web export template
         shell: bash
@@ -95,7 +95,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Check out release script
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download Web archive and checksum from this run
         uses: actions/download-artifact@v4
