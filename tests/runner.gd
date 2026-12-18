@@ -35,9 +35,9 @@ func _initialize() -> void:
 
 
 func _run_tests() -> void:
-	await _run_test("Developer search polish deterministic regression", Callable(self, "_test_developer_search_polish"))
 	# Exercise initial navigation synchronization before other rounds populate the map.
 	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
+	await _run_test("Developer search polish deterministic regression", Callable(self, "_test_developer_search_polish"))
 	await _run_test("Fullscreen requests once on mouse press", Callable(self, "_test_fullscreen_input"))
 	await _run_test("Developer thought bubbles follow context and yield to danger", Callable(self, "_test_developer_thoughts"))
 	await _run_test("ambient devices preserve live perception and damage", Callable(self, "_test_ambient_devices"))
@@ -897,19 +897,16 @@ func _test_developer_patrol_route() -> void:
 
 	round.advance_gameplay(developer.difficulty_profile.patrol_interval)
 	_check_bool("Calm Developer leaves Work for Patrol", developer.brain.state == DeveloperBrain.State.PATROL, true)
-	var visited_positions: Array[Vector2] = []
 	var unique_positions: Array[Vector2] = []
 	for waypoint: Marker2D in patrol_points:
 		if not unique_positions.has(waypoint.global_position):
 			unique_positions.append(waypoint.global_position)
-	for _point_index: int in range(unique_positions.size()):
-		var waypoint_position: Vector2 = developer.brain.current_target_position
-		var authored_point: bool = false
-		for waypoint: Marker2D in patrol_points:
-			if waypoint.global_position == waypoint_position:
-				authored_point = true
-		_check_bool("Developer selects an unvisited authored patrol point", authored_point and not visited_positions.has(waypoint_position), true)
-		visited_positions.append(waypoint_position)
+	# The route also contains search viewpoints and can revisit its first point.
+	var route: Array[Vector2] = developer.brain._patrol_points.duplicate()
+	for waypoint_position: Vector2 in unique_positions:
+		_check_bool("patrol route includes authored point %s" % waypoint_position, route.has(waypoint_position), true)
+	for waypoint_position: Vector2 in route:
+		_check_vector("Developer follows selected patrol route", developer.brain.current_target_position, waypoint_position)
 		var waypoint_reached: bool = false
 		for _frame_index: int in range(1800):
 			if (
@@ -924,8 +921,8 @@ func _test_developer_patrol_route() -> void:
 				max_frame_displacement,
 				developer.global_position.distance_to(previous_position)
 			)
-		_check_bool("Developer physically reaches each patrol point", waypoint_reached, true)
-		_check_float("Developer stops near each patrol point %s at %s" % [waypoint_position, developer.global_position], developer.global_position.distance_to(waypoint_position), 0.0, navigation_agent.target_desired_distance + 0.1)
+		_check_bool("Developer physically reaches each route point", waypoint_reached, true)
+		_check_float("Developer stops near each route point %s at %s" % [waypoint_position, developer.global_position], developer.global_position.distance_to(waypoint_position), 0.0, navigation_agent.target_desired_distance + 0.1)
 
 	for _frame_index: int in range(600):
 		if developer.brain.state == DeveloperBrain.State.WORK:
@@ -2912,9 +2909,13 @@ func _test_device_interaction() -> void:
 		true
 	)
 	_check_bool("Space does not activate non-Mimic Device", device.interaction_count == 1, true)
+	var interaction_prompt: Label = round.get_node("Interface/HUD/Context/Contents/Columns/Actions/InteractionPrompt") as Label
+	_check_bool("device prompt shows global sabotage cooldown", "HACK COOLDOWN" in interaction_prompt.text, true)
+	round.sabotage_cooldown_remaining = 0.0
+	round._sync_hud()
 	_check_bool(
 		"device prompt names the next sabotage and not Mimic",
-		"Delete the Test Logs" in String(round.get_node("Interface/HUD/Context/Contents/Columns/Actions/InteractionPrompt").text),
+		"Delete the Test Logs" in interaction_prompt.text,
 		true
 	)
 	round.queue_free()
@@ -4774,6 +4775,8 @@ func _test_round_pause_controls() -> void:
 		round.phase == RoundController.Phase.FINAL_HUNT and device.is_mimic_occupied(),
 		true
 	)
+	# The pause fixture needs a second action before Mimic's Berserk stay limit.
+	round.sabotage_cooldown_remaining = 0.0
 	Input.action_press(&"interact")
 	_check_bool("pause scenario begins a second sabotage", round.request_interaction(), true)
 	var active_sabotage: SabotageAction = agent.current_sabotage
