@@ -23,6 +23,10 @@ templates as described in README; a different editor version cannot use them.
 
 ## Automated tests
 
+`just test` and `just test-group GROUP` import assets and refresh Godot's global
+script class cache before running tests. This also registers new classes after
+switching branches or merging changes from another worktree.
+
 After importing the project, run the full native suite:
 
 ```bash

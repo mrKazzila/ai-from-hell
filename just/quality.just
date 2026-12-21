@@ -1,12 +1,12 @@
 [group('quality')]
 [doc('Run the native Godot test suite')]
-test: check-godot
+test: import-assets
     {{quote(godot_bin)}} --headless --path . --script res://tests/runner.gd
 
 [group('quality')]
 [doc('Run one native test group, for example: just test-group audio')]
 [positional-arguments]
-test-group GROUP: check-godot
+test-group GROUP: import-assets
     {{quote(godot_bin)}} --headless --path . --script res://tests/runner.gd -- "$1"
 
 [group('quality')]
