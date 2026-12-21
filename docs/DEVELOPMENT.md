@@ -111,3 +111,9 @@ published. If the build requires a source fix, make the fix on a new commit and
 use a new version tag. If an asset conflicts, review the conflict rather than
 replacing the release asset automatically. Keep existing tags at their original
 commits.
+
+## Booth storage
+
+Hall of Chaos records and counters share `user://leaderboard.json` (schema 1). In Web builds, Godot stores `user://` in browser storage for the current origin and profile. Availability depends on browser permissions, embedding, private mode, quota and storage retention. Records may disappear after site data is cleared and do not transfer between origins, devices or browsers. Failed writes leave the active session playable with its in-memory data.
+
+For a new event, close other game tabs or instances, open Hall of Chaos and press Ctrl+Shift+Backspace. Confirm **Reset Booth Data** to clear the local scores and counters. The confirmation defaults to Cancel. The reset targets the Hall file and its temporary file. Audio preferences keep their separate storage.

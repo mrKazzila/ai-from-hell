@@ -25,6 +25,9 @@ signal fullscreen_requested
 @onready var _suspicion_warning_indicator: Label = $Context/Contents/Columns/Shelter/SuspicionWarningIndicator
 @onready var _detection_indicator: Label = $Context/Contents/Columns/Actions/DetectionIndicator
 
+var _short_cooldown_text: String = ""
+var _short_cooldown_remaining: float = 0.0
+
 var _completion_text: String = ""
 var _completion_remaining: float = 0.0
 
@@ -70,7 +73,10 @@ func present_state(state: RoundHUDState) -> void:
 	$DeveloperPanel/Contents/Portrait.present(state.anger_tier, state.emotion_reaction)
 	$DeveloperPanel/Contents/ReactionLabel.text = state.developer_reaction
 	$Hunt.visible = state.final_hunt_seconds_remaining >= 0.0
-	$Context.visible = not state.interaction_prompt.is_empty() or not state.mimic_prompt.is_empty() or state.sandbox_seconds_remaining >= 0.0 or state.sandbox_cooldown_seconds_remaining > 0.0 or state.mimic_suspicion >= 0.0 or state.detected or not state.inspected_device_name.is_empty()
+	var interaction_prompt: String = state.interaction_prompt
+	if _short_cooldown_remaining > 0.0 and not interaction_prompt.is_empty() and state.action_name.is_empty() and state.sabotage_cooldown_remaining <= 0.0:
+		interaction_prompt = _short_cooldown_text
+	$Context.visible = not interaction_prompt.is_empty() or not state.mimic_prompt.is_empty() or state.sandbox_seconds_remaining >= 0.0 or state.sandbox_cooldown_seconds_remaining > 0.0 or state.mimic_suspicion >= 0.0 or state.detected or not state.inspected_device_name.is_empty()
 	_objective_label.text = "Escape the Sandbox" if state.is_in_sandbox else "Enrage the Developer"
 	var show_completion: bool = _completion_remaining > 0.0 and state.action_name.is_empty() and not state.detected and state.inspected_device_name.is_empty() and _berserk_notification_seconds_remaining <= 0.0
 	_objective_label.visible = not _is_final_hunt_active and state.action_name.is_empty() and not show_completion
@@ -81,7 +87,7 @@ func present_state(state: RoundHUDState) -> void:
 	_overdrive_progress.max_value = state.max_anger - state.win_threshold
 	_anger_progress.value = state.anger
 	_overdrive_progress.value = state.anger - state.win_threshold
-	_set_prompt(_interaction_prompt, state.interaction_prompt)
+	_set_prompt(_interaction_prompt, interaction_prompt)
 	var cooldown_visible: bool = state.sabotage_cooldown_remaining > 0.0
 	$Context/Contents/Columns/Actions/InteractionPrompt/CooldownLock.visible = cooldown_visible
 	$Context/Contents/Columns/Actions/CooldownProgress.visible = cooldown_visible
@@ -139,6 +145,15 @@ func present_state(state: RoundHUDState) -> void:
 		_detection_indicator.text = "INSPECTING %s" % state.inspected_device_name
 
 
+static func cooldown_text(seconds: float) -> String:
+	return "HACK COOLDOWN — %.1fs" % (ceilf(seconds * 10.0 - 0.00001) / 10.0 if seconds > 0.1 else 0.1)
+
+
+func present_short_cooldown(seconds: float) -> void:
+	_short_cooldown_text = cooldown_text(seconds)
+	_short_cooldown_remaining = 0.35
+
+
 func present_final_hunt(_duration: float) -> void:
 	_is_final_hunt_active = true
 	_urgency_elapsed_seconds = 0.0
@@ -148,6 +163,7 @@ func present_final_hunt(_duration: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_short_cooldown_remaining = maxf(0.0, _short_cooldown_remaining - delta)
 	_completion_remaining = maxf(0.0, _completion_remaining - delta)
 	if _anger_flash_remaining > 0.0:
 		_anger_flash_remaining = maxf(0.0, _anger_flash_remaining - maxf(delta, 0.0))

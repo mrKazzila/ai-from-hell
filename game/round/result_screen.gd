@@ -32,11 +32,19 @@ signal main_menu_requested
 @onready var _hint_message: Label = $HintModal/CenterPanel/Contents/Message
 @onready var _hint_close: Button = $HintModal/CenterPanel/Contents/Actions/CloseButton
 @onready var _hint_got_it: Button = $HintModal/CenterPanel/Contents/Actions/GotItButton
+var _score_dialog: HallDialog
+var _hall: HallOfChaos
+var _offered_result: RoundResult
 var _presented_result: RoundResult
 
 
 func _ready() -> void:
 	MicroTransition.install(self, _panel, false)
+	_score_dialog = HallDialog.new()
+	_score_dialog.name = "ScoreDialog"
+	add_child(_score_dialog)
+	_score_dialog.close_requested.connect(_skip_score)
+	_score_dialog.save_requested.connect(_save_score)
 	_restart_button.pressed.connect(_on_restart_pressed)
 	_main_menu_button.pressed.connect(_on_main_menu_pressed)
 	_hint_button.pressed.connect(_open_hint)
@@ -67,10 +75,49 @@ func present(result: RoundResult) -> void:
 	_sabotages_value.text = "%d / 8" % result.completed_sabotages_count
 	_secret_icon.visible = result.secret_completed
 	_secret_label.visible = result.secret_completed
-	var elapsed_tenths: int = roundi(result.elapsed_seconds * 10.0)
-	_time_value.text = "%d:%02d.%d" % [elapsed_tenths / 600, (elapsed_tenths / 10) % 60, elapsed_tenths % 10]
+	_time_value.text = RoundResult.format_time(result.elapsed_tenths())
 	visible = true
 	_restart_button.grab_focus()
+
+
+func offer_score(hall: HallOfChaos, result: RoundResult) -> void:
+	if result == _offered_result:
+		return
+	_offered_result = result
+	var rank: int = hall.rank_for(result)
+	if rank == 0:
+		return
+	_hall = hall
+	_restart_button.disabled = true
+	_main_menu_button.disabled = true
+	_score_dialog.show_submission(hall, result, rank)
+
+
+func _skip_score() -> void:
+	_hall.skip(_offered_result)
+	_close_score()
+
+
+func _save_score(nickname: String) -> void:
+	var saved: Dictionary = _hall.submit(_offered_result, nickname)
+	if saved.is_empty():
+		return
+	var rank: int = saved["rank"]
+	var placement: String = "NEW RECORD" if rank == 1 else "YOUR RANK  #%d" % rank
+	var status: String = "Score Saved" if saved["persisted"] else "Score kept for this session"
+	_message_label.text = "%s  /  %s" % [placement, status]
+	_close_score()
+
+
+func _close_score() -> void:
+	_score_dialog.hide()
+	_restart_button.disabled = false
+	_main_menu_button.disabled = false
+	_restart_button.grab_focus()
+
+
+func is_modal_open() -> bool:
+	return is_hint_open() or _score_dialog.visible
 
 
 func offer_hint(hint: Dictionary) -> void:
@@ -215,8 +262,10 @@ func _get_panel_background(outcome: RoundResult.Outcome) -> Color:
 
 
 func _on_restart_pressed() -> void:
-	restart_requested.emit()
+	if not _score_dialog.visible:
+		restart_requested.emit()
 
 
 func _on_main_menu_pressed() -> void:
-	main_menu_requested.emit()
+	if not _score_dialog.visible:
+		main_menu_requested.emit()

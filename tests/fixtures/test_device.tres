@@ -7,6 +7,7 @@
 
 [resource]
 script = ExtResource("1_definition")
+sabotage_cooldown_seconds = 2.0
 device_id = &"work_pc"
 display_name = "Work PC"
 interaction_prompt = "[E] Interact with Work PC"

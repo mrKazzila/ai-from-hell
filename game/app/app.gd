@@ -8,6 +8,8 @@ const MAIN_MENU_SCENE: PackedScene = preload("res://game/ui/main_menu/main_menu.
 
 @onready var _screen_container: Node = $ScreenContainer
 
+var hall: HallOfChaos = HallOfChaos.new()
+
 var _current_round: RoundController
 var _current_menu: MainMenu
 var _restart_pending: bool = false
@@ -24,11 +26,13 @@ var sound_effects_enabled: bool:
 
 
 func _ready() -> void:
+	hall.load_data()
 	_create_main_menu()
 
 
 func _create_main_menu() -> void:
 	_current_menu = MAIN_MENU_SCENE.instantiate() as MainMenu
+	_current_menu.hall = hall
 	_current_menu.play_requested.connect(start_round)
 	_current_menu.audio_settings_changed.connect(_on_audio_settings_changed)
 	_screen_container.add_child(_current_menu)
@@ -44,6 +48,7 @@ func _create_round() -> void:
 	_current_round.audio_settings_changed.connect(_on_audio_settings_changed)
 	_current_round.audio_cue_requested.connect(_audio.play_cue)
 	_current_round.stop_secret_cue_requested.connect(_audio.stop_secret_cue)
+	_current_round.outcome_recorded.connect(hall.record_round)
 	_screen_container.add_child(_current_round)
 	_current_round.round_finished.connect(_on_round_finished)
 	_current_round.set_audio_settings(music_enabled, sound_effects_enabled)
@@ -93,6 +98,7 @@ func _remove_current_screen() -> void:
 	_audio.stop_round_effects()
 	if _current_round != null:
 		var old_round: RoundController = _current_round
+		hall.skip(old_round.round_result)
 		old_round.deactivate()
 		_screen_container.remove_child(old_round)
 		old_round.queue_free()
@@ -112,8 +118,9 @@ func _on_round_finished(result: RoundResult) -> void:
 	if result == _last_counted_result:
 		return
 	_last_counted_result = result
-	if result.outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.SECRET_WIN, RoundResult.Outcome.PERFECT_WIN]:
+	if HallOfChaos.win_category(result.outcome) != "":
 		consecutive_defeats = 0
+		(_current_round.get_node("Interface/ResultScreen") as ResultScreen).offer_score(hall, result)
 		return
 	consecutive_defeats += 1
 	if consecutive_defeats % 2 == 0:

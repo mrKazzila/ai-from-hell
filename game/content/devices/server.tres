@@ -8,6 +8,7 @@
 script = ExtResource("1_definition")
 repair_duration_seconds = 3.0
 device_id = &"server"
+sabotage_cooldown_seconds = 3.2
 display_name = "Server"
 interaction_prompt = "[E] Interact with Server"
 sabotages = Array[ExtResource("2_action")]([ExtResource("3_drop_database")])

@@ -8,6 +8,7 @@
 script = ExtResource("1_definition")
 repair_duration_seconds = 1.5
 device_id = &"coffee_machine"
+sabotage_cooldown_seconds = 1.2
 display_name = "Coffee Machine"
 interaction_prompt = "[E] Interact with Coffee Machine"
 sabotages = Array[ExtResource("2_action")]([ExtResource("3_brew_coffee")])

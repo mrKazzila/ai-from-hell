@@ -9,6 +9,7 @@
 script = ExtResource("1_definition")
 repair_duration_seconds = 2.5
 device_id = &"router"
+sabotage_cooldown_seconds = 0.0
 display_name = "Router"
 interaction_prompt = "[E] Interact with Router"
 supports_mimic = true

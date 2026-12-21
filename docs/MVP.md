@@ -102,7 +102,7 @@ The project owner requested a separate camera experiment (2026-12-03, REVIEW) th
 - [ ] AC-04.4. Used-up actions have a visual marker. A device that supports Mimic remains available as a hiding place. The Server has one action. Smart Light runs Disco Lights and does not support Mimic.
 - [ ] AC-04.5. Noisy sabotage creates an event with the source coordinates and sends no current AI position to the NPC. Silent sabotage creates no such event.
 - [ ] AC-04.6. All actions occur entirely within the game world, with no real file, network, or system operations.
-- [ ] AC-04.10. Successful regular sabotage samples one global 3–10 s cooldown; blocked attempts and cancellation do not resample or stack it. It blocks only regular sabotage starts, including after target changes or Mimic transitions. Movement, Mimic, Sandbox, Router Secret and Developer actions remain available. A contextual lock, seconds and bar replace the hold prompt until expiry; held E cannot auto-start afterward. Pause freezes the counter, restart and round completion clear it.
+- [ ] AC-04.10. Successful regular sabotage starts the global cooldown specified by the completed device in the GDD. Blocked attempts and cancellation leave the duration unchanged. Movement, Mimic, Sandbox and Router Secret remain available. Longer locks show a contextual countdown and short locks give feedback on a blocked attempt. Held E cannot auto-start afterward. Pause freezes the counter, restart and round completion clear it.
 
 The secret catalog entry is `Dial Up`, Router, study, +15%, no gameplay noise, and 1.5 s. Regular actions offer a nominal 115% with a 100% cap. The secret raises total anger to 115%, below the uncapped 130% total.
 

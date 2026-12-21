@@ -8,6 +8,7 @@
 script = ExtResource("1_definition")
 repair_duration_seconds = 2.5
 device_id = &"work_pc"
+sabotage_cooldown_seconds = 2.2
 display_name = "Work PC"
 interaction_prompt = "[E] Interact with Work PC"
 supports_mimic = true

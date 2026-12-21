@@ -9,6 +9,7 @@ signal final_hunt_started(duration: float)
 signal sabotage_completed(device_id: StringName, action_id: StringName)
 signal detection_changed(detected: bool)
 signal agent_location_changed(location_kind: AIAgent.LocationState, device_id: StringName)
+signal outcome_recorded(result: RoundResult)
 signal round_finished(result: RoundResult)
 signal restart_requested
 signal stop_secret_cue_requested
@@ -38,7 +39,6 @@ var round_clock: RoundClock = RoundClock.new()
 var anger_meter: AngerMeter = AngerMeter.new()
 var round_rules: RoundRules = RoundRules.new()
 var round_result: RoundResult
-var sabotage_random: RandomNumberGenerator = RandomNumberGenerator.new()
 var sabotage_cooldown_remaining: float = 0.0
 var sabotage_cooldown_duration: float = 0.0
 var _secret_cue_remaining: float = 0.0
@@ -138,11 +138,13 @@ func _process(delta: float) -> void:
 	emotions.set_screen_frame(_camera.config.world_frame)
 	emotions.set_thought_visible(_thought.visible)
 	emotions.set_enabled(phase == Phase.ACTIVE or phase == Phase.FINAL_HUNT)
-	if phase == Phase.FINISHED and not _result_screen.is_hint_open() and Input.is_action_just_pressed(&"restart"):
-		restart_requested.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if phase == Phase.FINISHED and not _result_screen.is_modal_open() and event.is_action_pressed(&"restart") and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		restart_requested.emit()
+		return
 	if not _is_gameplay_active() or get_tree().paused or not event.is_action_pressed(&"pause"):
 		return
 	if event is InputEventKey and (event as InputEventKey).echo:
@@ -342,6 +344,8 @@ func _begin_sabotage(device: Device) -> bool:
 	if next_action == null or next_action.duration <= 0.0:
 		return false
 	if next_action.kind == SabotageAction.Kind.ORDINARY and sabotage_cooldown_remaining > 0.0:
+		if sabotage_cooldown_duration < 0.4:
+			_hud.present_short_cooldown(sabotage_cooldown_remaining)
 		return false
 	if not _agent.begin_sabotage(device, next_action):
 		return false
@@ -375,9 +379,7 @@ func _advance_sabotage(delta: float) -> void:
 			$Actors.modulate = House.BLACKOUT_TINT
 		stop_secret_cue_requested.emit()
 	else:
-		var minimum: float = maxf(0.0, _house.balance.sabotage_cooldown_min_seconds)
-		var maximum: float = maxf(minimum, _house.balance.sabotage_cooldown_max_seconds)
-		sabotage_cooldown_duration = sabotage_random.randf_range(minimum, maximum)
+		sabotage_cooldown_duration = active_device.definition.sabotage_cooldown_seconds
 		sabotage_cooldown_remaining = sabotage_cooldown_duration
 		started_final_hunt = anger_meter.add_anger(active_action.anger_gain)
 	_developer.set_difficulty_profile(_house.balance.get_difficulty_profile(anger_meter.value))
@@ -596,6 +598,7 @@ func _finish_round(outcome: RoundResult.Outcome, notify_sandbox_entry: bool = fa
 					"device": device.definition.display_name,
 					"action": action.display_name,
 				})
+	outcome_recorded.emit(round_result)
 	_hud.hide()
 	_tutorial.hide_hint()
 	if outcome == RoundResult.Outcome.AGENT_CAPTURED:
@@ -721,7 +724,7 @@ func _sync_hud() -> void:
 		interaction_target, InteractionTarget.INTERACT_ACTION
 	)
 	state.mimic_prompt = _get_hud_prompt(mimic_target, InteractionTarget.MIMIC_ACTION)
-	if _is_target_cooling_down(interaction_target):
+	if _is_target_cooling_down(interaction_target) and sabotage_cooldown_duration >= 0.4:
 		state.sabotage_cooldown_remaining = sabotage_cooldown_remaining
 		state.sabotage_cooldown_progress = sabotage_cooldown_remaining / sabotage_cooldown_duration
 	state.anger = anger_meter.value
@@ -821,7 +824,7 @@ func _update_device_caption(interaction_target: InteractionTarget, mimic_target:
 			selected = mimic_target
 	_device_caption.present(
 		selected,
-		_get_hud_prompt(selected, InteractionTarget.INTERACT_ACTION) if selected != null and selected == interaction_target else "",
+		_get_hud_prompt(selected, InteractionTarget.INTERACT_ACTION) if selected != null and selected == interaction_target and (sabotage_cooldown_duration < 0.4 or not _is_target_cooling_down(selected)) else "",
 		_get_hud_prompt(selected, InteractionTarget.MIMIC_ACTION) if selected != null and selected == mimic_target else ""
 	)
 
@@ -829,8 +832,8 @@ func _update_device_caption(interaction_target: InteractionTarget, mimic_target:
 func _get_hud_prompt(target: InteractionTarget, action: StringName) -> String:
 	if target == null:
 		return ""
-	if action == InteractionTarget.INTERACT_ACTION and _is_target_cooling_down(target):
-		return "HACK COOLDOWN — %ds" % ceili(sabotage_cooldown_remaining)
+	if action == InteractionTarget.INTERACT_ACTION and _is_target_cooling_down(target) and sabotage_cooldown_duration >= 0.4:
+		return RoundHUD.cooldown_text(sabotage_cooldown_remaining)
 	if (
 		action == InteractionTarget.INTERACT_ACTION
 		and target.target_id == SANDBOX_EXIT_TARGET_ID

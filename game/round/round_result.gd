@@ -26,3 +26,12 @@ func _init(
 	completed_sabotages_count = result_completed_sabotages_count
 	elapsed_seconds = result_elapsed_seconds
 	secret_completed = result_secret_completed
+
+func elapsed_tenths() -> int:
+	return roundi(elapsed_seconds * 10.0)
+
+
+@warning_ignore("integer_division")
+static func format_time(tenths: int, pad_minutes: bool = false) -> String:
+	var format: String = "%02d:%02d.%d" if pad_minutes else "%d:%02d.%d"
+	return format % [tenths / 600, (tenths / 10) % 60, tenths % 10]
