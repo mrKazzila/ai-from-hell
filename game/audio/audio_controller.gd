@@ -1,12 +1,12 @@
 extends Node
 class_name AudioController
 
-const MUSIC: AudioStream = preload("res://assets/audio/quiet_intrusion.wav")
+const MUSIC: AudioStream = AdaptiveMusic.BASE
 
 enum Cue { INTERACTION, SABOTAGE, DETECTION, MIMIC_ENTER, MIMIC_EXIT, BERSERK, WIN, LOSS, SECRET, PUZZLED, GRUMBLE }
 
 var settings: AudioSettingsStore = AudioSettingsStore.new()
-var _music: AudioStreamPlayer
+var _music: AdaptiveMusic
 var _effects: Array[AudioStreamPlayer] = []
 var _cues: Array[AudioStreamWAV] = []
 var _next_voice: int = 0
@@ -20,9 +20,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	settings.load_settings()
 	apply_settings()
-	_music = AudioStreamPlayer.new()
-	_music.bus = &"Music"
-	_music.stream = MUSIC
+	_music = AdaptiveMusic.new()
 	add_child(_music)
 	for index: int in range(8):
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -72,6 +70,37 @@ func unlock_playback() -> void:
 		return
 	_unlocked = true
 	_music.play()
+
+
+func observe_round(round_controller: RoundController) -> void:
+	_music.begin_round()
+	round_controller.anger_changed.connect(_music.set_anger.unbind(1))
+	round_controller.final_hunt_started.connect(_music.begin_final_hunt.unbind(1))
+	round_controller.agent_location_changed.connect(_music.set_location.unbind(1))
+	round_controller.outcome_recorded.connect(_on_outcome_recorded)
+	round_controller.round_finished.connect(_on_round_finished)
+
+
+func _on_outcome_recorded(result: RoundResult) -> void:
+	if result.outcome == RoundResult.Outcome.AGENT_CAPTURED:
+		_music.begin_capture()
+	else:
+		_music.end_round()
+
+
+func _on_round_finished(result: RoundResult) -> void:
+	var is_victory: bool = result.outcome in [
+		RoundResult.Outcome.AI_WINS,
+		RoundResult.Outcome.SECRET_WIN,
+		RoundResult.Outcome.PERFECT_WIN,
+	]
+	var cue: Cue = Cue.WIN if is_victory else Cue.LOSS
+	var intro_duration: float = _cues[cue].get_length() if _unlocked and settings.sfx_enabled else 0.0
+	_music.show_result(is_victory, intro_duration)
+
+
+func enter_menu() -> void:
+	_music.enter_menu()
 
 
 func set_settings(music_enabled: bool, sfx_enabled: bool) -> Error:

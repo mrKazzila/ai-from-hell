@@ -31,6 +31,7 @@ func _ready() -> void:
 
 
 func _create_main_menu() -> void:
+	_audio.enter_menu()
 	_current_menu = MAIN_MENU_SCENE.instantiate() as MainMenu
 	_current_menu.hall = hall
 	_current_menu.play_requested.connect(start_round)
@@ -49,6 +50,7 @@ func _create_round() -> void:
 	_current_round.audio_cue_requested.connect(_audio.play_cue)
 	_current_round.stop_secret_cue_requested.connect(_audio.stop_secret_cue)
 	_current_round.outcome_recorded.connect(hall.record_round)
+	_audio.observe_round(_current_round)
 	_screen_container.add_child(_current_round)
 	_current_round.round_finished.connect(_on_round_finished)
 	_current_round.set_audio_settings(music_enabled, sound_effects_enabled)

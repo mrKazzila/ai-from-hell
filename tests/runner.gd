@@ -75,6 +75,9 @@ func _run_tests() -> void:
 	await _run_test("audio settings load defaults, round-trip and handle invalid storage", Callable(self, "_test_audio_settings_store"))
 	await _run_test("audio settings work in pause and survive Round and App replacement", Callable(self, "_test_audio_lifecycle"))
 	await _run_test("audio cues follow confirmed gameplay events", Callable(self, "_test_audio_events"))
+	await _run_test("audio adaptive score transitions and transport", Callable(self, "_test_adaptive_music"))
+	await _run_test("audio capture escort bridges capture and defeat", Callable(self, "_test_audio_capture_escort"))
+	await _run_test("audio result music lifecycle across transitions", Callable(self, "_test_audio_result_lifecycle"))
 	await _run_test("audio muted SFX preserve model noise investigations", Callable(self, "_test_muted_noise"))
 	await _run_test("neutral input returns zero", Callable(self, "_test_neutral_input"))
 	await _run_test("cardinal input has unit length", Callable(self, "_test_cardinal_input"))
@@ -5437,7 +5440,11 @@ func _test_audio_lifecycle() -> void:
 	await process_frame
 	var audio: AudioController = app.get_node("AudioController") as AudioController
 	_check_bool("music waits for user interaction", not audio._music.playing, true)
-	_check_bool("background music imports with Forward loop", (audio._music.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, true)
+	var score: AudioStreamSynchronized = audio._music.stream as AudioStreamSynchronized
+	_check_bool("background music imports with Forward loop", (score.get_sync_stream(0) as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, true)
+	for index: int in [1, 2]:
+		var layer: AudioStreamOggVorbis = score.get_sync_stream(index) as AudioStreamOggVorbis
+		_check_bool("layer loops from zero for the whole phrase", layer.loop and layer.loop_offset == 0.0 and is_equal_approx(layer.get_length(), score.get_sync_stream(0).get_length()), true)
 	audio.set_settings(false, true)
 	_check_bool("Music mute leaves SFX audible", AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"SFX")), true)
 	app.start_round()
@@ -5499,6 +5506,261 @@ func _test_audio_lifecycle() -> void:
 	await process_frame
 	_check_bool("new App reloads persisted settings", app.music_enabled and not app.sound_effects_enabled, true)
 	(app.get_node("AudioController") as AudioController).set_settings(true, true)
+	app.queue_free()
+	await process_frame
+
+
+func _score_gains(score: AudioStreamSynchronized) -> Vector3:
+	return Vector3(db_to_linear(score.get_sync_stream_volume(0)), db_to_linear(score.get_sync_stream_volume(1)), db_to_linear(score.get_sync_stream_volume(2)))
+
+
+func _test_adaptive_music() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
+	root.add_child(app)
+	app.start_round()
+	await process_frame
+	var music: AdaptiveMusic = app._audio._music
+	music.set_process(false)
+	var score: AudioStreamSynchronized = music.stream as AudioStreamSynchronized
+	var transport: AudioStreamPlayback = music.get_stream_playback()
+	var round_controller: RoundController = app._current_round
+	round_controller.anger_changed.emit(49, DifficultyProfile.Tier.ANNOYED)
+	music._process(2.0)
+	_check_bool("49 in Sandbox leaves original solo and attenuated", _score_gains(score).is_equal_approx(AdaptiveMusic.MISCHIEF) and is_equal_approx(music.volume_db, -4.0), true)
+	round_controller.agent_location_changed.emit(AIAgent.LocationState.FREE, &"")
+	round_controller.anger_changed.emit(50, DifficultyProfile.Tier.SUSPICIOUS)
+	music._process(1.0)
+	_check_float("halfway to suspicion", _score_gains(score).y, 0.5, 0.00001)
+	round_controller.anger_changed.emit(99, DifficultyProfile.Tier.FURIOUS)
+	music._process(1.0)
+	_check_bool("duplicate stage does not extend transition", _score_gains(score).is_equal_approx(AdaptiveMusic.SUSPICION) and is_zero_approx(music.volume_db), true)
+	round_controller.anger_changed.emit(49, DifficultyProfile.Tier.ANNOYED)
+	music._process(1.0)
+	var interrupted: Vector3 = _score_gains(score)
+	round_controller.final_hunt_started.emit(25.0)
+	round_controller.anger_changed.emit(115, DifficultyProfile.Tier.BERSERK)
+	music._process(0.425)
+	_check_bool("hunt interrupts from audible mix even after Router bonus", _score_gains(score).is_equal_approx(interrupted.lerp(AdaptiveMusic.PANIC, 0.5)), true)
+	round_controller.agent_location_changed.emit(AIAgent.LocationState.POSSESSED, &"router")
+	music._process(1.0)
+	_check_bool("Mimic ducks Panic without replacing it", _score_gains(score).is_equal_approx(AdaptiveMusic.PANIC) and is_equal_approx(music.volume_db, -2.5), true)
+	round_controller._finish_round(RoundResult.Outcome.SECRET_WIN)
+	music._process(0.8)
+	_check_bool("result fades all layers", _score_gains(score).is_zero_approx(), true)
+	app.restart_round()
+	await process_frame
+	music._process(2.0)
+	_check_bool("restart resets mix on same transport", _score_gains(score).is_equal_approx(AdaptiveMusic.MISCHIEF) and music.get_stream_playback() == transport, true)
+	app._current_round.final_hunt_started.emit(25.0)
+	music._process(0.85)
+	_check_bool("fresh round can skip directly to Panic", _score_gains(score).is_equal_approx(AdaptiveMusic.PANIC), true)
+	app.return_to_main_menu()
+	await process_frame
+	music._process(2.0)
+	_check_bool("menu restores original solo at normal volume", _score_gains(score).is_equal_approx(AdaptiveMusic.MISCHIEF) and is_zero_approx(music.volume_db) and music.get_stream_playback() == transport, true)
+	app.queue_free()
+	await process_frame
+
+
+func _test_audio_capture_escort() -> void:
+	for anger_value: int in [0, 50, 100]:
+		var app: App = APP_SCENE.instantiate() as App
+		_isolate_app_audio(app)
+		root.add_child(app)
+		app.start_round()
+		await process_frame
+		var music: AdaptiveMusic = app._audio._music
+		music.set_process(false)
+		var round_controller: RoundController = app._current_round
+		match anger_value:
+			0:
+				round_controller.anger_changed.emit(49, DifficultyProfile.Tier.ANNOYED)
+				music._process(2.0)
+			50:
+				round_controller.anger_changed.emit(50, DifficultyProfile.Tier.SUSPICIOUS)
+				music._process(0.5)
+			100:
+				round_controller.final_hunt_started.emit(25.0)
+				music._process(0.425)
+		if anger_value == 0:
+			_check_bool("Mischief capture starts from the original-only mix", _score_gains(music._score).is_equal_approx(AdaptiveMusic.MISCHIEF), true)
+		else:
+			_check_bool("capture interrupts the current anger-stage crossfade", music._elapsed < music._duration, true)
+		round_controller._finish_round(RoundResult.Outcome.AGENT_CAPTURED)
+		var accent: AudioStreamPlayer = music.get_node_or_null("CaptureAccent") as AudioStreamPlayer
+		var escort: AudioStreamPlayer = music.get_node_or_null("EscortMusic") as AudioStreamPlayer
+		_check_bool("capture starts the descending accent and escort on Music", accent != null and escort != null and accent.playing and escort.playing and accent.bus == &"Music" and escort.bus == &"Music", true)
+		if accent == null or escort == null:
+			app.queue_free()
+			await process_frame
+			continue
+		var accent_stream: AudioStreamOggVorbis = accent.stream as AudioStreamOggVorbis
+		var escort_stream: AudioStreamOggVorbis = escort.stream as AudioStreamOggVorbis
+		_check_bool("escort is a forward 24-second loop and the accent is one-shot", accent_stream != null and not accent_stream.loop and escort_stream != null and escort_stream.loop and escort_stream.loop_offset == 0.0 and is_equal_approx(escort_stream.get_length(), 24.0), true)
+		if anger_value == 0:
+			round_controller._complete_result_presentation()
+			music._process(0.35)
+			_check_bool("capture beside Sandbox reaches defeat without waiting for a phrase", round_controller.phase == RoundController.Phase.FINISHED and not escort.playing and not accent.playing, true)
+		else:
+			music._process(0.5)
+			_check_bool("escort stays audible throughout capture resolution", round_controller.phase == RoundController.Phase.RESOLVING and escort.playing and escort.volume_db > -20.0 and _score_gains(music._score).is_zero_approx(), true)
+			if anger_value == 100:
+				var music_bus: int = AudioServer.get_bus_index(&"Music")
+				var original_bus_volume: float = AudioServer.get_bus_volume_db(music_bus)
+				AudioServer.set_bus_volume_db(music_bus, -12.0)
+				_check_float("escort inherits custom Music bus volume", AudioServer.get_bus_volume_db(music_bus), -12.0, 0.0001)
+				AudioServer.set_bus_volume_db(music_bus, original_bus_volume)
+				var original_bus_mute: bool = AudioServer.is_bus_mute(music_bus)
+				AudioServer.set_bus_mute(music_bus, true)
+				_check_bool("escort respects Music mute", AudioServer.is_bus_mute(music_bus), true)
+				AudioServer.set_bus_mute(music_bus, original_bus_mute)
+				paused = true
+				_check_bool("escort player remains active while paused", escort.can_process(), true)
+				paused = false
+				round_controller._complete_result_presentation()
+				music._process(0.35)
+				_check_bool("escort fades into existing defeat cue", round_controller.phase == RoundController.Phase.FINISHED and not escort.playing, true)
+				app.restart_round()
+				await process_frame
+				_check_bool("restart leaves no capture voices playing", not escort.playing and not accent.playing, true)
+			else:
+				app.restart_round()
+				await process_frame
+				_check_bool("restart during escort clears both capture voices", not escort.playing and not accent.playing, true)
+		app.queue_free()
+		await process_frame
+
+
+func _test_audio_result_lifecycle() -> void:
+	var app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(app)
+	root.add_child(app)
+	await process_frame
+	var audio: AudioController = app._audio
+	audio.unlock_playback()
+	audio.set_settings(true, true)
+	var music: AdaptiveMusic = audio._music
+	music.set_process(false)
+	var transport: AudioStreamPlayback = music.get_stream_playback()
+	_check_bool("Main Menu starts the persistent music transport", music.playing and transport != null, true)
+	var menu: MainMenu = app._current_menu
+	(menu.get_node("MenuContent/HallButton") as Button).pressed.emit()
+	_check_bool("Main Menu Hall opens without changing music context", (menu.get_node("HallDialog") as HallDialog).visible and music.get_stream_playback() == transport, true)
+	(menu.get_node("HallDialog") as HallDialog).close_requested.emit()
+	_check_bool("closing Main Menu Hall preserves its music", music.playing and music.get_stream_playback() == transport, true)
+	app.start_round()
+	await process_frame
+	_check_bool("Main Menu to Gameplay reuses the same music transport", music.playing and music.get_stream_playback() == transport, true)
+	var outcomes: Array[RoundResult.Outcome] = [
+		RoundResult.Outcome.AI_WINS,
+		RoundResult.Outcome.SECRET_WIN,
+		RoundResult.Outcome.PERFECT_WIN,
+		RoundResult.Outcome.AGENT_CAPTURED,
+		RoundResult.Outcome.EMERGENCY_CONTAINMENT,
+		RoundResult.Outcome.SESSION_EXPIRED,
+	]
+	var result_music: AudioStreamPlayer = music.get_node_or_null("ResultMusic") as AudioStreamPlayer
+	for index: int in outcomes.size():
+		var outcome: RoundResult.Outcome = outcomes[index]
+		var round_controller: RoundController = app._current_round
+		if index == 0:
+			audio.set_settings(true, false)
+		if outcome in [RoundResult.Outcome.SECRET_WIN, RoundResult.Outcome.PERFECT_WIN]:
+			round_controller.final_hunt_started.emit(25.0)
+			music._process(AdaptiveMusic.PANIC_SECONDS)
+		round_controller._finish_round(outcome)
+		if outcome == RoundResult.Outcome.AGENT_CAPTURED:
+			var escort: AudioStreamPlayer = music.get_node("EscortMusic") as AudioStreamPlayer
+			_check_bool("capture outcome keeps Escort playing through Resolving", round_controller.phase == RoundController.Phase.RESOLVING and escort.playing, true)
+			music._process(AdaptiveMusic.CAPTURE_SECONDS)
+			round_controller._complete_result_presentation()
+		_check_bool("result reserves its music voice while the jingle introduces it", result_music != null and music._result_active and not result_music.playing, true)
+		if result_music == null:
+			break
+		var victory: bool = outcome in [RoundResult.Outcome.AI_WINS, RoundResult.Outcome.SECRET_WIN, RoundResult.Outcome.PERFECT_WIN]
+		var expected_loop: AudioStreamOggVorbis = AdaptiveMusic.VICTORY_LOOP if victory else AdaptiveMusic.DEFEAT_LOOP
+		_check_bool("each outcome selects its looping result music", result_music.stream == expected_loop and expected_loop.loop and is_equal_approx(expected_loop.get_length(), 24.0), true)
+		_check_bool("result loop uses the Music bus and survives pause", result_music.bus == &"Music" and result_music.can_process(), true)
+		var result_cue: AudioStreamWAV = audio._cues[AudioController.Cue.WIN if victory else AudioController.Cue.LOSS]
+		var result_transition: float = AdaptiveMusic.CAPTURE_END_SECONDS if outcome == RoundResult.Outcome.AGENT_CAPTURED else AdaptiveMusic.RESULT_SECONDS
+		var intro_duration: float = result_cue.get_length() if audio.settings.sfx_enabled else 0.0
+		music._process(maxf(intro_duration, 0.01))
+		_check_bool(
+			"result loop starts after its cue, or immediately when SFX are disabled",
+			result_music.playing,
+			true
+		)
+		if index == 0:
+			audio.set_settings(true, true)
+		music._process(result_transition / 2.0)
+		_check_bool("result transition has no silent midpoint", result_music.volume_db > -20.0 or music._gains.x > 0.0 or music._gains.y > 0.0 or music._gains.z > 0.0 or (music.get_node("EscortMusic") as AudioStreamPlayer).playing, true)
+		music._process(result_transition / 2.0)
+		result_music.seek(result_cue.get_length() + 0.1)
+		_check_bool("result music loops beyond the original one-shot cue", result_music.playing and expected_loop.get_length() > result_cue.get_length(), true)
+		if outcome == RoundResult.Outcome.AI_WINS:
+			result_music.seek(4.0)
+			var position_before_duplicate: float = result_music.get_playback_position()
+			audio._on_round_finished(round_controller.round_result)
+			_check_bool("duplicate completion does not restart the result loop", result_music.playing and result_music.stream == expected_loop and result_music.get_playback_position() >= position_before_duplicate, true)
+			var was_paused: bool = paused
+			paused = true
+			var result_processes_while_paused: bool = result_music.can_process()
+			paused = was_paused
+			_check_bool("result voice continues processing while paused", result_processes_while_paused, true)
+		var result_screen: ResultScreen = round_controller.get_node("Interface/ResultScreen") as ResultScreen
+		if victory:
+			var score_dialog: HallDialog = result_screen.get_node("ScoreDialog") as HallDialog
+			_check_bool("victory Hall/name-entry overlay is open", score_dialog.visible, true)
+			if outcome == RoundResult.Outcome.AI_WINS:
+				score_dialog.save_requested.emit("JUNIE")
+				var victory_hall: HallDialog = HallDialog.new()
+				victory_hall.name = "VictoryHallOverlay"
+				result_screen.add_child(victory_hall)
+				victory_hall.close_requested.connect(victory_hall.hide)
+				victory_hall.show_hall(app.hall)
+				_check_bool("victory Hall of Chaos overlay keeps victory music", victory_hall.visible and result_music.playing, true)
+				victory_hall.close_requested.emit()
+				_check_bool("closing victory Hall overlay keeps victory music", not victory_hall.visible and result_music.playing, true)
+			else:
+				score_dialog.close_requested.emit()
+			_check_bool("saving or skipping name entry preserves victory music", not score_dialog.visible and result_music.playing, true)
+		elif outcome == RoundResult.Outcome.EMERGENCY_CONTAINMENT:
+			var hint_button: Button = result_screen.get_node("CenterPanel/Contents/Actions/HintButton") as Button
+			hint_button.pressed.emit()
+			_check_bool("Defeat Hint opens without interrupting result music", result_screen.is_hint_open() and result_music.playing, true)
+			(result_screen.get_node("HintModal/CenterPanel/Contents/Actions/GotItButton") as Button).pressed.emit()
+			_check_bool("closing Defeat Hint preserves result music", not result_screen.is_hint_open() and result_music.playing, true)
+		if outcome == RoundResult.Outcome.AI_WINS:
+			var music_bus: int = AudioServer.get_bus_index(&"Music")
+			var prior_volume: float = AudioServer.get_bus_volume_db(music_bus)
+			AudioServer.set_bus_volume_db(music_bus, -9.0)
+			audio.set_settings(false, true)
+			_check_bool("result music obeys mute while preserving bus volume", AudioServer.is_bus_mute(music_bus) and is_equal_approx(AudioServer.get_bus_volume_db(music_bus), -9.0) and result_music.playing, true)
+			audio.set_settings(true, true)
+			AudioServer.set_bus_volume_db(music_bus, prior_volume)
+		_check_bool("result voice count remains fixed across repeated screens", music.get_child_count() == 3, true)
+		if index == 2:
+			app.return_to_main_menu()
+			await process_frame
+			music._process(AdaptiveMusic.STAGE_SECONDS)
+			_check_bool("Victory to Main Menu crossfades without replacing transport", not result_music.playing and music.playing and _score_gains(music._score).is_equal_approx(AdaptiveMusic.MISCHIEF) and music.get_stream_playback() == transport, true)
+			menu = app._current_menu
+			(menu.get_node("MenuContent/HallButton") as Button).pressed.emit()
+			(menu.get_node("HallDialog") as HallDialog).close_requested.emit()
+			_check_bool("Main Menu Hall close preserves menu music", music.playing and music.get_stream_playback() == transport, true)
+			app.start_round()
+			await process_frame
+		elif index < outcomes.size() - 1:
+			app.restart_round()
+			await process_frame
+			music._process(AdaptiveMusic.STAGE_SECONDS)
+			_check_bool("restart fades result music into the initial gameplay mix", not result_music.playing and _score_gains(music._score).is_equal_approx(AdaptiveMusic.MISCHIEF) and music.get_stream_playback() == transport, true)
+	if result_music != null and app._current_round != null:
+		app.return_to_main_menu()
+		await process_frame
+		music._process(AdaptiveMusic.STAGE_SECONDS)
+		_check_bool("Defeat to Main Menu returns to menu music", not result_music.playing and music.playing and _score_gains(music._score).is_equal_approx(AdaptiveMusic.MISCHIEF), true)
 	app.queue_free()
 	await process_frame
 

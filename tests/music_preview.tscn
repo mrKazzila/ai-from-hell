@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/music_preview.gd" id="1"]
+
+[node name="MusicPreview" type="Label"]
+script = ExtResource("1")
+text = "Quiet Intrusion — press 1, 2 or 3 to audition a stage.\n1: Mischief   2: Suspicion   3: Panic   0: Round ending"
