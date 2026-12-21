@@ -29,9 +29,9 @@ The house has **eight different sabotages**. The Developer reacts to what he see
 
 | | |
 | :---: | :---: |
-| <img src="docs/media/gameplay-overview.webp" alt="The blue AI crosses a living room while the HUD shows sabotage progress and Developer anger" width="440"><br>**Explore the smart home** | <img src="docs/media/sabotage-television.webp" alt="The AI stands beside a sabotaged television showing a Ghost TV visual effect" width="440"><br>**Make the devices misbehave** |
-| <img src="docs/media/mimic-router.webp" alt="The AI hides inside a router with Mimic while the Developer stands nearby" width="440"><br>**Hide with Mimic** | <img src="docs/media/developer-coffee-break.webp" alt="The Developer takes a coffee break in the kitchen and thinks Decaf is a typo" width="440"><br>**Watch the Developer's routine** |
-| <img src="docs/media/final-hunt.webp" alt="The Final Hunt begins with a full anger meter and the Developer in Berserk mode" width="440"><br>**Survive the Final Hunt** | <img src="docs/media/regular-victory.webp" alt="The regular AI WINS result screen shows the AI back in its Sandbox beside an angry Developer" width="440"><br>**Get back home in time** |
+| <img src="docs/media/gameplay-overview.webp" alt="Pixel art smart home with the blue AI in the living room and the Developer nearby" width="440"><br>**Explore the smart home** | <img src="docs/media/sabotage-television.webp" alt="Pixel art gameplay showing the AI sabotaging a device in the smart home" width="440"><br>**Make the devices misbehave** |
+| <img src="docs/media/mimic-router.webp" alt="Pixel art gameplay showing the AI hiding inside a device with Mimic" width="440"><br>**Hide with Mimic** | <img src="docs/media/developer-coffee-break.webp" alt="Pixel art gameplay showing the Developer taking a break" width="440"><br>**Watch the Developer's routine** |
+| <img src="docs/media/final-hunt.webp" alt="Pixel art gameplay during the Final Hunt with the Developer in Berserk mode" width="440"><br>**Survive the Final Hunt** | <img src="docs/media/regular-victory.webp" alt="The AI WINS result screen after the AI returns to its Sandbox" width="440"><br>**Get back home in time** |
 
 ## Controls
 
