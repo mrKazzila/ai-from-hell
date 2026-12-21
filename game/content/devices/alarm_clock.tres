@@ -8,6 +8,7 @@
 script = ExtResource("1_definition")
 repair_duration_seconds = 1.0
 device_id = &"alarm_clock"
+sabotage_cooldown_seconds = 0.4
 display_name = "Alarm Clock"
 interaction_prompt = "[E] Interact with Alarm Clock"
 supports_mimic = true

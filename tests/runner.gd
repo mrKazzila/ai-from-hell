@@ -34,7 +34,12 @@ func _initialize() -> void:
 	call_deferred("_run_tests")
 
 
+var _test_storage: String
+
+
 func _run_tests() -> void:
+	_test_storage = OS.get_temp_dir().path_join("ai-from-hell-runner-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
+	DirAccess.make_dir_recursive_absolute(_test_storage)
 	# Exercise initial navigation synchronization before other rounds populate the map.
 	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
 	await _run_test("Developer search polish deterministic regression", Callable(self, "_test_developer_search_polish"))
@@ -162,7 +167,9 @@ func _run_tests() -> void:
 	await _run_test("sandbox spawn points fit the agent", Callable(self, "_test_spawn_points_fit_agent"))
 
 	_release_input_actions()
-	DirAccess.remove_absolute("user://m4_audio_test.cfg")
+	for file: String in DirAccess.get_files_at(_test_storage):
+		DirAccess.remove_absolute(_test_storage.path_join(file))
+	DirAccess.remove_absolute(_test_storage)
 	_player_input.queue_free()
 	print("RESULT | tests=%d | checks=%d | failures=%d" % [_tests_run, _checks_run, _failures])
 	quit(0 if _failures == 0 and _tests_run > 0 else 1)
@@ -2950,14 +2957,8 @@ func _test_sabotage_cooldown() -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var hud: RoundHUD = round.get_node("Interface/HUD") as RoundHUD
-	var balance: GameBalance = (round.get_node("House") as House).balance
 	_configure_stationary_developer(developer)
-	var expected_random: RandomNumberGenerator = RandomNumberGenerator.new()
-	expected_random.seed = 731
-	round.sabotage_random.seed = 731
-	var expected: float = expected_random.randf_range(balance.sabotage_cooldown_min_seconds, balance.sabotage_cooldown_max_seconds)
-	_check_float("initial minimum is 3 seconds", balance.sabotage_cooldown_min_seconds, 3.0, 0.001)
-	_check_float("initial maximum is 10 seconds", balance.sabotage_cooldown_max_seconds, 10.0, 0.001)
+	var expected: float = 2.0
 	Input.action_press(&"interact")
 	_check_bool("first action starts without cooldown", round.request_interaction(), true)
 	round.advance_gameplay(0.1)
@@ -2968,10 +2969,9 @@ func _test_sabotage_cooldown() -> void:
 	round.request_interaction()
 	round.advance_gameplay(0.5)
 	_check_bool("successful ordinary action is recorded", device.get_completed_sabotage_count() == 1, true)
-	_check_float("duration is sampled once from seeded RNG", round.sabotage_cooldown_remaining, expected, 0.001)
-	_check_bool("sample stays within configured bounds", expected >= 3.0 and expected <= 10.0, true)
+	_check_float("duration comes from the sabotaged device", round.sabotage_cooldown_remaining, expected, 0.001)
 	_check_bool("direct second request is blocked", round.request_interaction(), false)
-	_check_float("blocked request does not reroll", round.sabotage_cooldown_duration, expected, 0.001)
+	_check_float("blocked request does not change duration", round.sabotage_cooldown_duration, expected, 0.001)
 	_check_bool("HUD replaces hold prompt", "HACK COOLDOWN" in (hud.get_node("Context/Contents/Columns/Actions/InteractionPrompt") as Label).text, true)
 	_check_bool("lock and compact bar are visible", (hud.get_node("Context/Contents/Columns/Actions/InteractionPrompt/CooldownLock") as Control).visible and (hud.get_node("Context/Contents/Columns/Actions/CooldownProgress") as Control).visible, true)
 	_configure_stationary_developer(developer)
@@ -3014,8 +3014,7 @@ func _test_sabotage_cooldown() -> void:
 	Input.action_press(&"interact")
 	round.advance_gameplay(0.5)
 	_check_bool("fresh press completes second action", device.get_completed_sabotage_count() == 2, true)
-	_check_bool("second successful sabotage starts new bounded cooldown", round.sabotage_cooldown_remaining >= 3.0 and round.sabotage_cooldown_remaining <= 10.0, true)
-	_check_float("second sample consumes next RNG value only", round.sabotage_cooldown_duration, expected_random.randf_range(3.0, 10.0), 0.001)
+	_check_float("second successful sabotage has identical duration", round.sabotage_cooldown_duration, expected, 0.001)
 	_check_bool("Final Hunt starts as before", round.phase == RoundController.Phase.FINAL_HUNT and round.get_anger() == 100, true)
 	_check_float("Final Hunt budget unchanged", round.round_clock.final_hunt_seconds_remaining, 25.0, 0.001)
 	_configure_stationary_developer(developer)
@@ -3023,12 +3022,17 @@ func _test_sabotage_cooldown() -> void:
 	agent.global_position = router.global_position
 	await _wait_physics_frames(2)
 	var before_secret: float = round.sabotage_cooldown_remaining
-	var rng_state: int = round.sabotage_random.state
 	_check_bool("Router Secret can start during cooldown", round.request_interaction(), true)
 	round.advance_gameplay(1.5)
 	_check_bool("Router Secret completes normally", round.anger_meter.secret_completed and round.get_anger() == 115, true)
 	_check_float("secret does not reset cooldown", round.sabotage_cooldown_remaining, before_secret - 1.5, 0.001)
-	_check_bool("secret does not sample RNG", round.sabotage_random.state == rng_state, true)
+	round.advance_gameplay(round.sabotage_cooldown_remaining)
+	var final_hunt_device: Device = round.get_node("House/InteractionTargets/Server") as Device
+	agent.global_position = final_hunt_device.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Final Hunt still allows regular sabotage after cooldown", round.request_interaction(), true)
+	round._advance_sabotage(final_hunt_device.get_next_sabotage().duration)
+	_check_float("Final Hunt regular sabotage starts device cooldown", round.sabotage_cooldown_remaining, 3.2, 0.001)
 	# Record remaining catalog flags to isolate the unchanged victory rules.
 	for target: Device in (round.get_node("House") as House).get_devices():
 		if round._get_completed_sabotage_count() >= 8:
@@ -3062,7 +3066,7 @@ func _test_sabotage_cooldown_restart() -> void:
 	await process_frame
 	_check_bool("Restart replaces round", app._current_round != old, true)
 	_check_float("Restart clears cooldown", app._current_round.sabotage_cooldown_remaining, 0.0, 0.001)
-	_check_float("Restart clears sampled duration", app._current_round.sabotage_cooldown_duration, 0.0, 0.001)
+	_check_float("Restart clears duration", app._current_round.sabotage_cooldown_duration, 0.0, 0.001)
 	(app.get_node("AudioController") as AudioController)._music.stop()
 	app.queue_free()
 	await process_frame
@@ -3070,32 +3074,51 @@ func _test_sabotage_cooldown_restart() -> void:
 
 
 func _test_sabotage_cooldown_configuration() -> void:
-	for bounds: Vector2 in [Vector2(3.0, 3.0), Vector2(10.0, 10.0), Vector2(1.25, 2.75)]:
+	var expected: Dictionary = {
+		&"smart_light": 0.2, &"alarm_clock": 0.4, &"smart_speaker": 0.6,
+		&"television": 1.0, &"coffee_machine": 1.2, &"robot_vacuum": 1.7,
+		&"work_pc": 2.2, &"server": 3.2, &"router": 0.0,
+	}
+	for id: StringName in expected:
 		_release_input_actions()
 		var round: RoundController = ROUND_SCENE.instantiate() as RoundController
-		var device: Device = await _prepare_round_at_device(round)
-		var house: House = round.get_node("House") as House
-		house.balance = house.balance.duplicate(true) as GameBalance
-		house.balance.sabotage_cooldown_min_seconds = bounds.x
-		house.balance.sabotage_cooldown_max_seconds = bounds.y
-		round.sabotage_random.seed = 123
-		Input.action_press(&"interact")
-		round.request_interaction()
-		round._advance_sabotage(0.5)
-		_check_bool("configured bounds constrain successful sample", round.sabotage_cooldown_remaining >= bounds.x and round.sabotage_cooldown_remaining <= bounds.y, true)
-		_check_bool("successful action recorded for configured range", device.get_completed_sabotage_count() == 1, true)
+		await _prepare_round_at_device(round, false)
+		var device: Device
+		for candidate: Device in (round.get_node("House") as House).get_devices():
+			if candidate.target_id == id:
+				device = candidate
+				break
+		_check_bool("%s exists in catalog" % id, device != null, true)
+		if device != null:
+			_check_float("%s resource cooldown" % id, device.definition.sabotage_cooldown_seconds, expected[id], 0.00001)
+			if id != &"router":
+				var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+				agent.global_position = device.global_position
+				await _wait_physics_frames(2)
+				Input.action_press(&"interact")
+				_check_bool("%s starts sabotage" % id, round._begin_sabotage(device), true)
+				round._advance_sabotage(device.get_next_sabotage().duration)
+				_check_float("%s successful sabotage cooldown" % id, round.sabotage_cooldown_remaining, expected[id], 0.00001)
+				if id == &"smart_light":
+					var next: Device = round.get_node("House/InteractionTargets/WorkPC") as Device
+					agent.global_position = next.global_position
+					await _wait_physics_frames(2)
+					round._sync_hud()
+					var hud: RoundHUD = round.get_node("Interface/HUD") as RoundHUD
+					_check_bool("0.2s does not flash a passive bar", not (hud.get_node("Context/Contents/Columns/Actions/CooldownProgress") as Control).visible, true)
+					_check_bool("0.2s lock still blocks a fresh attempt", round.request_interaction(), false)
+					round._sync_hud()
+					_check_bool("blocked feedback shows 0.2s", "0.2s" in hud._interaction_prompt.text, true)
 		await _round_cleanup(round)
 	_release_input_actions()
 	var rejected_round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var target: Device = await _prepare_round_at_device(rejected_round)
 	Input.action_press(&"interact")
 	rejected_round.request_interaction()
-	var random_state: int = rejected_round.sabotage_random.state
 	# Invalidate availability between start and completion.
 	target.complete_sabotage(target.get_next_sabotage().action_id)
 	rejected_round._advance_sabotage(0.5)
 	_check_float("unsuccessful interaction does not start cooldown", rejected_round.sabotage_cooldown_remaining, 0.0, 0.001)
-	_check_bool("unsuccessful interaction does not sample RNG", rejected_round.sabotage_random.state == random_state, true)
 	_check_bool("unsuccessful interaction awards no anger", rejected_round.get_anger() == 0, true)
 	_release_input_actions()
 	await _round_cleanup(rejected_round)
@@ -4396,9 +4419,16 @@ func _test_result_screen_and_restart() -> void:
 				await _finish_captured_round(round)
 				result_screen = round.get_node_or_null("Interface/ResultScreen") as Control
 
-	Input.action_press(&"restart")
+	var restart_key: InputEventKey = InputEventKey.new()
+	restart_key.keycode = KEY_R
+	restart_key.physical_keycode = KEY_R
+	restart_key.pressed = true
+	Input.parse_input_event(restart_key)
 	await process_frame
-	Input.action_release(&"restart")
+	var restart_release: InputEventKey = restart_key.duplicate() as InputEventKey
+	restart_release.pressed = false
+	Input.parse_input_event(restart_release)
+	await process_frame
 	await process_frame
 	_check_bool("R replaces the finished Round through App", screen_container.get_child_count() == 1 and screen_container.get_child(0) != round, true)
 	if screen_container.get_child_count() == 1 and screen_container.get_child(0) != round:
@@ -5373,12 +5403,14 @@ func _report_check(check_name: String, passed: bool, actual: String, expected: S
 		_failures += 1
 
 func _isolate_app_audio(app: App) -> void:
-	DirAccess.remove_absolute("user://m4_audio_test.cfg")
-	(app.get_node("AudioController") as AudioController).settings = AudioSettingsStore.new("user://m4_audio_test.cfg")
+	var path: String = _test_storage.path_join("hall_runner_%d.json" % app.get_instance_id())
+	app.hall = HallOfChaos.new(HallStore.new(path))
+	DirAccess.remove_absolute(_test_storage.path_join("m4_audio_test.cfg"))
+	(app.get_node("AudioController") as AudioController).settings = AudioSettingsStore.new(_test_storage.path_join("m4_audio_test.cfg"))
 
 
 func _test_audio_settings_store() -> void:
-	var path: String = "user://m4_audio_store_test.cfg"
+	var path: String = _test_storage.path_join("m4_audio_store_test.cfg")
 	DirAccess.remove_absolute(path)
 	var store: AudioSettingsStore = AudioSettingsStore.new(path)
 	_check_bool("missing audio config uses both enabled defaults", store.load_settings() == ERR_FILE_NOT_FOUND and store.music_enabled and store.sfx_enabled, true)
@@ -5393,7 +5425,7 @@ func _test_audio_settings_store() -> void:
 	invalid.save(path)
 	store.load_settings()
 	_check_bool("wrong config types fall back independently", store.music_enabled and not store.sfx_enabled, true)
-	var unavailable: AudioSettingsStore = AudioSettingsStore.new("user://missing_m4_audio_directory/settings.cfg")
+	var unavailable: AudioSettingsStore = AudioSettingsStore.new(_test_storage.path_join("missing_m4_audio_directory/settings.cfg"))
 	_check_bool("failed write keeps settings in memory", unavailable.set_settings(false, true) != OK and not unavailable.music_enabled and unavailable.sfx_enabled, true)
 	DirAccess.remove_absolute(path)
 
@@ -5462,7 +5494,7 @@ func _test_audio_lifecycle() -> void:
 	app.queue_free()
 	await process_frame
 	app = APP_SCENE.instantiate() as App
-	(app.get_node("AudioController") as AudioController).settings = AudioSettingsStore.new("user://m4_audio_test.cfg")
+	(app.get_node("AudioController") as AudioController).settings = AudioSettingsStore.new(_test_storage.path_join("m4_audio_test.cfg"))
 	root.add_child(app)
 	await process_frame
 	_check_bool("new App reloads persisted settings", app.music_enabled and not app.sound_effects_enabled, true)
@@ -5618,6 +5650,9 @@ func _test_m5_outcome_reset() -> void:
 			var result_elapsed: float = old_round.round_clock.elapsed_seconds
 			old_round.advance_gameplay(1.0)
 			_check_float("result keeps final elapsed time frozen", old_round.round_clock.elapsed_seconds, result_elapsed, 0.001)
+			var score_dialog: HallDialog = old_round.get_node("Interface/ResultScreen/ScoreDialog") as HallDialog
+			if score_dialog.visible:
+				(score_dialog.find_child("SkipScore", true, false) as Button).pressed.emit()
 			if through_menu:
 				(old_round.get_node("Interface/ResultScreen/CenterPanel/Contents/Actions/MainMenuButton") as Button).pressed.emit()
 				await process_frame

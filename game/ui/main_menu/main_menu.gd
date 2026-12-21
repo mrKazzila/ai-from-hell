@@ -4,6 +4,10 @@ class_name MainMenu
 signal play_requested
 signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
+var hall: HallOfChaos
+var _hall_dialog: HallDialog
+
+@onready var _hall_button: Button = $MenuContent/HallButton
 @onready var _menu_content: Control = $MenuContent
 @onready var _play_button: Button = $MenuContent/PlayButton
 @onready var _help_button: Button = $MenuContent/HelpButton
@@ -16,6 +20,12 @@ signal audio_settings_changed(music_enabled: bool, sound_effects_enabled: bool)
 
 func _ready() -> void:
 	MicroTransition.install(self, _menu_content, false)
+	_hall_button.icon = HallDialog.TROPHY
+	_hall_dialog = HallDialog.new()
+	_hall_dialog.name = "HallDialog"
+	add_child(_hall_dialog)
+	_hall_button.pressed.connect(_on_hall_pressed)
+	_hall_dialog.close_requested.connect(func() -> void: _close_modal(_hall_dialog, _hall_button))
 	_play_button.pressed.connect(_on_play_pressed)
 	_help_button.pressed.connect(_on_help_pressed)
 	_credits_button.pressed.connect(_on_credits_pressed)
@@ -31,7 +41,8 @@ func set_audio_settings(music_is_enabled: bool, effects_are_enabled: bool) -> vo
 
 
 func _on_play_pressed() -> void:
-	play_requested.emit()
+	if not _play_button.disabled:
+		play_requested.emit()
 
 
 func _on_help_pressed() -> void:
@@ -49,8 +60,13 @@ func _on_audio_pressed() -> void:
 	_audio_settings.grab_initial_focus()
 
 
+func _on_hall_pressed() -> void:
+	_open_modal(_hall_dialog)
+	_hall_dialog.show_hall(hall)
+
+
 func _open_modal(modal: Control) -> void:
-	for button: Button in [_play_button, _help_button, _credits_button, _audio_button]:
+	for button: Button in [_play_button, _help_button, _credits_button, _audio_button, _hall_button]:
 		button.disabled = true
 	modal.show()
 
@@ -69,7 +85,7 @@ func _on_audio_settings_closed() -> void:
 
 func _close_modal(modal: Control, return_focus: Button) -> void:
 	modal.hide()
-	for button: Button in [_play_button, _help_button, _credits_button, _audio_button]:
+	for button: Button in [_play_button, _help_button, _credits_button, _audio_button, _hall_button]:
 		button.disabled = false
 	return_focus.grab_focus()
 

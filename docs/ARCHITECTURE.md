@@ -376,7 +376,7 @@ Game rules use numeric counters advanced by a controlled `delta` in the physics 
 | Sandbox stay / reentry | Sandbox | 30 s / 10 s |
 | Mimic stay / reentry | MimicSlot | 15 s (5 s in Berserk) / 3 s |
 | Sabotage progress | AIAgent.current_action | From SabotageAction |
-| Global regular sabotage cooldown | RoundController | One RNG sample per successful ordinary action, GameBalance.sabotage_cooldown_min_seconds / sabotage_cooldown_max_seconds (3–10 s) |
+| Global regular sabotage cooldown | RoundController | Completed ordinary device’s DeviceDefinition.sabotage_cooldown_seconds |
 | Detection / inspection / patrol | Perception / DeveloperBrain | From DifficultyProfile |
 | Repeating malfunction signal | Developer, separate counter per source | GameBalance.malfunction_noise_interval_seconds, 4 s |
 
@@ -531,3 +531,7 @@ Use the official Godot documentation for the selected engine version.
 - [Pausing games and process mode](https://docs.godotengine.org/en/stable/tutorials/scripting/pausing_games.html)
 - [Exporting for the Web (Godot 4.5)](https://docs.godotengine.org/en/4.5/tutorials/export/exporting_for_web.html)
 - [ConfigFile](https://docs.godotengine.org/en/stable/classes/class_configfile.html)
+
+## Local event data
+
+App owns HallOfChaos across menu and round replacement. RoundController emits the recorded RoundResult before result presentation, including capture presentation. HallOfChaos counts completed outcomes and ranks eligible submissions using rounded active gameplay time. A submission expires on skip or round replacement. HallStore writes bounded JSON primitives separately from audio settings and preserves unknown schemas. The Hall and submission dialog display snapshots of app-owned data.
