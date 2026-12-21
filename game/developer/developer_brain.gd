@@ -53,6 +53,7 @@ var _event_sequence: int = 0
 var _has_suspended_behavior: bool = false
 var _suspended_state: State = State.WORK
 var _suspended_target_position: Vector2
+var _suspended_returning_to_work: bool = false
 
 
 func start(
@@ -90,6 +91,7 @@ func start(
 	_pending_events.clear()
 	_event_sequence = 0
 	_has_suspended_behavior = false
+	_suspended_returning_to_work = false
 	state = State.WORK
 	current_target_position = work_position
 
@@ -156,6 +158,7 @@ func submit_event(
 	if event == null:
 		event = InvestigationEvent.new()
 		event.discovered_at = _active_time
+		event.discovery_sequence = assigned_sequence
 		event.kind = kind
 		event.source_id = source_id
 		if _current_event == null and state != State.CHASE:
@@ -164,6 +167,7 @@ func submit_event(
 	event.notice_strength = maxf(event.notice_strength, notice_strength)
 	event.severity = maxf(event.severity, severity)
 	event.source_position = source_position
+	event.last_updated_at = _active_time
 	event.sequence = assigned_sequence
 	if event == _current_event and state == State.INVESTIGATE:
 		current_target_position = source_position
@@ -497,10 +501,10 @@ func _outranks(first: InvestigationEvent, second: InvestigationEvent) -> bool:
 	if first_overdue:
 		if first.discovered_at != second.discovered_at:
 			return first.discovered_at < second.discovered_at
-		return first.sequence < second.sequence
+		return first.discovery_sequence < second.discovery_sequence
 	if not is_equal_approx(_event_score(first), _event_score(second)):
 		return _event_score(first) > _event_score(second)
-	return first.sequence < second.sequence
+	return first.discovery_sequence < second.discovery_sequence
 
 
 func _reconsider_event() -> void:
@@ -543,9 +547,10 @@ func _activate_next_event() -> void:
 		if best_index < 0 or _outranks(_pending_events[index], _pending_events[best_index]):
 			best_index = index
 	if best_index < 0:
-		if _has_suspended_behavior:
+		if _has_suspended_behavior or state == State.INVESTIGATE or state == State.INSPECT or state == State.REPAIR:
 			_restore_behavior()
 		return
+	_remember_behavior()
 	_decision_started = _active_time
 	search_at_target = false
 	search_remaining = 0.0
@@ -568,28 +573,48 @@ func _remember_behavior() -> void:
 		return
 	_suspended_state = state
 	_suspended_target_position = current_target_position
+	_suspended_returning_to_work = _returning_to_work
 	_has_suspended_behavior = true
 
 
 func _restore_behavior() -> void:
 	if not _has_suspended_behavior:
-		state = State.WORK
+		if _difficulty_profile != null and _difficulty_profile.is_berserk() and not _patrol_points.is_empty():
+			_start_patrol()
+			return
+		state = State.PATROL
+		_returning_to_work = true
 		current_target_position = _work_position
 		return
 
 	var resume_state: State = _suspended_state
 	var resume_target: Vector2 = _suspended_target_position
+	var resume_returning_to_work: bool = _suspended_returning_to_work
 	_has_suspended_behavior = false
+	_suspended_returning_to_work = false
 	if _difficulty_profile != null and _difficulty_profile.is_berserk() and not _patrol_points.is_empty():
-		if resume_state != State.PATROL or _returning_to_work:
+		if resume_state != State.PATROL or resume_returning_to_work:
 			_start_patrol()
 			return
+		if _patrol_index < _patrol_points.size() and _patrol_points[_patrol_index] == resume_target:
+			state = State.PATROL
+			_returning_to_work = false
+			current_target_position = resume_target
+			return
+		_start_patrol()
+		return
+	if resume_state == State.PATROL and resume_returning_to_work:
+		state = State.PATROL
+		_returning_to_work = true
+		current_target_position = _work_position
+		return
+	if (
+		resume_state == State.PATROL
+		and _patrol_index < _patrol_points.size()
+		and _patrol_points[_patrol_index] == resume_target
+	):
 		state = State.PATROL
 		_returning_to_work = false
-		current_target_position = _patrol_points[_patrol_index]
-		return
-	if resume_state == State.PATROL:
-		state = State.PATROL
 		current_target_position = resume_target
 		return
 	state = State.PATROL
@@ -642,9 +667,17 @@ func _start_patrol() -> void:
 		_patrol_points.reverse()
 	_search_cycle += 1
 	if _has_last_patrol_point and _patrol_points.size() > 1 and _patrol_points[0] == _last_patrol_point:
-		var swap_index: int = _patrol_random.randi_range(1, _patrol_points.size() - 1)
-		_patrol_points[0] = _patrol_points[swap_index]
-		_patrol_points[swap_index] = _last_patrol_point
+		var alternative_indices: Array[int] = []
+		for index: int in range(1, _patrol_points.size()):
+			if _patrol_points[index] != _last_patrol_point:
+				alternative_indices.append(index)
+		if not alternative_indices.is_empty():
+			var swap_index: int = alternative_indices[
+				_patrol_random.randi_range(0, alternative_indices.size() - 1)
+			]
+			var first_point: Vector2 = _patrol_points[0]
+			_patrol_points[0] = _patrol_points[swap_index]
+			_patrol_points[swap_index] = first_point
 	if _patrol_points == _previous_route and _patrol_points.size() > 2:
 		var point: Vector2 = _patrol_points[1]
 		_patrol_points[1] = _patrol_points[2]

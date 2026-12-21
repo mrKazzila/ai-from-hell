@@ -11,6 +11,12 @@ const ALERT_FRAME_X: float = 96.0
 const ALERT_WALK_FRAME_X: float = 160.0
 const WALK_FRAME_X: float = 64.0
 const IDLE_FRAME_X: float = 32.0
+const REACTION_WINDOW_SECONDS: Dictionary = {
+	DifficultyProfile.Tier.CALM: 1.2,
+	DifficultyProfile.Tier.ANNOYED: 0.9,
+	DifficultyProfile.Tier.SUSPICIOUS: 0.6,
+	DifficultyProfile.Tier.FURIOUS: 0.35,
+}
 
 enum NavigationStatus { MOVING, REACHED, UNREACHABLE, UNAVAILABLE }
 
@@ -38,6 +44,8 @@ var _observed_damage_revisions: Dictionary[StringName, int] = {}
 var _malfunction_noise_elapsed: Dictionary[StringName, float] = {}
 var difficulty_profile: DifficultyProfile
 var _visual_animation_elapsed_seconds: float = 0.0
+var _reaction_encounter_active: bool = false
+var _reaction_window_remaining_seconds: float = 0.0
 
 
 func _ready() -> void:
@@ -73,6 +81,8 @@ func start_at(
 	_observed_damage_revisions.clear()
 	_malfunction_noise_elapsed.clear()
 	_emotions.reset()
+	_reaction_encounter_active = false
+	_reaction_window_remaining_seconds = 0.0
 	_game_balance = game_balance
 	brain.base_move_speed = game_balance.agent_speed
 	_devices_by_id.clear()
@@ -100,6 +110,8 @@ func set_difficulty_profile(profile: DifficultyProfile) -> void:
 	brain.set_profile(profile)
 	_perception.difficulty_profile = profile
 	_emotions.set_tier(profile.tier)
+	if profile.is_berserk():
+		_end_reaction_encounter()
 	_has_navigation_target = false
 
 
@@ -124,6 +136,7 @@ func report_noise(
 
 
 func advance_step(delta: float, target: AIAgent) -> bool:
+	_advance_reaction_encounter(delta, target)
 	brain.observer_position = global_position
 	if brain.search_at_target and brain.is_searching():
 		facing_direction = brain.get_search_facing()
@@ -132,7 +145,7 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 	_advance_body_animation(delta)
 	if brain.state == DeveloperBrain.State.CAPTURE:
 		return false
-	if _perception.can_capture(self, target):
+	if _can_capture_target(target):
 		return true
 
 	var state_at_step_start: DeveloperBrain.State = brain.state
@@ -205,7 +218,7 @@ func advance_step(delta: float, target: AIAgent) -> bool:
 	_refresh_detection_indicator(_perception.detection_confirmed)
 	_emotions.set_context(brain.state, brain.ambient_device_id)
 
-	return _perception.can_capture(self, target)
+	return _can_capture_target(target)
 
 
 func confirm_capture(return_position: Vector2, target: AIAgent) -> void:
@@ -266,6 +279,10 @@ func get_currently_inspected_device_id() -> StringName:
 	return brain.inspection_device_id
 
 
+func is_reaction_encounter_active() -> bool:
+	return _reaction_encounter_active
+
+
 func _sync_inspection_device() -> void:
 	var device_id: StringName = brain.inspection_device_id
 	if device_id.is_empty():
@@ -274,6 +291,66 @@ func _sync_inspection_device() -> void:
 	if is_instance_valid(_inspection_device) and _inspection_device.target_id == device_id:
 		return
 	_inspection_device = _devices_by_id.get(device_id) as Device
+
+
+func _advance_reaction_encounter(delta: float, target: AIAgent) -> void:
+	if difficulty_profile == null or difficulty_profile.is_berserk():
+		_end_reaction_encounter()
+		return
+
+	if _reaction_encounter_active and _can_end_reaction_encounter(target):
+		_end_reaction_encounter()
+
+	if not _reaction_encounter_active and (
+		_perception.can_see_target(self, target, facing_direction)
+		or _perception.can_capture(self, target)
+	):
+		_reaction_encounter_active = true
+		_reaction_window_remaining_seconds = REACTION_WINDOW_SECONDS.get(
+			difficulty_profile.tier, 0.0
+		)
+		_emotions.set_encounter_status(true, false)
+
+	if _reaction_encounter_active and _reaction_window_remaining_seconds > 0.0:
+		_reaction_window_remaining_seconds = maxf(
+			0.0, _reaction_window_remaining_seconds - maxf(delta, 0.0)
+		)
+		if _reaction_window_remaining_seconds <= 0.0:
+			_emotions.set_encounter_status(false, true)
+
+
+func _can_end_reaction_encounter(target: AIAgent) -> bool:
+	if target.location_state == AIAgent.LocationState.IN_SANDBOX:
+		return true
+	if target.location_state == AIAgent.LocationState.POSSESSED:
+		return false
+	if target.location_state != AIAgent.LocationState.FREE:
+		return true
+	if brain.state == DeveloperBrain.State.CHASE or brain.is_investigating_last_known_position() or brain.is_searching():
+		return false
+	return (
+		global_position.distance_to(target.global_position) > difficulty_profile.vision_distance
+		and not _perception.can_see_target(self, target, facing_direction)
+	)
+
+
+func _end_reaction_encounter() -> void:
+	if not _reaction_encounter_active:
+		return
+	_reaction_encounter_active = false
+	_reaction_window_remaining_seconds = 0.0
+	_emotions.set_encounter_status(false, false)
+
+
+func _can_capture_target(target: AIAgent) -> bool:
+	if not _perception.can_capture(self, target):
+		return false
+	return (
+		difficulty_profile == null
+		or difficulty_profile.is_berserk()
+		or not _reaction_encounter_active
+		or _reaction_window_remaining_seconds <= 0.0
+	)
 
 
 func _apply_pending_noise_events() -> void:
@@ -315,7 +392,7 @@ func _observe_malfunctions() -> void:
 		var revision: int = device.get_completed_sabotage_count()
 		if _observed_damage_revisions.get(device.target_id, 0) == revision:
 			continue
-		if not _perception.can_see_position(self, device.get_inspection_position(), facing_direction):
+		if not _perception.can_see_position(self, device.get_visual_position(), facing_direction):
 			continue
 		if brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, device.target_id, device.get_inspection_position(), 0, 1.0, device.get_malfunction_severity()):
 			_observed_damage_revisions[device.target_id] = revision

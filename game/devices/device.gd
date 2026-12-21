@@ -260,6 +260,10 @@ func get_inspection_position() -> Vector2:
 	return _inspect_point.global_position
 
 
+func get_visual_position() -> Vector2:
+	return _visual.global_position
+
+
 func get_mimic_exit_positions(include_local_fallback: bool = false) -> Array[Vector2]:
 	var exit_positions: Array[Vector2] = [
 		_mimic_exit_point.global_position,

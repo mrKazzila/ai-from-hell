@@ -43,6 +43,7 @@ func _run_tests() -> void:
 	# Exercise initial navigation synchronization before other rounds populate the map.
 	await _run_test("Round waits for navigation before starting gameplay", Callable(self, "_test_round_waits_for_navigation"))
 	await _run_test("Developer search polish deterministic regression", Callable(self, "_test_developer_search_polish"))
+	await _run_test("Developer reaction window is fair and encounter-scoped", Callable(self, "_test_developer_reaction_window"))
 	await _run_test("Fullscreen requests once on mouse press", Callable(self, "_test_fullscreen_input"))
 	await _run_test("Developer thought bubbles follow context and yield to danger", Callable(self, "_test_developer_thoughts"))
 	await _run_test("ambient devices preserve live perception and damage", Callable(self, "_test_ambient_devices"))
@@ -63,6 +64,7 @@ func _run_tests() -> void:
 	await _run_test("repair FSM preserves progress and rechecks after interruption", Callable(self, "_test_repair_brain"))
 	await _run_test("repair restores visuals without resetting sabotage or anger", Callable(self, "_test_repair_integration"))
 	await _run_test("repair discovery respects sight and noise", Callable(self, "_test_repair_discovery"))
+	await _run_test("device damage observation uses visible device body", Callable(self, "_test_device_visual_observation"))
 	await _run_test("adaptive NPC repeats audible malfunctions until repair", Callable(self, "_test_repeated_malfunction_noise"))
 	await _run_test("adaptive NPC shuffles complete patrols without boundary repeats", Callable(self, "_test_shuffled_patrol"))
 	await _run_test("repair perception interrupts for AI and never captures hidden AI", Callable(self, "_test_repair_perception"))
@@ -92,6 +94,8 @@ func _run_tests() -> void:
 	await _run_test("Developer patrols and returns to Work", Callable(self, "_test_developer_patrol_route"))
 	await _run_test("DeveloperBrain accepts value-only patrol observations", Callable(self, "_test_developer_brain_value_inputs"))
 	await _run_test("DeveloperBrain prioritizes fresh investigations and merges duplicates", Callable(self, "_test_developer_brain_priorities"))
+	await _run_test("DeveloperBrain keeps investigation discovery order stable", Callable(self, "_test_developer_brain_investigation_order"))
+	await _run_test("DeveloperBrain restores behavior after repair recovery", Callable(self, "_test_developer_brain_repair_recovery"))
 	await _run_test("DeveloperBrain visible AI outranks queued inspections", Callable(self, "_test_developer_brain_visible_priority"))
 	await _run_test("DeveloperBrain checks last contact before a witnessed hideout", Callable(self, "_test_developer_brain_last_contact_priority"))
 	await _run_test("witnessed Sandbox entry discards stale searches only", Callable(self, "_test_developer_brain_sandbox_search_cleanup"))
@@ -500,6 +504,69 @@ func _test_repair_discovery() -> void:
 	await _round_cleanup(round)
 
 
+func _test_device_visual_observation() -> void:
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(round)
+	_check_bool("device-visual observation Round starts", await _wait_for_round_active(round), true)
+	round.set_physics_process(false)
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var devices: Array[Device] = house.get_devices()
+	var server: Device = round.get_node("House/InteractionTargets/Server") as Device
+	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
+	_check_bool("all sabotage devices are registered for visual observation", devices.size() == 9, true)
+	for device: Device in devices:
+		var visual: Sprite2D = device.get_node("Visual") as Sprite2D
+		_check_vector("%s observes its authored visual node" % device.target_id, device.get_visual_position(), visual.global_position)
+		_check_bool("%s keeps navigation separate from its visual node" % device.target_id, not device.get_visual_position().is_equal_approx(device.get_inspection_position()), true)
+	server.complete_sabotage(server.get_next_sabotage().action_id)
+	developer.global_position = Vector2(224.0, 70.0)
+	developer.facing_direction = Vector2.DOWN
+	_check_bool("empty server approach is visible", perception.can_see_position(developer, server.get_inspection_position(), developer.facing_direction), true)
+	_check_bool("server body is outside this view", perception.can_see_position(developer, server.get_visual_position(), developer.facing_direction), false)
+	round.advance_gameplay(0.0)
+	_check_bool("empty approach does not reveal server damage", not developer.brain.has_device_task(server.target_id), true)
+	developer.brain.start(developer.global_position, [], developer.difficulty_profile)
+	developer._observed_damage_revisions.clear()
+	developer.facing_direction = Vector2.UP
+	_check_bool("visible server body is in the existing view cone", perception.can_see_position(developer, server.get_visual_position(), developer.facing_direction), true)
+	_check_bool("server approach is outside this view cone", perception.can_see_position(developer, server.get_inspection_position(), developer.facing_direction), false)
+	round.advance_gameplay(0.0)
+	_check_bool("looking at server body reveals its damage", developer.brain.has_device_task(server.target_id), true)
+	_check_vector("server repair still targets its accessible approach", developer.brain.current_target_position, server.get_inspection_position())
+	developer.start_at(house.get_developer_start_point().global_position, house.get_patrol_points(), house.balance, devices)
+	developer.global_position = Vector2(180.0, 52.0)
+	developer.facing_direction = Vector2.RIGHT
+	var blocker: StaticBody2D = StaticBody2D.new()
+	blocker.collision_layer = House.VISION_BLOCKER_MASK
+	var blocker_shape: CollisionShape2D = CollisionShape2D.new()
+	var partial_shape: RectangleShape2D = RectangleShape2D.new()
+	partial_shape.size = Vector2(8.0, 12.0)
+	blocker_shape.shape = partial_shape
+	blocker.add_child(blocker_shape)
+	house.add_child(blocker)
+	blocker.global_position = Vector2(202.0, 42.0)
+	await physics_frame
+	_check_bool("partially obscured server body center remains visible", perception.can_see_position(developer, server.get_visual_position(), developer.facing_direction), true)
+	_check_bool("the obstructed portion of the server remains behind the blocker", perception.can_see_position(developer, server.get_visual_position() + Vector2(0.0, -12.0), developer.facing_direction), false)
+	round.advance_gameplay(0.0)
+	_check_bool("visible center permits partial-obstruction discovery", developer.brain.has_device_task(server.target_id), true)
+	_check_vector("partial-obstruction repair still uses InspectPoint", developer.brain.current_target_position, server.get_inspection_position())
+	developer.start_at(house.get_developer_start_point().global_position, house.get_patrol_points(), house.balance, devices)
+	developer.global_position = Vector2(180.0, 52.0)
+	developer.facing_direction = Vector2.RIGHT
+	var wall_shape: RectangleShape2D = RectangleShape2D.new()
+	wall_shape.size = Vector2(8.0, 32.0)
+	blocker_shape.shape = wall_shape
+	blocker.global_position = Vector2(202.0, 52.0)
+	await physics_frame
+	_check_bool("vision blocker fully occludes damaged server", perception.can_see_position(developer, server.get_visual_position(), developer.facing_direction), false)
+	round.advance_gameplay(0.0)
+	_check_bool("damaged server behind wall remains unknown", not developer.brain.has_device_task(server.target_id), true)
+	blocker.queue_free()
+	await _round_cleanup(round)
+
+
 func _test_repeated_malfunction_noise() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	root.add_child(round)
@@ -609,6 +676,34 @@ func _test_shuffled_patrol() -> void:
 	brain.start(Vector2.ZERO, [], profile)
 	brain.choose_task(0.0)
 	_check_bool("empty route remains safe", brain.state == DeveloperBrain.State.WORK, true)
+	var house: House = load("res://game/house/house.tscn").instantiate() as House
+	root.add_child(house)
+	await process_frame
+	var authored_points: Array[Vector2] = []
+	for marker: Marker2D in house.get_patrol_points():
+		authored_points.append(marker.global_position)
+	for route_seed: int in [3214, 42, 981]:
+		var boundary_brain: DeveloperBrain = DeveloperBrain.new()
+		boundary_brain.start(house.get_developer_start_point().global_position, authored_points, profile, 0.0)
+		house.configure_developer_search(boundary_brain)
+		boundary_brain._patrol_random.seed = route_seed
+		boundary_brain.choose_task(0.0)
+		var previous_endpoint: Vector2 = Vector2.ZERO
+		for cycle: int in range(3):
+			var route_size: int = boundary_brain._patrol_points.size()
+			for index: int in range(route_size):
+				previous_endpoint = boundary_brain.current_target_position
+				boundary_brain.observer_position = previous_endpoint
+				boundary_brain.reach_target()
+				if boundary_brain.search_at_target:
+					boundary_brain.choose_task(boundary_brain.search_remaining)
+					boundary_brain.reach_target()
+			if cycle < 2:
+				_check_bool("seed %d patrol avoids consecutive cycle endpoints" % route_seed, boundary_brain.current_target_position != previous_endpoint, true)
+			if route_seed == 3214 and cycle == 0:
+				_check_vector("seed 3214 keeps the reproduced first-cycle endpoint", previous_endpoint, Vector2(320.0, 384.0))
+	house.queue_free()
+	await process_frame
 
 
 func _test_developer_thoughts() -> void:
@@ -994,6 +1089,131 @@ func _test_developer_brain_priorities() -> void:
 	_check_vector("duplicate pending noise uses updated position", brain.current_target_position, Vector2(96, 40))
 	brain.investigate_device(&"witnessed_device", Vector2(192, 40))
 	_check_vector("witnessed entry immediately outranks noise", brain.current_target_position, Vector2(192, 40))
+
+
+func _test_developer_brain_investigation_order() -> void:
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	brain.start(Vector2.ZERO, [], profile)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"A", Vector2(80.0, 0.0), 0, 1.0, 1.0)
+	var first_clue: InvestigationEvent = brain._current_event
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"B", Vector2(80.0, 0.0), 0, 1.0, 1.0)
+	var second_clue: InvestigationEvent = brain._pending_events[0]
+	var first_discovery_sequence: int = first_clue.discovery_sequence
+	brain.choose_task(0.5)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"A", Vector2(80.0, 0.0), 0, 1.0, 1.0)
+	_check_float("updating clue preserves first discovery time", first_clue.discovered_at, 0.0, 0.0001)
+	brain.choose_task(0.25)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"A", Vector2(80.0, 0.0), 0, 1.0, 1.0)
+	_check_float("repeated updates preserve first discovery time", first_clue.discovered_at, 0.0, 0.0001)
+	_check_float("repeated updates record their latest update time", first_clue.last_updated_at, 0.75, 0.0001)
+	_check_bool("updating clue preserves first insertion sequence", first_clue.discovery_sequence == first_discovery_sequence, true)
+	_check_bool("updating clue still records latest sequence", first_clue.sequence > second_clue.sequence, true)
+	brain.choose_task(23.25)
+	_check_bool("equal aged clues retain original discovery order after update", brain.inspection_device_id == &"A", true)
+	brain.submit_event(InvestigationEvent.Kind.LAST_KNOWN_POSITION, &"last_seen", Vector2(16.0, 0.0))
+	_check_bool("higher priority player evidence still outranks stable clue order", brain.is_investigating_last_known_position(), true)
+
+	var distance_brain: DeveloperBrain = DeveloperBrain.new()
+	distance_brain.start(Vector2.ZERO, [], profile)
+	distance_brain.submit_event(InvestigationEvent.Kind.NOISE, &"farther_device", Vector2(440.0, 0.0), 0, 1.0, 0.0)
+	distance_brain.submit_event(InvestigationEvent.Kind.NOISE, &"nearer_device", Vector2(40.0, 0.0), 0, 1.0, 0.0)
+	distance_brain.choose_task(1.5)
+	_check_vector("contextual distance can still promote a nearer clue", distance_brain.current_target_position, Vector2(40.0, 0.0))
+
+	var severity_brain: DeveloperBrain = DeveloperBrain.new()
+	severity_brain.start(Vector2.ZERO, [], profile)
+	severity_brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"low_damage", Vector2(80.0, 0.0), 0, 1.0, 0.0)
+	severity_brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"severe_damage", Vector2(80.0, 0.0), 0, 1.0, 0.0)
+	severity_brain.choose_task(1.5)
+	severity_brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"severe_damage", Vector2(80.0, 0.0), 0, 1.0, 100.0)
+	_check_bool("updated damage severity can promote a clue", severity_brain.inspection_device_id == &"severe_damage", true)
+
+
+func _test_developer_brain_repair_recovery() -> void:
+	var profile: DifficultyProfile = load("res://game/config/difficulty_calm.tres").duplicate() as DifficultyProfile
+	profile.patrol_interval = 0.0
+	var work_position: Vector2 = Vector2(400.0, 160.0)
+	var light_position: Vector2 = Vector2(320.0, 352.0)
+	var resume_position: Vector2 = Vector2(320.0, 384.0)
+	var brain: DeveloperBrain = DeveloperBrain.new()
+	brain.start(work_position, [resume_position], profile, 0.0)
+	brain.choose_task(0.0)
+	brain.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"smart_light", light_position)
+	brain.skip_unreachable_target()
+	_check_bool("first unreachable repair restores patrol", brain.state == DeveloperBrain.State.PATROL, true)
+	_check_vector("first failure preserves the pending patrol target", brain.current_target_position, resume_position)
+	brain.choose_task(4.75)
+	brain.choose_task(0.25)
+	_check_bool("repair retry becomes active after its backoff", brain.state == DeveloperBrain.State.INVESTIGATE, true)
+	brain.observer_position = light_position
+	brain.reach_target()
+	brain.advance_inspection(profile.inspection_duration)
+	_check_bool("successful retry completes inspection before repair", brain.resolve_inspection(false, true) or brain.state == DeveloperBrain.State.REPAIR, true)
+	brain.advance_repair(2.0, 2.0, 1)
+	brain.finish_repair()
+	_check_bool("successful retry resumes patrol rather than entering WORK", brain.state == DeveloperBrain.State.PATROL, true)
+	_check_vector("successful retry restores the interrupted patrol target", brain.current_target_position, resume_position)
+	_check_bool("resumed patrol can move", brain.get_move_speed() > 0.0, true)
+
+	var repeated_failure: DeveloperBrain = DeveloperBrain.new()
+	repeated_failure.start(work_position, [resume_position], profile, 0.0)
+	repeated_failure.choose_task(0.0)
+	repeated_failure.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"smart_light", light_position)
+	repeated_failure.skip_unreachable_target()
+	repeated_failure.choose_task(5.0)
+	repeated_failure.skip_unreachable_target()
+	_check_bool("second failed approach restores patrol instead of empty INVESTIGATE", repeated_failure.state == DeveloperBrain.State.PATROL, true)
+	_check_bool("failed retry remains queued", repeated_failure.has_device_task(&"smart_light"), true)
+	repeated_failure.choose_task(5.0)
+	repeated_failure.skip_unreachable_target()
+	_check_bool("repeated retry failures do not strand the brain", repeated_failure.state == DeveloperBrain.State.PATROL, true)
+
+	var work_return: DeveloperBrain = DeveloperBrain.new()
+	var work_profile: DifficultyProfile = profile.duplicate() as DifficultyProfile
+	work_profile.patrol_interval = 20.0
+	work_return.start(work_position, [resume_position], work_profile, 20.0)
+	work_return.choose_task(0.0)
+	work_return.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"smart_light", light_position)
+	work_return.observer_position = light_position
+	work_return.reach_target()
+	work_return.advance_inspection(profile.inspection_duration)
+	work_return.resolve_inspection(false, true)
+	work_return.advance_repair(2.0, 2.0, 1)
+	work_return.finish_repair()
+	_check_bool("repair away from the Work PC enters a moving return state", work_return.state == DeveloperBrain.State.PATROL and work_return.get_move_speed() > 0.0, true)
+	_check_vector("repair returns to the Work PC before WORK", work_return.current_target_position, work_position)
+	work_return.observer_position = work_position
+	work_return.reach_target()
+	_check_bool("WORK begins after arrival at the Work PC", work_return.state == DeveloperBrain.State.WORK, true)
+
+	var invalid_route: DeveloperBrain = DeveloperBrain.new()
+	invalid_route.start(work_position, [resume_position], profile, 0.0)
+	invalid_route.choose_task(0.0)
+	invalid_route.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"smart_light", light_position)
+	invalid_route.skip_unreachable_target()
+	invalid_route.choose_task(5.0)
+	invalid_route._patrol_points.clear()
+	invalid_route.observer_position = light_position
+	invalid_route.reach_target()
+	invalid_route.advance_inspection(profile.inspection_duration)
+	invalid_route.resolve_inspection(false, true)
+	invalid_route.advance_repair(2.0, 2.0, 1)
+	invalid_route.finish_repair()
+	_check_bool("unavailable previous patrol target falls back to a moving return", invalid_route.state == DeveloperBrain.State.PATROL and invalid_route.get_move_speed() > 0.0, true)
+	_check_vector("invalid patrol context falls back to the Work PC", invalid_route.current_target_position, work_position)
+
+	var chase_interrupt: DeveloperBrain = DeveloperBrain.new()
+	chase_interrupt.start(work_position, [resume_position], profile, 0.0)
+	chase_interrupt.choose_task(0.0)
+	chase_interrupt.submit_event(InvestigationEvent.Kind.MALFUNCTION, &"smart_light", light_position)
+	chase_interrupt.skip_unreachable_target()
+	chase_interrupt.choose_task(5.0)
+	chase_interrupt.observe(true, true, Vector2(500.0, 200.0))
+	_check_bool("player detection still interrupts a repair retry", chase_interrupt.state == DeveloperBrain.State.CHASE, true)
+	chase_interrupt.observe(false, true, Vector2(500.0, 200.0))
+	_check_bool("last-known evidence takes priority after chase", chase_interrupt.is_investigating_last_known_position(), true)
+	_check_bool("chase interruption keeps the retried repair queued", chase_interrupt.has_device_task(&"smart_light"), true)
 
 
 func _test_developer_brain_visible_priority() -> void:
@@ -3979,6 +4199,271 @@ func _test_developer_perception() -> void:
 	await _round_cleanup(round)
 
 
+func _test_developer_reaction_window() -> void:
+	_release_input_actions()
+	var anger_values: Array[int] = [0, 25, 50, 75, 99]
+	var reaction_seconds: Array[float] = [1.2, 0.9, 0.6, 0.35, 0.35]
+	for index: int in anger_values.size():
+		var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+		root.add_child(round)
+		_check_bool("reaction-stage setup waits for active Round", await _wait_for_round_active(round), true)
+		round.set_physics_process(false)
+		await process_frame
+		var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+		var developer: Developer = round.get_node("Actors/Developer") as Developer
+		var house: House = round.get_node("House") as House
+		var emotions: DeveloperEmotions = developer.get_node("Emotions") as DeveloperEmotions
+		_check_bool(
+			"reaction-stage setup releases AI from Sandbox",
+			agent.release_from_sandbox(house.get_sandbox_exit_point().global_position),
+			true
+		)
+		developer.global_position = Vector2(320.0, 160.0)
+		agent.global_position = Vector2(224.0, 112.0)
+		developer.facing_direction = developer.global_position.direction_to(agent.global_position)
+		developer.set_difficulty_profile(house.balance.get_difficulty_profile(anger_values[index]))
+		round.anger_meter.value = anger_values[index]
+		await physics_frame
+		round.advance_gameplay(0.0)
+		_check_bool("anger %d first visible warning starts the window" % anger_values[index], round.round_result == null, true)
+		_report_check(
+			"anger %d direct contact shows the yellow warning" % anger_values[index],
+			emotions.get_icon() == DeveloperEmotions.Icon.QUESTION,
+			str(emotions.get_icon()),
+			str(DeveloperEmotions.Icon.QUESTION)
+		)
+		agent.global_position = developer.global_position + Vector2(16.0, 0.0)
+		round.advance_gameplay(0.0)
+		_check_bool("anger %d direct contact remains protected" % anger_values[index], round.round_result == null, true)
+		round.advance_gameplay(reaction_seconds[index] - 0.01)
+		_check_bool("anger %d contact remains protected before deadline" % anger_values[index], round.round_result == null, true)
+		_report_check(
+			"anger %d warning remains until deadline" % anger_values[index],
+			emotions.get_icon() == DeveloperEmotions.Icon.QUESTION,
+			str(emotions.get_icon()),
+			str(DeveloperEmotions.Icon.QUESTION)
+		)
+		round.advance_gameplay(0.02)
+		_check_bool(
+			"anger %d contact is reevaluated after deadline" % anger_values[index],
+			round.round_result != null and round.round_result.outcome == RoundResult.Outcome.AGENT_CAPTURED,
+			true
+		)
+		await _round_cleanup(round)
+
+	var repeat_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(repeat_round)
+	_check_bool("repeat-detection setup waits for active Round", await _wait_for_round_active(repeat_round), true)
+	repeat_round.set_physics_process(false)
+	var repeat_agent: AIAgent = repeat_round.get_node("Actors/AIAgent") as AIAgent
+	var repeat_developer: Developer = repeat_round.get_node("Actors/Developer") as Developer
+	var repeat_house: House = repeat_round.get_node("House") as House
+	var repeat_emotions: DeveloperEmotions = repeat_developer.get_node("Emotions") as DeveloperEmotions
+	_check_bool(
+		"repeat-detection setup releases AI from Sandbox",
+		repeat_agent.release_from_sandbox(repeat_house.get_sandbox_exit_point().global_position),
+		true
+	)
+	repeat_developer.global_position = Vector2(320.0, 160.0)
+	repeat_agent.global_position = Vector2(224.0, 112.0)
+	repeat_developer.facing_direction = repeat_developer.global_position.direction_to(repeat_agent.global_position)
+	await physics_frame
+	repeat_round.advance_gameplay(0.0)
+	_check_bool("first sight immediately shows question", repeat_emotions.get_icon() == DeveloperEmotions.Icon.QUESTION, true)
+	var thought: DeveloperThought = repeat_round.get_node("Interface/DeveloperThought") as DeveloperThought
+	thought.text = "Ambient thought"
+	thought.show()
+	repeat_round._process(0.0)
+	_check_bool("active encounter dismisses the overlapping thought bubble", not thought.visible, true)
+	repeat_round.advance_gameplay(0.4)
+	repeat_developer.set_difficulty_profile(repeat_house.balance.get_difficulty_profile(25.0))
+	var sight_blocker: StaticBody2D = _make_world_blocker(
+		repeat_house, Vector2(264.0, 136.0), Vector2(8.0, 64.0), House.VISION_BLOCKER_MASK
+	)
+	await physics_frame
+	repeat_round.advance_gameplay(0.2)
+	_check_bool("temporary loss of sight keeps the same warning", repeat_emotions.get_icon() == DeveloperEmotions.Icon.QUESTION, true)
+	sight_blocker.queue_free()
+	await physics_frame
+	repeat_round.advance_gameplay(0.59)
+	_check_bool("anger change does not restart the warning timer", repeat_emotions.get_icon() == DeveloperEmotions.Icon.QUESTION, true)
+	repeat_round.advance_gameplay(0.02)
+	_check_bool("warning transitions to the existing danger indicator", repeat_emotions.get_icon() == DeveloperEmotions.Icon.CHASE, true)
+	repeat_agent.global_position = Vector2(600.0, 450.0)
+	repeat_round.advance_gameplay(2.0)
+	_check_bool("escaped AI is never captured after the warning expires", repeat_round.round_result == null, true)
+	await _round_cleanup(repeat_round)
+
+	var lifecycle_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(lifecycle_round)
+	_check_bool("disengagement setup waits for active Round", await _wait_for_round_active(lifecycle_round), true)
+	lifecycle_round.set_physics_process(false)
+	await process_frame
+	var lifecycle_agent: AIAgent = lifecycle_round.get_node("Actors/AIAgent") as AIAgent
+	var lifecycle_developer: Developer = lifecycle_round.get_node("Actors/Developer") as Developer
+	var lifecycle_house: House = lifecycle_round.get_node("House") as House
+	var lifecycle_emotions: DeveloperEmotions = lifecycle_developer.get_node("Emotions") as DeveloperEmotions
+	_check_bool(
+		"disengagement setup releases AI from Sandbox",
+		lifecycle_agent.release_from_sandbox(lifecycle_house.get_sandbox_exit_point().global_position),
+		true
+	)
+	lifecycle_developer.global_position = Vector2(320.0, 160.0)
+	lifecycle_agent.global_position = Vector2(224.0, 112.0)
+	lifecycle_developer.facing_direction = lifecycle_developer.global_position.direction_to(lifecycle_agent.global_position)
+	lifecycle_round.advance_gameplay(0.0)
+	_check_bool("first exposed encounter shows warning", lifecycle_emotions.get_icon() == DeveloperEmotions.Icon.QUESTION, true)
+	lifecycle_agent.global_position = Vector2(600.0, 450.0)
+	lifecycle_round.advance_gameplay(0.0)
+	lifecycle_agent.global_position = lifecycle_developer.global_position + Vector2(16.0, 0.0)
+	lifecycle_round.advance_gameplay(0.0)
+	_check_bool("genuine disengagement allows a new reaction window", lifecycle_emotions.get_icon() == DeveloperEmotions.Icon.QUESTION, true)
+	paused = true
+	lifecycle_round.advance_gameplay(2.0)
+	paused = false
+	_check_bool("pause freezes the reaction window", lifecycle_round.round_result == null and lifecycle_emotions.get_icon() == DeveloperEmotions.Icon.QUESTION, true)
+	lifecycle_round.advance_gameplay(1.19)
+	_check_bool("resumed game continues the same reaction window", lifecycle_round.round_result == null, true)
+	lifecycle_round.advance_gameplay(0.02)
+	_check_bool("resumed window expires on gameplay time", lifecycle_round.round_result != null, true)
+	await _round_cleanup(lifecycle_round)
+
+	var safe_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(safe_round)
+	_check_bool("shelter setup waits for active Round", await _wait_for_round_active(safe_round), true)
+	safe_round.set_physics_process(false)
+	var safe_agent: AIAgent = safe_round.get_node("Actors/AIAgent") as AIAgent
+	var safe_developer: Developer = safe_round.get_node("Actors/Developer") as Developer
+	var safe_house: House = safe_round.get_node("House") as House
+	var safe_emotions: DeveloperEmotions = safe_developer.get_node("Emotions") as DeveloperEmotions
+	safe_developer.global_position = Vector2(320.0, 160.0)
+	safe_agent.global_position = safe_developer.global_position
+	safe_agent.location_state = AIAgent.LocationState.IN_SANDBOX
+	safe_round.advance_gameplay(0.0)
+	_check_bool("Sandbox entry does not start a reaction encounter", safe_emotions.get_icon() != DeveloperEmotions.Icon.QUESTION, true)
+	safe_agent.location_state = AIAgent.LocationState.POSSESSED
+	safe_agent.global_position = safe_developer.global_position
+	safe_round.advance_gameplay(2.0)
+	_check_bool("hidden Mimic remains outside direct-contact capture", safe_round.round_result == null, true)
+	await _round_cleanup(safe_round)
+
+	var mimic_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(mimic_round)
+	_check_bool("Mimic setup waits for active Round", await _wait_for_round_active(mimic_round), true)
+	mimic_round.set_physics_process(false)
+	await process_frame
+	var mimic_agent: AIAgent = mimic_round.get_node("Actors/AIAgent") as AIAgent
+	var mimic_developer: Developer = mimic_round.get_node("Actors/Developer") as Developer
+	var mimic_house: House = mimic_round.get_node("House") as House
+	var mimic_emotions: DeveloperEmotions = mimic_developer.get_node("Emotions") as DeveloperEmotions
+	_check_bool(
+		"Mimic setup releases AI from Sandbox",
+		mimic_agent.release_from_sandbox(mimic_house.get_sandbox_exit_point().global_position),
+		true
+	)
+	mimic_developer.global_position = Vector2(320.0, 160.0)
+	mimic_agent.global_position = mimic_developer.global_position + Vector2(16.0, 0.0)
+	mimic_round.advance_gameplay(0.0)
+	mimic_agent.location_state = AIAgent.LocationState.POSSESSED
+	mimic_round.advance_gameplay(0.5)
+	_check_bool("Mimic entry does not restart an active encounter", mimic_emotions.get_icon() == DeveloperEmotions.Icon.QUESTION, true)
+	mimic_agent.location_state = AIAgent.LocationState.FREE
+	mimic_round.advance_gameplay(0.69)
+	_check_bool("Mimic exit keeps the original reaction deadline", mimic_round.round_result == null, true)
+	mimic_round.advance_gameplay(0.02)
+	_check_bool("Mimic exit does not grant another reaction window", mimic_round.round_result != null, true)
+	await _round_cleanup(mimic_round)
+
+	var hunt_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(hunt_round)
+	_check_bool("Final Hunt setup waits for active Round", await _wait_for_round_active(hunt_round), true)
+	hunt_round.set_physics_process(false)
+	var hunt_agent: AIAgent = hunt_round.get_node("Actors/AIAgent") as AIAgent
+	var hunt_developer: Developer = hunt_round.get_node("Actors/Developer") as Developer
+	var hunt_house: House = hunt_round.get_node("House") as House
+	_check_bool(
+		"Final Hunt setup releases AI from Sandbox",
+		hunt_agent.release_from_sandbox(hunt_house.get_sandbox_exit_point().global_position),
+		true
+	)
+	hunt_developer.global_position = Vector2(320.0, 160.0)
+	hunt_agent.global_position = hunt_developer.global_position + Vector2(16.0, 0.0)
+	hunt_developer.set_difficulty_profile(hunt_house.balance.get_difficulty_profile(75.0))
+	hunt_round.advance_gameplay(0.0)
+	_check_bool("Final Hunt scenario starts inside a reaction window", hunt_round.round_result == null, true)
+	hunt_developer.set_difficulty_profile(hunt_house.balance.get_difficulty_profile(100.0))
+	hunt_round.phase = RoundController.Phase.FINAL_HUNT
+	hunt_round.advance_gameplay(0.0)
+	_check_bool(
+		"Final Hunt activation restores immediate capture behavior",
+		hunt_round.round_result != null and hunt_round.round_result.outcome == RoundResult.Outcome.AGENT_CAPTURED,
+		true
+	)
+	await _round_cleanup(hunt_round)
+
+	var original_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	root.add_child(original_round)
+	_check_bool("100-percent setup waits for active Round", await _wait_for_round_active(original_round), true)
+	original_round.set_physics_process(false)
+	var original_agent: AIAgent = original_round.get_node("Actors/AIAgent") as AIAgent
+	var original_developer: Developer = original_round.get_node("Actors/Developer") as Developer
+	var original_house: House = original_round.get_node("House") as House
+	_check_bool(
+		"100-percent setup releases AI from Sandbox",
+		original_agent.release_from_sandbox(original_house.get_sandbox_exit_point().global_position),
+		true
+	)
+	original_developer.global_position = Vector2(320.0, 160.0)
+	original_agent.global_position = original_developer.global_position + Vector2(16.0, 0.0)
+	original_developer.set_difficulty_profile(original_house.balance.get_difficulty_profile(100.0))
+	original_round.anger_meter.value = 100
+	original_round.advance_gameplay(0.0)
+	_check_bool(
+		"100-percent anger preserves the original immediate capture",
+		original_round.round_result != null and original_round.round_result.outcome == RoundResult.Outcome.AGENT_CAPTURED,
+		true
+	)
+	await _round_cleanup(original_round)
+
+	var restart_app: App = APP_SCENE.instantiate() as App
+	_isolate_app_audio(restart_app)
+	root.add_child(restart_app)
+	await _wait_for_app_round(restart_app)
+	var first_round: RoundController = restart_app._current_round
+	var first_agent: AIAgent = first_round.get_node("Actors/AIAgent") as AIAgent
+	var first_developer: Developer = first_round.get_node("Actors/Developer") as Developer
+	var first_house: House = first_round.get_node("House") as House
+	first_round.set_physics_process(false)
+	_check_bool(
+		"restart setup releases AI from Sandbox",
+		first_agent.release_from_sandbox(first_house.get_sandbox_exit_point().global_position),
+		true
+	)
+	first_developer.global_position = Vector2(320.0, 160.0)
+	first_agent.global_position = first_developer.global_position + Vector2(16.0, 0.0)
+	first_round.advance_gameplay(0.0)
+	_check_bool(
+		"Restart scenario begins with a live reaction window",
+		(first_developer.get_node("Emotions") as DeveloperEmotions).get_icon() == DeveloperEmotions.Icon.QUESTION,
+		true
+	)
+	restart_app.restart_round()
+	await process_frame
+	var fresh_round: RoundController = restart_app._current_round
+	_check_bool("Restart replaces the Round instance", fresh_round != first_round, true)
+	if fresh_round != first_round:
+		_check_bool("Restarted Round activates", await _wait_for_round_active(fresh_round), true)
+		await process_frame
+		var fresh_developer: Developer = fresh_round.get_node("Actors/Developer") as Developer
+		_check_bool(
+			"Restart clears the previous reaction indicator",
+			(fresh_developer.get_node("Emotions") as DeveloperEmotions).get_icon() == DeveloperEmotions.Icon.NONE,
+			true
+		)
+	restart_app.queue_free()
+	await process_frame
+
+
 func _test_developer_capture() -> void:
 	_release_input_actions()
 	var sandbox_round: RoundController = ROUND_SCENE.instantiate() as RoundController
@@ -4012,6 +4497,10 @@ func _test_developer_capture() -> void:
 	clear_agent.global_position = clear_developer.global_position + Vector2(16.0, 0.0)
 	await physics_frame
 	clear_round.advance_gameplay(0.0)
+	_check_bool("direct contact starts a warning instead of immediate capture", clear_round.round_result == null, true)
+	clear_round.advance_gameplay(1.19)
+	_check_bool("direct contact remains protected before the Calm deadline", clear_round.round_result == null, true)
+	clear_round.advance_gameplay(0.02)
 	var clear_result: RoundResult = clear_round.round_result
 	_check_bool(
 		"direct contact through clear space fixes AGENT_CAPTURED",

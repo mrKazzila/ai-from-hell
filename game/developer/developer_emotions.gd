@@ -27,6 +27,8 @@ var _fade: float = 0.0
 var _pulse: float = 0.0
 var _thought_visible: bool = false
 var _enabled: bool = true
+var _encounter_warning: bool = false
+var _encounter_threat: bool = false
 
 
 func reset() -> void:
@@ -43,6 +45,8 @@ func reset() -> void:
 	_pulse = 0.0
 	_thought_visible = false
 	_enabled = true
+	_encounter_warning = false
+	_encounter_threat = false
 	self_modulate.a = 1.0
 	queue_redraw()
 
@@ -94,6 +98,14 @@ func set_enabled(value: bool) -> void:
 	_refresh_icon()
 
 
+func set_encounter_status(warning: bool, threat: bool) -> void:
+	if _encounter_warning == warning and _encounter_threat == threat:
+		return
+	_encounter_warning = warning
+	_encounter_threat = threat
+	_refresh_icon()
+
+
 func set_screen_frame(value: Rect2) -> void:
 	if screen_frame == value:
 		return
@@ -130,6 +142,10 @@ func advance(delta: float) -> void:
 func get_icon() -> Icon:
 	if not _enabled or state == DeveloperBrain.State.CAPTURE:
 		return Icon.NONE
+	if _encounter_warning:
+		return Icon.QUESTION
+	if _encounter_threat:
+		return Icon.CHASE
 	if state == DeveloperBrain.State.CHASE:
 		return Icon.CHASE
 	if tier == DifficultyProfile.Tier.BERSERK:

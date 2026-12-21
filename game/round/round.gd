@@ -129,7 +129,12 @@ func _try_activate_round() -> bool:
 
 func _process(delta: float) -> void:
 	var mimic: Device = _agent.current_mimic_device
-	var safe: bool = phase == Phase.ACTIVE and not _detected and not _sandbox.is_warning_active()
+	var safe: bool = (
+		phase == Phase.ACTIVE
+		and not _detected
+		and not _developer.is_reaction_encounter_active()
+		and not _sandbox.is_warning_active()
+	)
 	if mimic != null and (mimic.is_mimic_warning_active() or mimic.is_suspicion_warning_active()):
 		safe = false
 	var reserved: Rect2 = _device_caption.get_rect() if _device_caption.visible else Rect2()

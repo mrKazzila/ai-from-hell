@@ -7,9 +7,11 @@ var kind: Kind
 var source_id: StringName
 var source_position: Vector2
 var discovered_at: float = 0.0
+var last_updated_at: float = 0.0
 var notice_strength: float = 0.0
 var severity: float = 0.0
 var retry_after: float = 0.0
+var discovery_sequence: int
 var sequence: int
 var inspection_elapsed_seconds: float = 0.0
 var repair_elapsed_seconds: float = 0.0
