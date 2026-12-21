@@ -1866,15 +1866,20 @@ func _test_capture_and_sandbox_entry_same_physics_step() -> void:
 	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
 	var developer: Developer = round.get_node("Actors/Developer") as Developer
 	var exit_target: InteractionTarget = round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+	developer.set_physics_process(false)
+	developer.global_position = exit_target.global_position + Vector2(8.0, 0.0)
 	_check_bool(
 		"simultaneous-entry setup releases AI beside the Sandbox",
 		agent.release_from_sandbox(exit_target.global_position),
 		true
 	)
-	developer.global_position = exit_target.global_position + Vector2(8.0, 0.0)
 	round.anger_meter.value = AngerMeter.WIN_THRESHOLD
 	round.phase = RoundController.Phase.FINAL_HUNT
+	developer.set_difficulty_profile(
+		(round.get_node("House") as House).balance.get_difficulty_profile(AngerMeter.WIN_THRESHOLD)
+	)
 	_check_bool("simultaneous-entry setup starts Final Hunt", round.round_clock.start_final_hunt(), true)
+	await _wait_physics_frames(2)
 	var perception: DeveloperPerception = developer.get_node("Perception") as DeveloperPerception
 	_check_bool("contact setup is capturable through clear space", perception.can_capture(developer, agent), true)
 	Input.action_press(&"interact")
@@ -2378,7 +2383,9 @@ func _test_sandbox_spawn_safety() -> void:
 			developer.global_position = agent.global_position
 			await _wait_physics_frames(2)
 			round.advance_gameplay(0.0)
-			_check_bool("ordinary contact still captures after spawn", agent.location_state == AIAgent.LocationState.CAPTURED, true)
+			_check_bool("ordinary contact starts a reaction window after spawn", agent.location_state == AIAgent.LocationState.FREE and round.round_result == null, true)
+			round.advance_gameplay(1.21)
+			_check_bool("ordinary contact captures after the reaction window", agent.location_state == AIAgent.LocationState.CAPTURED, true)
 			await _round_cleanup(round)
 
 
@@ -2415,7 +2422,9 @@ func _test_sandbox_escape_workstation_spacing() -> void:
 	agent.global_position = developer.global_position + Vector2(15.0, 0.0)
 	await physics_frame
 	round.advance_gameplay(0.0)
-	_check_bool("direct contact still captures after escape", agent.location_state == AIAgent.LocationState.CAPTURED, true)
+	_check_bool("direct contact after escape stays protected by the active reaction window", agent.location_state == AIAgent.LocationState.FREE and round.round_result == null, true)
+	round.advance_gameplay(1.21)
+	_check_bool("direct contact after escape captures after the reaction window", agent.location_state == AIAgent.LocationState.CAPTURED, true)
 	await _round_cleanup(round)
 
 
@@ -3953,6 +3962,8 @@ func _test_capture_return_presentation() -> void:
 	)
 	_check_bool("capture setup releases AI from Sandbox", agent.release_from_sandbox(developer.global_position + Vector2(16.0, 0.0)), true)
 	round.advance_gameplay(0.0)
+	_check_bool("contact does not capture during the Calm reaction window", round.round_result == null, true)
+	round.advance_gameplay(1.21)
 	var fixed_result: RoundResult = round.round_result
 	var elapsed_at_capture: float = round.round_clock.elapsed_seconds
 	_check_bool(
@@ -4023,6 +4034,8 @@ func _test_capture_return_fallback() -> void:
 	exit_point.global_position = Vector2(10000.0, 10000.0)
 	_check_bool("fallback setup releases AI from Sandbox", agent.release_from_sandbox(developer.global_position + Vector2(16.0, 0.0)), true)
 	round.advance_gameplay(0.0)
+	_check_bool("fallback contact waits through the Calm reaction window", round.round_result == null, true)
+	round.advance_gameplay(1.21)
 	var fixed_result: RoundResult = round.round_result
 	round.advance_gameplay(RoundController.CAPTURE_RETURN_PRESENTATION_TIMEOUT_SECONDS)
 	_check_bool("capture return budget falls back to Sandbox", agent.is_in_sandbox(), true)
@@ -4550,35 +4563,61 @@ func _test_round_restart() -> void:
 	if screen_container.get_child_count() != 1:
 		app.queue_free()
 		return
-	var old_round: RoundController = screen_container.get_child(0) as RoundController
-	_check_bool("restart setup waits for the active Round", await _wait_for_round_active(old_round), true)
-	old_round.set_physics_process(false)
-	var old_agent: AIAgent = old_round.get_node("Actors/AIAgent") as AIAgent
-	var old_exit: InteractionTarget = old_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
-	old_agent.global_position = old_exit.global_position
-	await physics_frame
-	old_round.request_interaction()
-	old_round.notify_agent_captured()
-	_check_bool("finished Round has a fixed result before replacement", old_round.round_result != null, true)
-	old_round.set_process(true)
-	old_round.set_physics_process(true)
-	var old_round_deactivated: Array[bool] = []
-	old_round.tree_exiting.connect(
-		func() -> void:
-			old_round_deactivated.append(not old_round.is_processing() and not old_round.is_physics_processing())
-	)
-	paused = true
-	old_round.restart_requested.emit()
-	old_round.restart_requested.emit()
-	_check_bool("Restart signal defers replacement until callback completion", screen_container.get_child_count() == 1 and screen_container.get_child(0) == old_round, true)
-	_check_bool("SceneTree remains paused until deferred replacement", paused, true)
-	await process_frame
-	_check_bool("restart replaces the old Round instance", screen_container.get_child_count() == 1 and screen_container.get_child(0) != old_round, true)
-	_check_bool("deferred replacement deactivates the old Round", old_round_deactivated == [true], true)
-	_check_bool("deferred replacement clears SceneTree pause", not paused, true)
-	paused = false
-	if screen_container.get_child_count() == 1:
+	var object_counts: Array[int] = []
+	for cycle: int in range(10):
+		var old_round: RoundController = screen_container.get_child(0) as RoundController
+		_check_bool(
+			"restart cycle %d waits for active Round" % (cycle + 1),
+			await _wait_for_round_active(old_round),
+			true
+		)
+		old_round.set_physics_process(false)
+		var old_agent: AIAgent = old_round.get_node("Actors/AIAgent") as AIAgent
+		var old_exit: InteractionTarget = old_round.get_node("House/InteractionTargets/SandboxExitTarget") as InteractionTarget
+		old_agent.global_position = old_exit.global_position
+		await physics_frame
+		old_round.request_interaction()
+		old_round.notify_agent_captured()
+		_check_bool(
+			"restart cycle %d finishes the old Round" % (cycle + 1),
+			old_round.round_result != null,
+			true
+		)
+		old_round.set_process(true)
+		old_round.set_physics_process(true)
+		var old_round_deactivated: Array[bool] = []
+		old_round.tree_exiting.connect(
+			func() -> void:
+				old_round_deactivated.append(
+					not old_round.is_processing() and not old_round.is_physics_processing()
+				)
+		)
+		paused = true
+		old_round.restart_requested.emit()
+		old_round.restart_requested.emit()
+		_check_bool(
+			"restart cycle %d defers replacement" % (cycle + 1),
+			screen_container.get_child_count() == 1 and screen_container.get_child(0) == old_round,
+			true
+		)
+		await process_frame
+		_check_bool(
+			"restart cycle %d replaces and deactivates the old Round" % (cycle + 1),
+			screen_container.get_child_count() == 1
+				and screen_container.get_child(0) != old_round
+				and old_round_deactivated == [true],
+			true
+		)
+		_check_bool("SceneTree pause clears after restart", not paused, true)
+		paused = false
+		if screen_container.get_child_count() != 1:
+			break
 		var new_round: RoundController = screen_container.get_child(0) as RoundController
+		_check_bool(
+			"restart cycle %d activates the fresh Round" % (cycle + 1),
+			await _wait_for_round_active(new_round),
+			true
+		)
 		var new_agent: AIAgent = new_round.get_node("Actors/AIAgent") as AIAgent
 		var new_hud: Control = new_round.get_node("Interface/HUD") as Control
 		_check_bool("restarted Round returns to initial Sandbox", new_agent.is_in_sandbox(), true)
@@ -4602,6 +4641,8 @@ func _test_round_restart() -> void:
 		)
 		var new_device: Device = new_round.get_node("House/InteractionTargets/WorkPC") as Device
 		_check_bool("restarted Round restores its sabotage catalog", new_device.get_completed_sabotage_count() == 0, true)
+		object_counts.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
+	print("LIFECYCLE | ObjectDB counts after ten restart cycles: %s" % str(object_counts))
 	app.queue_free()
 	await process_frame
 
