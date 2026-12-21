@@ -1,12 +1,13 @@
 extends Node
 class_name AudioController
 
-const MUSIC: AudioStream = AdaptiveMusic.BASE
+const ADAPTIVE_MUSIC = preload("res://game/audio/adaptive_music.gd")
+const MUSIC: AudioStream = ADAPTIVE_MUSIC.BASE
 
 enum Cue { INTERACTION, SABOTAGE, DETECTION, MIMIC_ENTER, MIMIC_EXIT, BERSERK, WIN, LOSS, SECRET, PUZZLED, GRUMBLE }
 
 var settings: AudioSettingsStore = AudioSettingsStore.new()
-var _music: AdaptiveMusic
+var _music: ADAPTIVE_MUSIC
 var _effects: Array[AudioStreamPlayer] = []
 var _cues: Array[AudioStreamWAV] = []
 var _next_voice: int = 0
@@ -20,7 +21,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	settings.load_settings()
 	apply_settings()
-	_music = AdaptiveMusic.new()
+	_music = ADAPTIVE_MUSIC.new()
 	add_child(_music)
 	for index: int in range(8):
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
