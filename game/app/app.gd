@@ -12,6 +12,7 @@ var hall: HallOfChaos = HallOfChaos.new()
 
 var _current_round: RoundController
 var _current_menu: MainMenu
+var _leaderboard_timer: Timer
 var _restart_pending: bool = false
 var _tutorial_seen: bool = false
 var consecutive_defeats: int = 0
@@ -27,6 +28,13 @@ var sound_effects_enabled: bool:
 
 func _ready() -> void:
 	hall.load_data()
+	get_window().focus_entered.connect(_refresh_leaderboard)
+	_leaderboard_timer = Timer.new()
+	_leaderboard_timer.wait_time = 1.0
+	_leaderboard_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_leaderboard_timer.timeout.connect(_refresh_leaderboard)
+	add_child(_leaderboard_timer)
+	_leaderboard_timer.start()
 	_create_main_menu()
 
 
@@ -91,6 +99,7 @@ func _replace_with_main_menu() -> void:
 	if not _restart_pending:
 		return
 	_restart_pending = false
+	_refresh_leaderboard()
 	_remove_current_screen()
 	_create_main_menu()
 
@@ -114,6 +123,10 @@ func _remove_current_screen() -> void:
 
 func _on_audio_settings_changed(music_is_enabled: bool, effects_are_enabled: bool) -> void:
 	_audio.set_settings(music_is_enabled, effects_are_enabled)
+
+
+func _refresh_leaderboard() -> void:
+	hall.tick()
 
 
 func _on_round_finished(result: RoundResult) -> void:

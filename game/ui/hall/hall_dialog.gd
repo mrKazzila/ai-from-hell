@@ -16,12 +16,15 @@ const PLACE_COLORS: Array[Color] = [GOLD, Color("d3e2f0"), Color("eda981")]
 const PLACE_BACKGROUNDS: Array[Color] = [Color("332d26"), Color("243542"), Color("302b2d")]
 const PANEL_WIDTH: float = 528.0
 const TAB_CONTENT_HEIGHT: float = 302.0
-const TAB_SUBTITLES: Array[String] = ["Best runs on this device", "AI vs Developer on this device"]
+const TAB_SUBTITLES: Array[String] = ["Best runs on this device", "All games on this device"]
 
 var _contents: VBoxContainer
 var _tabs: TabContainer
 var _tab_buttons: Array[Button] = []
 var _tab_subtitle: Label
+var _countdown: CountdownBadge
+var _countdown_waiting: Label
+var _score_rows: VBoxContainer
 var _nickname: LineEdit
 var _save: Button
 var _feedback: Label
@@ -44,11 +47,11 @@ func _ready() -> void:
 	panel.custom_minimum_size.x = PANEL_WIDTH
 	center.add_child(panel)
 	var panel_style: StyleBoxFlat = panel.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	panel_style.content_margin_top = 13
-	panel_style.content_margin_bottom = 13
+	panel_style.content_margin_top = 10
+	panel_style.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", panel_style)
 	_contents = VBoxContainer.new()
-	_contents.add_theme_constant_override("separation", 8)
+	_contents.add_theme_constant_override("separation", 5)
 	panel.add_child(_contents)
 	MicroTransition.install(self, panel, false)
 	hide()
@@ -59,7 +62,23 @@ func show_hall(hall: HallOfChaos) -> void:
 	_hall = hall
 	_result = null
 	_confirming_reset = false
+	if _hall != null:
+		_hall.tick()
 	_tab_subtitle = _add_heading("HALL OF CHAOS", TAB_SUBTITLES[0])
+	var countdown_slot: CenterContainer = CenterContainer.new()
+	countdown_slot.name = "CountdownSlot"
+	countdown_slot.custom_minimum_size = Vector2(360, 18)
+	_contents.add_child(countdown_slot)
+	_countdown = CountdownBadge.new()
+	_countdown.name = "LeaderboardCountdown"
+	_countdown.explanatory = true
+	_countdown.font_size = 12
+	_countdown.custom_minimum_size = Vector2(264, 18)
+	countdown_slot.add_child(_countdown)
+	_countdown_waiting = _add_label(countdown_slot, "Waiting for the first game", 13, MUTED)
+	_countdown_waiting.name = "CountdownWaiting"
+	_countdown_waiting.custom_minimum_size = Vector2(360, 18)
+	_countdown_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var selector: HBoxContainer = HBoxContainer.new()
 	selector.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -81,8 +100,12 @@ func show_hall(hall: HallOfChaos) -> void:
 	_tabs.custom_minimum_size.y = TAB_CONTENT_HEIGHT
 	_tabs.add_theme_stylebox_override("panel", _surface(INK, 12, 14, 8, LINE))
 	_contents.add_child(_tabs)
-	_add_scores(hall)
+	_add_scores()
 	_add_stats(hall)
+	if _hall != null:
+		_hall.leaderboard_changed.connect(_on_hall_changed)
+		_hall.countdown_updated.connect(_update_countdown)
+	_update_countdown()
 
 	var close: Button = _add_button(_contents, "Close", close_requested.emit)
 	close.name = "CloseButton"
@@ -122,25 +145,60 @@ func _link_focus(buttons: Array[Button]) -> void:
 		button.focus_previous = button.get_path_to(buttons[posmod(index - 1, buttons.size())])
 
 
-func _add_scores(hall: HallOfChaos) -> void:
-	var scores: VBoxContainer = VBoxContainer.new()
-	scores.name = "Scores"
-	scores.add_theme_constant_override("separation", 1)
-	_tabs.add_child(scores)
-	if hall == null or hall.entries.is_empty():
-		scores.alignment = BoxContainer.ALIGNMENT_CENTER
-		var empty: Label = _add_label(scores, "No records yet. Be the first to escape!", 17, MUTED)
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		return
+func _add_scores() -> void:
+	_score_rows = VBoxContainer.new()
+	_score_rows.name = "Scores"
+	_score_rows.add_theme_constant_override("separation", 1)
+	_tabs.add_child(_score_rows)
+	_populate_scores()
 
-	scores.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_add_score_row(scores, ["#", "PLAYER", "RESULT", "TIME"], -1)
-	_add_separator(scores)
-	for index: int in hall.entries.size():
-		var entry: Dictionary = hall.entries[index]
+
+func _populate_scores() -> void:
+	if _score_rows == null:
+		return
+	for child: Node in _score_rows.get_children():
+		_score_rows.remove_child(child)
+		child.queue_free()
+	_score_rows.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_add_score_row(_score_rows, ["#", "PLAYER", "RESULT", "TIME"], -1)
+	_add_separator(_score_rows)
+	if _hall == null or _hall.entries.is_empty():
+		var empty: VBoxContainer = VBoxContainer.new()
+		empty.name = "EmptyState"
+		empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		empty.alignment = BoxContainer.ALIGNMENT_CENTER
+		empty.add_theme_constant_override("separation", 0)
+		_score_rows.add_child(empty)
+		_add_label(empty, "No records yet.", 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_add_label(empty, "Be the first to cause chaos!", 15, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return
+	for index: int in _hall.entries.size():
+		var entry: Dictionary = _hall.entries[index]
 		var category: String = entry["outcome"]
 		var time: String = RoundResult.format_time(entry["elapsed_tenths"], true)
-		_add_score_row(scores, [str(index + 1), entry["nickname"], category.replace("_", " "), time], index, _victory_color(category))
+		_add_score_row(_score_rows, [str(index + 1), entry["nickname"], category.replace("_", " "), time], index, _victory_color(category))
+
+
+func _on_hall_changed() -> void:
+	if not visible or _result != null:
+		return
+	_populate_scores()
+	_update_countdown()
+
+
+func _update_countdown() -> void:
+	if _countdown == null or _result != null:
+		return
+	if _hall == null or not _hall.has_active_period():
+		_countdown.hide()
+		_countdown_waiting.show()
+		return
+	_countdown_waiting.hide()
+	_countdown.set_countdown(_hall.remaining_seconds())
+
+
+static func countdown_color(remaining: int) -> Color:
+	return CountdownBadge.countdown_color(remaining)
 
 
 func show_submission(hall: HallOfChaos, result: RoundResult, rank: int) -> void:
@@ -241,8 +299,16 @@ func _confirm_reset() -> void:
 
 
 func _clear() -> void:
+	if _hall != null:
+		if _hall.leaderboard_changed.is_connected(_on_hall_changed):
+			_hall.leaderboard_changed.disconnect(_on_hall_changed)
+		if _hall.countdown_updated.is_connected(_update_countdown):
+			_hall.countdown_updated.disconnect(_update_countdown)
 	_tabs = null
 	_tab_subtitle = null
+	_countdown = null
+	_countdown_waiting = null
+	_score_rows = null
 	_tab_buttons.clear()
 	for child: Node in _contents.get_children():
 		_contents.remove_child(child)

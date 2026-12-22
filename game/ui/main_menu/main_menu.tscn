@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://game/ui/main_menu/main_menu.gd" id="1_main_menu"]
 [ext_resource type="Texture2D" path="res://assets/ui/main_menu_hero.webp" id="2_splash"]
@@ -9,6 +9,7 @@
 [ext_resource type="Theme" path="res://game/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Script" path="res://game/ui/main_menu/winter_decor.gd" id="winter"]
 [ext_resource type="Script" path="res://game/ui/main_menu/key_art_effects.gd" id="effects"]
+[ext_resource type="Script" path="res://game/ui/hall/countdown_badge.gd" id="countdown_badge"]
 
 [sub_resource type="SystemFont" id="title_font"]
 font_names = PackedStringArray("Noto Sans")
@@ -242,6 +243,18 @@ offset_bottom = -20.0
 theme_override_font_sizes/font_size = 16
 text = "HALL OF CHAOS"
 tooltip_text = "Best runs and booth statistics"
+
+[node name="HallCountdown" type="PanelContainer" parent="MenuContent"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 130.0
+offset_top = -82.0
+offset_right = 210.0
+offset_bottom = -58.0
+mouse_filter = 2
+focus_mode = 0
+visible = false
+script = ExtResource("countdown_badge")
 
 [node name="HowToPlay" parent="." instance=ExtResource("3_how_to_play")]
 

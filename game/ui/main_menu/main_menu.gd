@@ -8,6 +8,7 @@ var hall: HallOfChaos
 var _hall_dialog: HallDialog
 
 @onready var _hall_button: Button = $MenuContent/HallButton
+@onready var _hall_countdown: CountdownBadge = $MenuContent/HallCountdown
 @onready var _menu_content: Control = $MenuContent
 @onready var _play_button: Button = $MenuContent/PlayButton
 @onready var _help_button: Button = $MenuContent/HelpButton
@@ -34,6 +35,10 @@ func _ready() -> void:
 	_credits.close_requested.connect(_on_credits_closed)
 	_audio_settings.close_requested.connect(_on_audio_settings_closed)
 	_audio_settings.settings_changed.connect(_on_audio_settings_changed)
+	if hall != null:
+		hall.leaderboard_changed.connect(_update_hall_countdown)
+		hall.countdown_updated.connect(_update_hall_countdown)
+	_update_hall_countdown()
 
 
 func set_audio_settings(music_is_enabled: bool, effects_are_enabled: bool) -> void:
@@ -61,8 +66,17 @@ func _on_audio_pressed() -> void:
 
 
 func _on_hall_pressed() -> void:
+	if hall != null:
+		hall.tick()
 	_open_modal(_hall_dialog)
 	_hall_dialog.show_hall(hall)
+
+
+func _update_hall_countdown() -> void:
+	if hall == null or not hall.has_active_period():
+		_hall_countdown.hide()
+		return
+	_hall_countdown.set_countdown(hall.remaining_seconds())
 
 
 func _open_modal(modal: Control) -> void:

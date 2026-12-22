@@ -32,14 +32,17 @@ func read() -> Dictionary:
 	return parsed
 
 
-func write(entries: Array[Dictionary], counts: Dictionary) -> Error:
+func write(entries: Array[Dictionary], counts: Dictionary, leaderboard_expires_at: int = 0) -> Error:
 	if not writes_allowed:
 		return ERR_FILE_UNRECOGNIZED
 	var temp_path: String = path + ".tmp"
 	var file: FileAccess = FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	file.store_string(JSON.stringify({"version": SCHEMA, "entries": entries, "counts": counts}))
+	var data: Dictionary = {"version": SCHEMA, "entries": entries, "counts": counts}
+	if leaderboard_expires_at > 0:
+		data["leaderboard_expires_at"] = leaderboard_expires_at
+	file.store_string(JSON.stringify(data))
 	file.flush()
 	var error: Error = file.get_error()
 	file.close()
