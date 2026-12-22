@@ -281,7 +281,7 @@ func get_mimic_exit_positions(include_local_fallback: bool = false) -> Array[Vec
 
 func has_safe_mimic_exit(agent: AIAgent) -> bool:
 	for exit_position: Vector2 in get_mimic_exit_positions(true):
-		if agent.can_occupy_position(exit_position):
+		if agent.can_reach_position(global_position, exit_position, true):
 			return true
 	return false
 

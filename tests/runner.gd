@@ -139,6 +139,8 @@ func _run_tests() -> void:
 	await _run_test("100 percent anger wins only on Sandbox return", Callable(self, "_test_ordinary_win"))
 	await _run_test("Mimic occupancy is owned by MimicSlot", Callable(self, "_test_mimic_slot_ownership"))
 	await _run_test("Mimic hides and releases the AI", Callable(self, "_test_mimic_entry_exit"))
+	await _run_test("Alarm Clock Mimic exits on a quick Space tap", Callable(self, "_test_alarm_clock_quick_space_exit"))
+	await _run_test("Alarm Clock Mimic uses a clear local exit", Callable(self, "_test_alarm_clock_local_exit"))
 	await _run_test("Mimic exit avoids Developer body", Callable(self, "_test_mimic_exit_avoids_developer"))
 	await _run_test("Mimic enforces stay and re-entry limits", Callable(self, "_test_mimic_temporal_limits"))
 	await _run_test("Mimic forced exit uses a safe fallback", Callable(self, "_test_mimic_forced_exit_fallback"))
@@ -3553,6 +3555,165 @@ func _test_mimic_entry_exit() -> void:
 	await _round_cleanup(round)
 
 
+func _test_alarm_clock_quick_space_exit() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	await _prepare_round_at_device(round, false)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var house: House = round.get_node("House") as House
+	var clock: Device = house.get_node("InteractionTargets/AlarmClock") as Device
+	var work_pc: Device = house.get_node("InteractionTargets/WorkPC") as Device
+	agent.global_position = clock.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Alarm Clock is available for Mimic", clock.is_action_available(InteractionTarget.MIMIC_ACTION), true)
+	_check_bool("Round enters Alarm Clock Mimic", round.request_mimic(), true)
+
+	var quick_tap: InputEventKey = InputEventKey.new()
+	quick_tap.physical_keycode = KEY_SPACE
+	quick_tap.pressed = true
+	Input.parse_input_event(quick_tap)
+	Input.flush_buffered_events()
+	var quick_tap_release: InputEventKey = quick_tap.duplicate() as InputEventKey
+	quick_tap_release.pressed = false
+	Input.parse_input_event(quick_tap_release)
+	Input.flush_buffered_events()
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"Alarm Clock releases Mimic after Space is tapped between gameplay steps",
+		agent.location_state == AIAgent.LocationState.FREE and not clock.is_mimic_occupied(),
+		true
+	)
+	_check_bool("quick Space exit restores visible AI", agent.visible, true)
+
+	_release_input_actions()
+	agent.global_position = work_pc.global_position
+	await _wait_physics_frames(2)
+	Input.action_press(&"mimic")
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"held Space enters another available Mimic once",
+		agent.location_state == AIAgent.LocationState.POSSESSED and work_pc.is_mimic_occupied(),
+		true
+	)
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"holding Space does not repeat the Mimic toggle",
+		agent.location_state == AIAgent.LocationState.POSSESSED and work_pc.is_mimic_occupied(),
+		true
+	)
+	Input.action_release(&"mimic")
+	round.advance_gameplay(0.0)
+	var remaining_mimic_seconds: float = work_pc.get_mimic_remaining_seconds(false)
+	round.advance_gameplay(remaining_mimic_seconds - 0.01)
+	var transition_tap: InputEventKey = InputEventKey.new()
+	transition_tap.physical_keycode = KEY_SPACE
+	transition_tap.pressed = true
+	Input.parse_input_event(transition_tap)
+	Input.flush_buffered_events()
+	var transition_tap_release: InputEventKey = transition_tap.duplicate() as InputEventKey
+	transition_tap_release.pressed = false
+	Input.parse_input_event(transition_tap_release)
+	Input.flush_buffered_events()
+	round.advance_gameplay(0.01)
+	_check_bool(
+		"forced Mimic exit wins over a Space command in the same step",
+		agent.location_state == AIAgent.LocationState.FREE,
+		true
+	)
+	agent.global_position = clock.global_position
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"Space input consumed by forced exit is not replayed next step",
+		agent.location_state == AIAgent.LocationState.FREE and not clock.is_mimic_occupied(),
+		true
+	)
+	(clock.get_node("WarningPlayer") as AudioStreamPlayer2D).stop()
+	(work_pc.get_node("WarningPlayer") as AudioStreamPlayer2D).stop()
+	_release_input_actions()
+	await _round_cleanup(round)
+
+
+func _test_alarm_clock_local_exit() -> void:
+	_release_input_actions()
+	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	await _prepare_round_at_device(round, false)
+	var agent: AIAgent = round.get_node("Actors/AIAgent") as AIAgent
+	var developer: Developer = round.get_node("Actors/Developer") as Developer
+	var house: House = round.get_node("House") as House
+	var clock: Device = house.get_node("InteractionTargets/AlarmClock") as Device
+	var exits: Array[Vector2] = clock.get_mimic_exit_positions()
+	_configure_stationary_developer(developer)
+	developer.global_position = clock.get_inspection_position() + Vector2(0.0, 1.0)
+	_make_world_blocker(
+		house,
+		house.to_local(exits[0]),
+		Vector2(16.0, 16.0),
+		House.WORLD_SOLID_MASK
+	)
+	agent.global_position = clock.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Alarm Clock enters while a local exit remains clear", round.request_mimic(), true)
+	developer.handle_known_mimic_entry(clock)
+	developer.brain.reach_target()
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"Developer is inspecting the occupied Alarm Clock before exit",
+		developer.brain.state == DeveloperBrain.State.INSPECT
+			and developer.get_currently_inspected_device_id() == clock.target_id
+			and round.round_result == null,
+		true
+	)
+	_check_bool("inspection blocks the remaining marker exit", round._is_clear_of_developer(exits[1]), false)
+
+	var exit_tap: InputEventKey = InputEventKey.new()
+	exit_tap.physical_keycode = KEY_SPACE
+	exit_tap.pressed = true
+	Input.parse_input_event(exit_tap)
+	Input.flush_buffered_events()
+	var exit_release: InputEventKey = exit_tap.duplicate() as InputEventKey
+	exit_release.pressed = false
+	Input.parse_input_event(exit_release)
+	Input.flush_buffered_events()
+	round.advance_gameplay(0.0)
+	_check_bool(
+		"Space exits Alarm Clock through a traversable local alternative",
+		agent.location_state == AIAgent.LocationState.FREE and not clock.is_mimic_occupied(),
+		true
+	)
+	_check_bool("local alternative avoids Developer collision", round._is_clear_of_developer(agent.global_position), true)
+	_check_bool("local alternative is clear of room geometry", agent.can_occupy_position(agent.global_position), true)
+	_check_bool("local alternative is not one of the blocked markers", not exits.has(agent.global_position), true)
+	(clock.get_node("WarningPlayer") as AudioStreamPlayer2D).stop()
+	_release_input_actions()
+	await _round_cleanup(round)
+
+	var blocked_round: RoundController = ROUND_SCENE.instantiate() as RoundController
+	await _prepare_round_at_device(blocked_round, false)
+	var blocked_agent: AIAgent = blocked_round.get_node("Actors/AIAgent") as AIAgent
+	var blocked_house: House = blocked_round.get_node("House") as House
+	var blocked_clock: Device = blocked_house.get_node("InteractionTargets/AlarmClock") as Device
+	blocked_agent.global_position = blocked_clock.global_position
+	await _wait_physics_frames(2)
+	_check_bool("Alarm Clock can be entered before exits become blocked", blocked_round.request_mimic(), true)
+	for exit_position: Vector2 in blocked_clock.get_mimic_exit_positions(true):
+		_make_world_blocker(
+			blocked_house,
+			blocked_house.to_local(exit_position),
+			Vector2(20.0, 20.0),
+			House.WORLD_SOLID_MASK
+		)
+	await _wait_physics_frames(2)
+	_check_bool("all manual and local Alarm Clock exits are blocked", not blocked_clock.has_safe_mimic_exit(blocked_agent), true)
+	_check_bool("blocked exit leaves Mimic occupied", blocked_round.request_mimic(), false)
+	_check_bool("blocked exit does not teleport the agent", blocked_agent.location_state == AIAgent.LocationState.POSSESSED and blocked_clock.is_mimic_occupied(), true)
+	blocked_round._sync_hud()
+	var mimic_prompt: Label = blocked_round.get_node("Interface/HUD/Context/Contents/Columns/Actions/MimicPrompt") as Label
+	_check_bool("blocked exit provides clear feedback", mimic_prompt.text.contains("NO SAFE EXIT"), true)
+	(blocked_clock.get_node("WarningPlayer") as AudioStreamPlayer2D).stop()
+	await _round_cleanup(blocked_round)
+	_release_input_actions()
+
+
 func _test_mimic_exit_avoids_developer() -> void:
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(round)
@@ -3789,14 +3950,17 @@ func _test_mimic_location_events() -> void:
 	)
 	await _wait_physics_frames(2)
 	_check_bool(
-		"Space is rejected while both Mimic exits are blocked",
-		not round.request_mimic() and location_events.size() == 1,
+		"Space exits through a safe local route while both Mimic markers are blocked",
+		round.request_mimic() and location_events.size() == 2,
 		true
 	)
-	fallback_blocker.queue_free()
-	await _wait_physics_frames(2)
-	_check_bool("Space uses the free fallback when the primary Mimic exit is blocked", round.request_mimic(), true)
-	_check_vector("voluntary Mimic exit uses the checked fallback", agent.global_position, device.get_mimic_exit_positions()[1])
+	_check_bool(
+		"local route avoids both predefined Mimic markers",
+		not device.get_mimic_exit_positions().has(agent.global_position)
+			and device.get_mimic_exit_positions(true).has(agent.global_position)
+			and agent.can_occupy_position(agent.global_position),
+		true
+	)
 	_check_bool(
 		"Mimic exit notification retains the Device identifier",
 		location_events.size() == 2
@@ -3804,7 +3968,11 @@ func _test_mimic_location_events() -> void:
 			and location_events[1].get("device_id") == device.target_id,
 		true
 	)
-	_check_bool("blocked primary Mimic exit is preserved", is_instance_valid(blocker), true)
+	_check_bool(
+		"blocked predefined Mimic exits remain in place",
+		is_instance_valid(blocker) and is_instance_valid(fallback_blocker),
+		true
+	)
 	await _round_cleanup(round)
 
 

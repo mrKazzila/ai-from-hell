@@ -27,6 +27,7 @@ signal fullscreen_requested
 
 var _short_cooldown_text: String = ""
 var _short_cooldown_remaining: float = 0.0
+var _mimic_exit_feedback_remaining: float = 0.0
 
 var _completion_text: String = ""
 var _completion_remaining: float = 0.0
@@ -76,6 +77,9 @@ func present_state(state: RoundHUDState) -> void:
 	var interaction_prompt: String = state.interaction_prompt
 	if _short_cooldown_remaining > 0.0 and not interaction_prompt.is_empty() and state.action_name.is_empty() and state.sabotage_cooldown_remaining <= 0.0:
 		interaction_prompt = _short_cooldown_text
+	var mimic_prompt: String = state.mimic_prompt
+	if _mimic_exit_feedback_remaining > 0.0 and not mimic_prompt.is_empty():
+		mimic_prompt = "NO SAFE EXIT — WAIT FOR CLEAR SPACE"
 	$Context.visible = not interaction_prompt.is_empty() or not state.mimic_prompt.is_empty() or state.sandbox_seconds_remaining >= 0.0 or state.sandbox_cooldown_seconds_remaining > 0.0 or state.mimic_suspicion >= 0.0 or state.detected or not state.inspected_device_name.is_empty()
 	_objective_label.text = "Escape the Sandbox" if state.is_in_sandbox else "Enrage the Developer"
 	var show_completion: bool = _completion_remaining > 0.0 and state.action_name.is_empty() and not state.detected and state.inspected_device_name.is_empty() and _berserk_notification_seconds_remaining <= 0.0
@@ -94,7 +98,7 @@ func present_state(state: RoundHUDState) -> void:
 	$Context/Contents/Columns/Actions/CooldownProgress.value = state.sabotage_cooldown_progress * 100.0
 	if cooldown_visible:
 		_interaction_prompt.text = "     " + state.interaction_prompt
-	_set_prompt(_mimic_prompt, state.mimic_prompt)
+	_set_prompt(_mimic_prompt, mimic_prompt)
 	_action_label.visible = not state.action_name.is_empty() or show_completion
 	_action_label.text = _completion_text if show_completion else state.action_name
 	_action_progress.visible = not state.action_name.is_empty()
@@ -154,6 +158,10 @@ func present_short_cooldown(seconds: float) -> void:
 	_short_cooldown_remaining = 0.35
 
 
+func present_mimic_exit_blocked() -> void:
+	_mimic_exit_feedback_remaining = 2.0
+
+
 func present_final_hunt(_duration: float) -> void:
 	_is_final_hunt_active = true
 	_urgency_elapsed_seconds = 0.0
@@ -164,6 +172,7 @@ func present_final_hunt(_duration: float) -> void:
 
 func _process(delta: float) -> void:
 	_short_cooldown_remaining = maxf(0.0, _short_cooldown_remaining - delta)
+	_mimic_exit_feedback_remaining = maxf(0.0, _mimic_exit_feedback_remaining - delta)
 	_completion_remaining = maxf(0.0, _completion_remaining - delta)
 	if _anger_flash_remaining > 0.0:
 		_anger_flash_remaining = maxf(0.0, _anger_flash_remaining - maxf(delta, 0.0))

@@ -3,6 +3,7 @@ class_name AIAgent
 
 const MOVE_SPEED: float = GameBalance.DEFAULT_AGENT_SPEED
 const WORLD_SOLID_MASK: int = 1
+const DEVELOPER_COLLISION_MASK: int = 4
 const PLAYER_LAYER_INDEX: int = 2
 const GLITCH_CYCLE_SECONDS: float = 0.6
 const GLITCH_DURATION_SECONDS: float = 0.12
@@ -213,17 +214,38 @@ func get_body_collision_shape() -> CollisionShape2D:
 	return _collision_shape
 
 
-func can_occupy_position(world_position: Vector2) -> bool:
+func can_occupy_position(world_position: Vector2, collision_mask: int = WORLD_SOLID_MASK) -> bool:
 	if not is_inside_tree() or _collision_shape.shape == null:
 		return false
 
 	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
 	query.shape = _collision_shape.shape
 	query.transform = Transform2D(0.0, world_position)
-	query.collision_mask = WORLD_SOLID_MASK
+	query.collision_mask = collision_mask
 	query.collide_with_bodies = true
 	var overlaps: Array[Dictionary] = get_world_2d().direct_space_state.intersect_shape(query, 1)
 	return overlaps.is_empty()
+
+
+func can_reach_position(
+	start_position: Vector2, target_position: Vector2, include_developer: bool = false
+) -> bool:
+	var collision_mask: int = WORLD_SOLID_MASK
+	if include_developer:
+		collision_mask |= DEVELOPER_COLLISION_MASK
+	if not can_occupy_position(target_position, collision_mask):
+		return false
+	if start_position.is_equal_approx(target_position):
+		return true
+
+	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+	query.shape = _collision_shape.shape
+	query.transform = Transform2D(0.0, start_position)
+	query.motion = target_position - start_position
+	query.collision_mask = collision_mask
+	query.collide_with_bodies = true
+	var motion_fractions: PackedFloat32Array = get_world_2d().direct_space_state.cast_motion(query)
+	return motion_fractions[0] >= 1.0 and motion_fractions[1] >= 1.0
 
 
 func _constrain_sandbox_movement(delta: float) -> void:

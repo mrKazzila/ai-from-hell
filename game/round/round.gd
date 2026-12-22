@@ -215,7 +215,9 @@ func advance_gameplay(delta: float) -> void:
 	var transition_deadline_reached: bool = (
 		(sandbox_expired and sandbox_transition_completed) or mimic_transition_completed
 	)
-	var interaction_intent: StringName = &"" if transition_deadline_reached else _agent.get_interaction_intent()
+	var interaction_intent: StringName = _agent.get_interaction_intent()
+	if transition_deadline_reached:
+		interaction_intent = &""
 	var movement_vector: Vector2 = (
 		_agent.get_movement_vector()
 		if _agent.current_action == AIAgent.CurrentAction.NONE and not transition_deadline_reached
@@ -535,7 +537,7 @@ func _enter_mimic(device: Device) -> bool:
 
 
 func _leave_mimic() -> bool:
-	return _exit_mimic_to_safe_position()
+	return _exit_mimic_to_safe_position(true, true)
 
 
 func _force_mimic_exit() -> bool:
@@ -543,11 +545,15 @@ func _force_mimic_exit() -> bool:
 	return _exit_mimic_to_safe_position(true)
 
 
-func _exit_mimic_to_safe_position(include_local_fallback: bool = false) -> bool:
+func _exit_mimic_to_safe_position(
+	include_local_fallback: bool = false, validate_path: bool = false
+) -> bool:
 	var device: Device = _agent.current_mimic_device
 	if device == null:
 		return false
 	for exit_position: Vector2 in device.get_mimic_exit_positions(include_local_fallback):
+		if validate_path and not _agent.can_reach_position(device.global_position, exit_position, true):
+			continue
 		if not _is_clear_of_developer(exit_position):
 			continue
 		if not _agent.exit_mimic(exit_position):
@@ -555,6 +561,8 @@ func _exit_mimic_to_safe_position(include_local_fallback: bool = false) -> bool:
 		agent_location_changed.emit(_agent.location_state, device.target_id)
 		audio_cue_requested.emit(AudioController.Cue.MIMIC_EXIT)
 		return true
+	if validate_path:
+		_hud.present_mimic_exit_blocked()
 	return false
 
 
