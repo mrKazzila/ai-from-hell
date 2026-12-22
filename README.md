@@ -4,7 +4,10 @@
 
 <p align="center">A tiny rogue AI. One very smart home. One Developer who really needs a quiet day.</p>
 
-<p align="center"><a href="#run-locally">Run the game locally</a></p>
+<p align="center">
+  <a href="https://mrkazzila.itch.io/ai-from-hell"><img src="https://img.shields.io/badge/Play_on_itch.io-FA5C5C?style=for-the-badge&amp;logo=itchdotio&amp;logoColor=white" alt="Play on itch.io"></a>
+  <a href="#run-locally"><img src="https://img.shields.io/badge/Run_locally-245877?style=for-the-badge&amp;logo=godotengine&amp;logoColor=white" alt="Run locally"></a>
+</p>
 
 <p align="center">
   <img src="docs/media/main-menu.webp" alt="AI From Hell main menu: a blue AI escapes into a snowy smart home while its creator gives chase" width="900">
@@ -25,13 +28,57 @@
 
 The house has **eight different sabotages**. The Developer reacts to what he sees and hears, repairs broken devices, and grows more alert as his anger rises. Between your little disasters, he may take a break or share a thought in a bubble. Try new routes and hiding spots on each run. There are several endings and secrets to find.
 
-## Screenshots
+## Gameplay in Action
+
+<p align="center"><strong>Sabotage</strong><br>Give the smart home some very bad ideas.</p>
+
+<p align="center">
+  <img src="docs/media/gameplay/sabotage.gif" alt="Animated gameplay showing the AI sabotaging a smart home device" width="640">
+</p>
+
+<p align="center"><strong>Mimic</strong><br>Nothing to see here. Just a perfectly innocent device.</p>
+
+<p align="center">
+  <img src="docs/media/gameplay/mimic.gif" alt="Animated gameplay showing the AI hiding inside a device with Mimic" width="640">
+</p>
+
+<p align="center"><strong>Final Hunt</strong><br>You've ruined his day. Now make it back to the Sandbox!</p>
+
+<p align="center">
+  <img src="docs/media/gameplay/hunt.gif" alt="Animated gameplay showing the Developer chasing the AI during the Final Hunt" width="640">
+</p>
+
+<details>
+<summary>More screenshots</summary>
 
 | | |
 | :---: | :---: |
 | <img src="docs/media/gameplay-overview.webp" alt="Pixel art smart home with the blue AI in the living room and the Developer nearby" width="440"><br>**Explore the smart home** | <img src="docs/media/sabotage-television.webp" alt="Pixel art gameplay showing the AI sabotaging a device in the smart home" width="440"><br>**Make the devices misbehave** |
 | <img src="docs/media/mimic-router.webp" alt="Pixel art gameplay showing the AI hiding inside a device with Mimic" width="440"><br>**Hide with Mimic** | <img src="docs/media/developer-coffee-break.webp" alt="Pixel art gameplay showing the Developer taking a break" width="440"><br>**Watch the Developer's routine** |
 | <img src="docs/media/final-hunt.webp" alt="Pixel art gameplay during the Final Hunt with the Developer in Berserk mode" width="440"><br>**Survive the Final Hunt** | <img src="docs/media/regular-victory.webp" alt="The AI WINS result screen after the AI returns to its Sandbox" width="440"><br>**Get back home in time** |
+
+</details>
+
+
+## 🏆 Hall of Chaos
+
+Think you can cause more chaos than your friends?
+
+Compete on the same device, beat the fastest runs,
+and leave your nickname on the leaderboard.
+
+- **Top 10** — The best successful runs.
+- **Booth Stats** — AI vs Developer victories and win rates.
+- **3-hour rotation** — A fresh chance to become the champion.
+
+<p align="center">
+  <img src="docs/media/hall-of-chaos.webp"
+       alt="Hall of Chaos local leaderboard" width="640">
+</p>
+
+Perfect wins rank above Secret and Regular wins.
+Within each category, the fastest player wins.
+
 
 ## Controls
 
@@ -50,7 +97,7 @@ The house has **eight different sabotages**. The Developer reacts to what he see
 
 ## About the Project
 
-Created by **Ilya Kazakov** as a solo, AI-assisted game project for the **Cloud9 × JetBrains Global Hackathon**. This is a completed hackathon game.
+Created by **Ilya Kazakov** as a solo, AI-assisted game project for the **Cloud9 × JetBrains Global Hackathon**.
 
 ## Run Locally
 
