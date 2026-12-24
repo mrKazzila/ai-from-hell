@@ -189,7 +189,11 @@ func _test_model() -> void:
 	hall.load_data()
 	_check("empty scores and statistics", hall.entries.is_empty() and hall.total_games() == 0 and hall.win_rate() == 0)
 	_check("nickname normalization", HallOfChaos.normalize_nickname(" aZ9 ") == "AZ9")
-	for invalid: String in ["AB", "ABCDEFGHI", "éVA", "ßAA", "A B", "[B]", "AA!"]:
+	for length: int in [3, 8, 12]:
+		var nickname: String = "W".repeat(length)
+		_check("accept %d-character nickname" % length, HallOfChaos.normalize_nickname(nickname) == nickname)
+	_check("trim a padded maximum-length nickname", HallOfChaos.normalize_nickname("  %s  " % "W".repeat(12)) == "W".repeat(12))
+	for invalid: String in ["AB", "W".repeat(13), "  %s  " % "W".repeat(13), "éVA", "ßAA", "A B", "[B]", "AA!"]:
 		_check("reject nickname " + invalid, HallOfChaos.normalize_nickname(invalid).is_empty())
 	for outcome: RoundResult.Outcome in [RoundResult.Outcome.NONE, RoundResult.Outcome.AGENT_CAPTURED, RoundResult.Outcome.EMERGENCY_CONTAINMENT, RoundResult.Outcome.SESSION_EXPIRED]:
 		var loss: RoundResult = RoundResult.new(outcome)
@@ -226,6 +230,19 @@ func _test_persistence() -> void:
 	_check("reset preserves audio settings", audio.load_settings() == OK and not audio.music_enabled and audio.sfx_enabled)
 	hall.load_data()
 	_check("reopen after reset stays empty", hall.entries.is_empty() and hall.total_games() == 0)
+	var long_name: String = "W".repeat(12)
+	var long_name_hall: HallOfChaos = _hall("twelve-character.json")
+	long_name_hall.load_data(1000)
+	var long_name_result: RoundResult = _round(PERFECT, 9.0)
+	long_name_hall.record_round(long_name_result, 1000)
+	var long_name_saved: Dictionary = long_name_hall.submit(long_name_result, long_name, 1000)
+	var reloaded_long_name: HallOfChaos = _hall("twelve-character.json")
+	reloaded_long_name.load_data(1001)
+	_check("save and reload a maximum-length nickname", long_name_saved.get("rank") == 1 and reloaded_long_name.entries.size() == 1 and reloaded_long_name.entries[0]["nickname"] == long_name)
+	_write("old-nickname.json", JSON.stringify({"version": 1, "entries": [{"nickname": "abcdefgh", "outcome": HallOfChaos.REGULAR, "elapsed_tenths": 10}], "counts": {}}))
+	var old_name_hall: HallOfChaos = _hall("old-nickname.json")
+	old_name_hall.load_data(1001)
+	_check("existing eight-character nickname remains valid", old_name_hall.entries.size() == 1 and old_name_hall.entries[0]["nickname"] == "ABCDEFGH")
 	var future: String = '{"version":99,"entries":[]}'
 	_write("future.json", future)
 	hall = _hall("future.json")
@@ -313,7 +330,35 @@ func _test_ui() -> void:
 	var nickname: LineEdit = dialog.find_child("Nickname", true, false) as LineEdit
 	var save: Button = dialog.find_child("SaveScore", true, false) as Button
 	_check("qualifying victory focuses nickname; submission fits", dialog.visible and nickname.has_focus() and _fits(dialog))
+	_check("submission prompt states the 3–12 character limit", nickname.placeholder_text == "3–12 letters or digits")
+	var nickname_text_width: float = nickname.get_theme_font("font").get_string_size("W".repeat(12), HORIZONTAL_ALIGNMENT_LEFT, -1.0, nickname.get_theme_font_size("font_size")).x
+	_check("submission field can display twelve wide characters", nickname.size.x >= nickname_text_width + 20.0)
+	await _key(KEY_TAB)
+	_check("Tab reaches Skip from an invalid nickname field", (dialog.find_child("SkipScore", true, false) as Button).has_focus())
+	await _key(KEY_TAB, false, 0, true)
+	_check("Shift+Tab returns from Skip to nickname", nickname.has_focus())
 	await _snapshot("05-submission")
+	for length: int in [2, 3, 8, 12, 13]:
+		nickname.text = "W".repeat(length)
+		nickname.text_changed.emit(nickname.text)
+		_check("submission validation handles %d characters" % length, save.disabled == (length < 3 or length > 12))
+	_check("invalid length guidance matches the 3–12 rule", "3–12" in dialog._feedback.text)
+	nickname.text = "  %s  " % "W".repeat(12)
+	nickname.text_changed.emit(nickname.text)
+	_check("padded maximum-length input validates after trimming", not save.disabled and nickname.text.length() == 16)
+	nickname.text = "W".repeat(12)
+	nickname.text_changed.emit(nickname.text)
+	await _snapshot("submission-wide-nickname")
+	for resolution: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		root.size = resolution
+		await _settle()
+		_check("maximum-name submission dialog fits at %s" % resolution, dialog.visible and nickname.has_focus() and _fits(dialog) and nickname.size.x >= nickname_text_width + 20.0)
+		await _snapshot("submission-wide-nickname-%d" % resolution.x)
+	root.size = Vector2i(960, 540)
+	await _settle()
+	nickname.text = "W".repeat(13)
+	nickname.text_changed.emit(nickname.text)
+	_check("thirteen-character input stays intact and invalid", save.disabled and nickname.text.length() == 13)
 	await _key(KEY_R, false, 114)
 	await _key(KEY_W, false, 119)
 	await _key(KEY_A, false, 97)
@@ -322,6 +367,8 @@ func _test_ui() -> void:
 	await _key(KEY_E, false, 101)
 	await _key(KEY_SPACE, false, 32)
 	_check("typing gameplay keys remains inside the modal", app._current_round == first and nickname.text.begins_with("rwasde"))
+	await _key(KEY_BACKSPACE, true)
+	_check("Hall reset chord is ignored while nickname modal is open", dialog.visible and not dialog._confirming_reset and app._current_round == first)
 	nickname.text = "A!"
 	nickname.text_changed.emit(nickname.text)
 	await _key(KEY_ENTER)
@@ -332,6 +379,15 @@ func _test_ui() -> void:
 	_check("nickname comparison uses the same category", "FASTER RUN" in dialog._feedback.text)
 	nickname.text = " run1 "
 	nickname.text_changed.emit(nickname.text)
+	_check("trimmed valid nickname enables Save Score", not save.disabled)
+	await _key(KEY_TAB)
+	_check("Tab reaches enabled Save Score", save.has_focus())
+	await _key(KEY_TAB)
+	_check("Tab reaches Skip from Save Score", (dialog.find_child("SkipScore", true, false) as Button).has_focus())
+	await _key(KEY_TAB, false, 0, true)
+	_check("Shift+Tab returns from Skip to Save Score", save.has_focus())
+	await _key(KEY_TAB, false, 0, true)
+	_check("Shift+Tab returns from Save Score to nickname", nickname.has_focus())
 	await _key(KEY_ENTER)
 	_check("Enter saves once and restores restart focus", not dialog.visible and screen._restart_button.has_focus() and app.hall.entries[0]["nickname"] == "RUN1")
 	_check("record feedback uses first-place improvement", "NEW RECORD" in screen._message_label.text and "Score Saved" in screen._message_label.text)
@@ -346,9 +402,10 @@ func _test_ui() -> void:
 	screen = app._current_round.get_node("Interface/ResultScreen") as ResultScreen
 	dialog = screen.get_node("ScoreDialog") as HallDialog
 	await _settle()
-	_check("equal record still qualifies behind earlier saved score", dialog.visible and app.hall.rank_for(app._current_round.round_result) == 2)
+	nickname = dialog.find_child("Nickname", true, false) as LineEdit
+	_check("reopened score dialog autofocuses and still ranks below the earlier score", dialog.visible and nickname.has_focus() and app.hall.rank_for(app._current_round.round_result) == 2)
 	await _key(KEY_ESCAPE)
-	_check("Escape skips and keeps only statistics", not dialog.visible and app.hall.total_games() == 12 and app.hall.entries[1]["nickname"] == "BOT0")
+	_check("Escape skips, restores restart focus, and keeps only statistics", not dialog.visible and screen._restart_button.has_focus() and app.hall.total_games() == 12 and app.hall.entries[1]["nickname"] == "BOT0")
 	screen.main_menu_requested.emit()
 	await _settle()
 	_check("menu transition keeps stats exactly once", app._current_menu != null and app.hall.total_games() == 12)
@@ -381,13 +438,17 @@ func _test_ui() -> void:
 	var rollover_dialog: HallDialog = screen.get_node("ScoreDialog") as HallDialog
 	var rollover_nickname: LineEdit = rollover_dialog.find_child("Nickname", true, false) as LineEdit
 	var rollover_save: Button = rollover_dialog.find_child("SaveScore", true, false) as Button
+	await _settle()
+	_check("rollover submission opens with keyboard focus", rollover_dialog.visible and rollover_nickname.has_focus())
 	rollover_dialog.save_requested.disconnect(screen._save_score)
 	rollover_dialog.save_requested.connect(screen._save_score.bind(expired_at))
-	rollover_nickname.text = "LATE"
-	rollover_nickname.text_changed.emit(rollover_nickname.text)
+	for index: int in 4:
+		var keys: Array[Key] = [KEY_L, KEY_A, KEY_T, KEY_E]
+		var characters: Array[int] = [108, 97, 116, 101]
+		await _key(keys[index], false, characters[index])
 	app.hall.tick(expired_at)
-	_check("nickname dialog remains saveable after automatic rollover", rollover_dialog.visible and not rollover_save.disabled)
-	rollover_save.pressed.emit()
+	_check("nickname dialog remains saveable after automatic rollover while editing", rollover_dialog.visible and HallOfChaos.normalize_nickname(rollover_nickname.text) == "LATE" and not rollover_save.disabled)
+	await _key(KEY_ENTER)
 	_check("dialog saves after expiration with the new-period rank", not screen.is_modal_open() and "NEW RECORD" in screen._message_label.text and "Score Saved" in screen._message_label.text and app.hall.entries.size() == 1 and app.hall.entries[0]["nickname"] == "LATE" and app.hall.leaderboard_expires_at == expired_at + HallOfChaos.LEADERBOARD_DURATION_SECONDS and app.hall.counts == counts_before_rollover and app.hall.total_games() == 15)
 	app.return_to_main_menu()
 	await _settle()
@@ -533,7 +594,30 @@ func _test_polished_layouts() -> void:
 	dialog.show_hall(hall)
 	await _settle()
 	_check("10 maximum-length nicknames fit", _fits(dialog))
+	var wide_scores: VBoxContainer = dialog._tabs.get_node("Scores") as VBoxContainer
+	var wide_rows_preserve_columns: bool = wide_scores.get_child_count() == 12
+	for row_index: int in range(2, wide_scores.get_child_count()):
+		var cells: HBoxContainer = (wide_scores.get_child(row_index) as PanelContainer).get_child(0) as HBoxContainer
+		var rank_label: Label = cells.get_child(0) as Label
+		var nickname_label: Label = cells.get_child(1) as Label
+		var result_label: Label = cells.get_child(2) as Label
+		var time_label: Label = cells.get_child(3) as Label
+		var entry_index: int = row_index - 2
+		var entry: Dictionary = hall.entries[entry_index]
+		var nickname_width: float = nickname_label.get_theme_font("font").get_string_size(nickname_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, nickname_label.get_theme_font_size("font_size")).x
+		var nickname_rect: Rect2 = nickname_label.get_global_rect()
+		var result_rect: Rect2 = result_label.get_global_rect()
+		var time_rect: Rect2 = time_label.get_global_rect()
+		wide_rows_preserve_columns = wide_rows_preserve_columns and rank_label.text == str(entry_index + 1) and nickname_label.text == "W".repeat(12) and result_label.text == str(entry["outcome"]).replace("_", " ") and time_label.text == RoundResult.format_time(entry["elapsed_tenths"], true) and nickname_width <= nickname_rect.size.x and nickname_label.autowrap_mode == TextServer.AUTOWRAP_OFF and not nickname_rect.intersects(result_rect) and not result_rect.intersects(time_rect)
+	_check("all 10 twelve-wide names fit without wrapping or disturbing rank/result/time columns", wide_rows_preserve_columns)
 	await _snapshot("leaderboard-long-nicknames")
+	for resolution: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		root.size = resolution
+		await _settle()
+		_check("10 wide-name rows fit at %s" % resolution, _fits(dialog) and wide_rows_preserve_columns)
+		await _snapshot("leaderboard-long-nicknames-%d" % resolution.x)
+	root.size = Vector2i(960, 540)
+	await _settle()
 	hall.entries.clear()
 	_fixture_scores(hall, 10, false)
 	dialog.show_hall(hall)
@@ -647,7 +731,7 @@ func _fixture_scores(hall: HallOfChaos, count: int, long_names: bool) -> void:
 		var names: Array[String] = ["KAZ", "BOT", "GHOST", "STATIC", "PIXEL", "ROUTER", "CACHE", "PATCH", "BYTE", "GLITCH"]
 		@warning_ignore("integer_division")
 		var category: String = categories[mini(index / 3, 2)]
-		var nickname: String = "WWWWWWW%d" % index if long_names else names[index]
+		var nickname: String = "W".repeat(12) if long_names else names[index]
 		hall.entries.append({"nickname": nickname, "outcome": category, "elapsed_tenths": 846 + index * 75})
 
 
@@ -680,13 +764,13 @@ func _check(label: String, passed: bool) -> void:
 	print("%s | %s" % ["PASS" if passed else "FAIL", label])
 
 
-func _key(code: Key, maintenance: bool = false, character: int = 0) -> void:
+func _key(code: Key, maintenance: bool = false, character: int = 0, shift: bool = false) -> void:
 	var key: InputEventKey = InputEventKey.new()
 	key.keycode = code
 	key.physical_keycode = code
 	key.unicode = character
 	key.ctrl_pressed = maintenance
-	key.shift_pressed = maintenance
+	key.shift_pressed = maintenance or shift
 	key.pressed = true
 	Input.parse_input_event(key)
 	await process_frame

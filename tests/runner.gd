@@ -6473,6 +6473,26 @@ func _test_muted_noise() -> void:
 
 
 func _test_audio_events() -> void:
+	var music_bus: int = AudioServer.get_bus_index(&"Music")
+	var sfx_bus: int = AudioServer.get_bus_index(&"SFX")
+	var music_was_muted: bool = AudioServer.is_bus_mute(music_bus)
+	var sfx_was_muted: bool = AudioServer.is_bus_mute(sfx_bus)
+	var router_audio: AudioController = AudioController.new()
+	router_audio.settings = AudioSettingsStore.new(_test_storage.path_join("router-gain.cfg"))
+	root.add_child(router_audio)
+	await process_frame
+	_check_bool("router dial-up remains on the dedicated Secret SFX player", router_audio._secret_player.stream == router_audio._cues[AudioController.Cue.SECRET] and router_audio._secret_player.bus == &"SFX", true)
+	_check_float("router dial-up linear gain is 90%", db_to_linear(router_audio._secret_player.volume_db), 0.9, 0.0001)
+	var other_sfx_gains_unchanged: bool = router_audio._effects.all(func(player: AudioStreamPlayer) -> bool: return is_zero_approx(player.volume_db)) and is_equal_approx(router_audio._reaction_player.volume_db, -14.0)
+	_check_bool("other SFX channels retain their existing gain", other_sfx_gains_unchanged, true)
+	router_audio.unlock_playback()
+	router_audio.play_cue(AudioController.Cue.SECRET)
+	_check_bool("router Secret plays only through its dedicated player", router_audio._secret_player.playing and router_audio._effects.all(func(player: AudioStreamPlayer) -> bool: return not player.playing), true)
+	router_audio.stop_secret_cue()
+	router_audio.queue_free()
+	await process_frame
+	AudioServer.set_bus_mute(music_bus, music_was_muted)
+	AudioServer.set_bus_mute(sfx_bus, sfx_was_muted)
 	var round: RoundController = ROUND_SCENE.instantiate() as RoundController
 	var device: Device = await _prepare_round_at_device(round)
 	var cues: Array[AudioController.Cue] = []

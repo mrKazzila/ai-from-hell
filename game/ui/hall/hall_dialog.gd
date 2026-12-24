@@ -27,6 +27,7 @@ var _countdown_waiting: Label
 var _score_rows: VBoxContainer
 var _nickname: LineEdit
 var _save: Button
+var _skip: Button
 var _feedback: Label
 var _hall: HallOfChaos
 var _result: RoundResult
@@ -209,26 +210,31 @@ func show_submission(hall: HallOfChaos, result: RoundResult, rank: int) -> void:
 	_add_label(_contents, "Enter nickname", 16, CYAN)
 	_nickname = LineEdit.new()
 	_nickname.name = "Nickname"
-	_nickname.placeholder_text = "3–8 letters or digits"
+	_nickname.placeholder_text = "%d–%d letters or digits" % [HallOfChaos.MIN_NICKNAME_LENGTH, HallOfChaos.MAX_NICKNAME_LENGTH]
 	_nickname.custom_minimum_size.y = 38
 	_contents.add_child(_nickname)
-	_feedback = _add_label(_contents, "Use ASCII letters and digits.", 15, MUTED)
+	_feedback = _add_label(_contents, _nickname_validation_message(), 15, MUTED)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	_contents.add_child(buttons)
 	_save = _add_button(buttons, "Save Score", _try_save)
 	_save.name = "SaveScore"
 	_save.disabled = true
-	_add_button(buttons, "Skip", close_requested.emit).name = "SkipScore"
+	_save.focus_mode = Control.FOCUS_NONE
+	_skip = _add_button(buttons, "Skip", close_requested.emit)
+	_skip.name = "SkipScore"
 	_nickname.text_changed.connect(_update_nickname)
+	_update_submission_focus()
 	show()
-	_nickname.grab_focus()
+	call_deferred("_focus_nickname")
 
 
 func _update_nickname(value: String) -> void:
 	var normalized: String = HallOfChaos.normalize_nickname(value)
 	_save.disabled = normalized.is_empty()
-	_feedback.text = "Use 3–8 ASCII letters or digits." if _save.disabled else ""
+	_save.focus_mode = Control.FOCUS_NONE if _save.disabled else Control.FOCUS_ALL
+	_feedback.text = _nickname_validation_message() if _save.disabled else ""
+	_update_submission_focus()
 	if _save.disabled:
 		return
 	var category: String = HallOfChaos.win_category(_result.outcome)
@@ -244,6 +250,27 @@ func _update_nickname(value: String) -> void:
 			_feedback.text = "NICKNAME BEST  %s%s" % [RoundResult.format_time(previous, true), comparison]
 			return
 	_feedback.text = "No saved time for this nickname in this category."
+
+
+func _update_submission_focus() -> void:
+	if _nickname == null or _save == null or _skip == null:
+		return
+	var save_available: bool = not _save.disabled
+	_nickname.focus_next = _nickname.get_path_to(_save if save_available else _skip)
+	_nickname.focus_previous = _nickname.get_path_to(_skip)
+	_save.focus_next = _save.get_path_to(_skip)
+	_save.focus_previous = _save.get_path_to(_nickname)
+	_skip.focus_next = _skip.get_path_to(_nickname)
+	_skip.focus_previous = _skip.get_path_to(_save if save_available else _nickname)
+
+
+func _focus_nickname() -> void:
+	if visible and _result != null and is_instance_valid(_nickname) and _nickname.is_inside_tree():
+		_nickname.grab_focus()
+
+
+func _nickname_validation_message() -> String:
+	return "Use %d–%d ASCII letters or digits." % [HallOfChaos.MIN_NICKNAME_LENGTH, HallOfChaos.MAX_NICKNAME_LENGTH]
 
 
 func _try_save() -> void:
@@ -309,6 +336,10 @@ func _clear() -> void:
 	_countdown = null
 	_countdown_waiting = null
 	_score_rows = null
+	_nickname = null
+	_save = null
+	_skip = null
+	_feedback = null
 	_tab_buttons.clear()
 	for child: Node in _contents.get_children():
 		_contents.remove_child(child)
@@ -428,7 +459,7 @@ func _add_score_row(parent: VBoxContainer, cells: Array[String], rank: int, resu
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
-	var widths: Array[int] = [32, 116, 144, 84]
+	var widths: Array[int] = [32, 210, 144, 84]
 	var colors: Array[Color] = [rank_color, Color.WHITE, result_color, Color.WHITE]
 	for index: int in cells.size():
 		var label: Label = _add_label(row, cells[index], 14 if rank < 0 else 16, MUTED if rank < 0 else colors[index])

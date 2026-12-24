@@ -2,6 +2,8 @@ extends RefCounted
 class_name HallOfChaos
 
 const LIMIT: int = 10
+const MIN_NICKNAME_LENGTH: int = 3
+const MAX_NICKNAME_LENGTH: int = 12
 const MAX_COUNT: int = 1000000000
 const MAX_TIME: int = 3600
 const LEADERBOARD_DURATION_SECONDS: int = 10800
@@ -206,7 +208,7 @@ func _insert(entry: Dictionary) -> void:
 
 static func normalize_nickname(value: String) -> String:
 	var trimmed: String = value.strip_edges()
-	if trimmed.length() < 3 or trimmed.length() > 8:
+	if trimmed.length() < MIN_NICKNAME_LENGTH or trimmed.length() > MAX_NICKNAME_LENGTH:
 		return ""
 	for index: int in trimmed.length():
 		var code: int = trimmed.unicode_at(index)

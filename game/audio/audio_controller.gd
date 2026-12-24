@@ -3,6 +3,7 @@ class_name AudioController
 
 const ADAPTIVE_MUSIC = preload("res://game/audio/adaptive_music.gd")
 const MUSIC: AudioStream = ADAPTIVE_MUSIC.BASE
+const ROUTER_SECRET_GAIN: float = 0.9
 
 enum Cue { INTERACTION, SABOTAGE, DETECTION, MIMIC_ENTER, MIMIC_EXIT, BERSERK, WIN, LOSS, SECRET, PUZZLED, GRUMBLE }
 
@@ -32,6 +33,7 @@ func _ready() -> void:
 		_effects.append(player)
 	_secret_player = AudioStreamPlayer.new()
 	_secret_player.bus = &"SFX"
+	_secret_player.volume_db = linear_to_db(ROUTER_SECRET_GAIN)
 	_secret_player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_secret_player)
 	_reaction_player = AudioStreamPlayer.new()
