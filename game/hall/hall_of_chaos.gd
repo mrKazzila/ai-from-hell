@@ -20,7 +20,6 @@ var counts: Dictionary = {REGULAR: 0, SECRET: 0, PERFECT: 0, DEFEAT: 0}
 var leaderboard_expires_at: int = 0
 var _store: HallStore
 var _pending_result: RoundResult
-var _pending_period_expires_at: int = 0
 var _recorded: Array[WeakRef] = []
 
 
@@ -83,7 +82,6 @@ func record_round(result: RoundResult, now_unix: int = -1) -> void:
 	if leaderboard_expires_at == 0 and current_time >= 0:
 		leaderboard_expires_at = current_time + LEADERBOARD_DURATION_SECONDS
 	_pending_result = result if current_time >= 0 and leaderboard_expires_at > 0 and category != DEFEAT and rank_for(result, current_time) > 0 else null
-	_pending_period_expires_at = leaderboard_expires_at if _pending_result != null else 0
 	_store.write(entries, counts, leaderboard_expires_at)
 	leaderboard_changed.emit()
 
@@ -106,7 +104,6 @@ func rank_for(result: RoundResult, now_unix: int = -1) -> int:
 func skip(result: RoundResult) -> void:
 	if result == _pending_result:
 		_pending_result = null
-		_pending_period_expires_at = 0
 
 
 func submit(result: RoundResult, raw_nickname: String, now_unix: int = -1) -> Dictionary:
@@ -117,15 +114,12 @@ func submit(result: RoundResult, raw_nickname: String, now_unix: int = -1) -> Di
 	var nickname: String = normalize_nickname(raw_nickname)
 	if result == null or result != _pending_result or nickname.is_empty():
 		return {}
-	if _pending_period_expires_at > 0 and current_time >= _pending_period_expires_at:
-		_pending_result = null
-		_pending_period_expires_at = 0
-		return {"expired": true}
 	var rank: int = rank_for(result, current_time)
 	if rank == 0:
 		return {}
+	if leaderboard_expires_at == 0:
+		leaderboard_expires_at = current_time + LEADERBOARD_DURATION_SECONDS
 	_pending_result = null
-	_pending_period_expires_at = 0
 	_insert({"nickname": nickname, "outcome": win_category(result.outcome), "elapsed_tenths": result.elapsed_tenths()})
 	var persisted: bool = _store.write(entries, counts, leaderboard_expires_at) == OK
 	leaderboard_changed.emit()
@@ -174,7 +168,6 @@ func reset() -> Error:
 		for category: String in counts:
 			counts[category] = 0
 		_pending_result = null
-		_pending_period_expires_at = 0
 		leaderboard_changed.emit()
 		countdown_updated.emit()
 	return error

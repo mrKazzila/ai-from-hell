@@ -40,6 +40,10 @@ The runner reports actual/expected values and exits nonzero on failure.
 ```bash
 # Case-insensitive group-name filter; no matches exits nonzero
 godot --headless --path . --script res://tests/runner.gd -- audio
+# Pending leaderboard result rollover, including persistence after reload
+godot --headless --path . --script res://tests/hall_rollover_regression.gd
+# Hall model and dialog/menu integration review
+godot --headless --path . --script res://tests/hall_of_chaos_review.gd
 # Menu, HUD and all result layouts at three resolutions
 godot --headless --path . --script res://tests/ui_preview.gd
 # Screenshots require a graphical session
@@ -48,8 +52,10 @@ godot --path . --script res://tests/ui_preview.gd -- --capture
 godot --headless --path . --script res://tests/bake_navigation.gd
 ```
 
-Tests use separate settings files and controlled counters. Inspect actual/expected
-output and the final failure count. UI screenshots go to `build/ui_review/`.
+Tests use separate settings files and controlled counters. Hall rollover checks
+inject Unix timestamps, so boundary and delayed-save behavior does not wait in
+real time. Inspect actual/expected output and the final failure count. UI
+screenshots go to `build/ui_review/`.
 The music generator and preview tools in `tools/` are reusable engineering sources;
 they are not runtime dependencies. Keep test fixtures out of release exports.
 

@@ -26,6 +26,7 @@ func _run() -> void:
 	_test_countdown_badge()
 	if "--layout-only" not in OS.get_cmdline_user_args():
 		_test_rotation()
+		_test_pending_rollover()
 		_test_model()
 		_test_persistence()
 		await _test_ui()
@@ -116,10 +117,62 @@ func _test_rotation() -> void:
 	var late_result: RoundResult = _round(PERFECT, 10.0)
 	late_entry.record_round(late_result, 100000)
 	var late_submit: Dictionary = late_entry.submit(late_result, "LATE", 110800)
-	_check("name submitted after completion period expires is rejected", late_submit.get("expired", false) and late_entry.entries.is_empty() and late_entry.total_games() == 1)
+	_check("result submitted exactly at expiry starts a fresh period", late_submit.get("rank") == 1 and late_entry.leaderboard_expires_at == 121600 and late_entry.entries[0]["nickname"] == "LATE")
 	var next_period_result: RoundResult = _round(REGULAR, 11.0)
 	late_entry.record_round(next_period_result, 110800)
-	_check("expired pending result cannot enter the next period", late_entry.submit(late_result, "LATE", 110800).is_empty() and late_entry.submit(next_period_result, "NEXT", 110800).get("rank") == 1)
+	_check("repeat save is rejected and later scores use the active period", late_entry.submit(late_result, "LATE", 110800).is_empty() and late_entry.submit(next_period_result, "NEXT", 110800).get("rank") == 2)
+
+
+func _test_pending_rollover() -> void:
+	var before_expiry: HallOfChaos = _hall("pending-before-expiry.json")
+	before_expiry.load_data(1000)
+	var before_result: RoundResult = _round(PERFECT, 10.0)
+	before_expiry.record_round(before_result, 1000)
+	var before_saved: Dictionary = before_expiry.submit(before_result, "EARLY", 11799)
+	_check("pending result saves before the old boundary", before_saved.get("rank") == 1 and before_expiry.leaderboard_expires_at == 11800 and before_expiry.total_games() == 1)
+
+	var at_boundary: HallOfChaos = _hall("pending-at-boundary.json")
+	at_boundary.load_data(2000)
+	var boundary_result: RoundResult = _round(PERFECT, 10.0)
+	at_boundary.record_round(boundary_result, 2000)
+	at_boundary.tick(12800)
+	var boundary_saved: Dictionary = at_boundary.submit(boundary_result, "BOUND", 12800)
+	_check("tick expiry keeps the open-dialog result claimable at the boundary", boundary_saved.get("rank") == 1 and at_boundary.entries.size() == 1 and at_boundary.entries[0]["nickname"] == "BOUND" and at_boundary.leaderboard_expires_at == 23600 and at_boundary.total_games() == 1)
+
+	var after_expiry: HallOfChaos = _hall("pending-after-expiry.json")
+	after_expiry.load_data(3000)
+	var late_result: RoundResult = _round(PERFECT, 10.0)
+	after_expiry.record_round(late_result, 3000)
+	_check("refresh expires the old period without losing Booth Stats", after_expiry.refresh_expiration(13800) and after_expiry.entries.is_empty() and after_expiry.leaderboard_expires_at == 0 and after_expiry.total_games() == 1)
+	_check("invalid nickname cannot start a period", after_expiry.submit(late_result, "BAD!", 13859).is_empty() and after_expiry.leaderboard_expires_at == 0)
+	var late_saved: Dictionary = after_expiry.submit(late_result, "LATER", 13860)
+	var restored: HallOfChaos = _hall("pending-after-expiry.json")
+	restored.load_data(13860)
+	_check("late valid save starts and restores a full period", late_saved.get("rank") == 1 and restored.entries.size() == 1 and restored.entries[0]["nickname"] == "LATER" and restored.leaderboard_expires_at == 24660 and restored.total_games() == 1)
+
+	var reranked: HallOfChaos = _hall("pending-reranked.json")
+	reranked.load_data(4000)
+	var reranked_result: RoundResult = _round(PERFECT, 10.0)
+	reranked.record_round(reranked_result, 4000)
+	reranked.refresh_expiration(14800)
+	reranked.entries.append({"nickname": "NEW", "outcome": HallOfChaos.PERFECT, "elapsed_tenths": 90})
+	reranked.leaderboard_expires_at = 25600
+	var reranked_saved: Dictionary = reranked.submit(reranked_result, "PENDING", 14803)
+	_check("pending result reranks against an already active new period", reranked_saved.get("rank") == 2 and reranked.entries[0]["nickname"] == "NEW" and reranked.entries[1]["nickname"] == "PENDING" and reranked.leaderboard_expires_at == 25600 and reranked.total_games() == 1)
+
+	var skipped: HallOfChaos = _hall("pending-skipped.json")
+	skipped.load_data(5000)
+	var skipped_result: RoundResult = _round(PERFECT, 10.0)
+	skipped.record_round(skipped_result, 5000)
+	skipped.tick(15800)
+	skipped.skip(skipped_result)
+	_check("skipping after expiry permanently invalidates the pending result", skipped.submit(skipped_result, "SKIP", 15801).is_empty() and skipped.leaderboard_expires_at == 0 and skipped.total_games() == 1)
+
+	var reset: HallOfChaos = _hall("pending-reset.json")
+	reset.load_data(6000)
+	var reset_result: RoundResult = _round(PERFECT, 10.0)
+	reset.record_round(reset_result, 6000)
+	_check("explicit reset invalidates pending submission", reset.reset() == OK and reset.submit(reset_result, "RESET", 16800).is_empty() and reset.entries.is_empty() and reset.leaderboard_expires_at == 0 and reset.total_games() == 0)
 
 
 func _test_countdown_badge() -> void:
@@ -324,13 +377,36 @@ func _test_ui() -> void:
 	_finish_perfect(app._current_round)
 	screen = app._current_round.get_node("Interface/ResultScreen") as ResultScreen
 	var expired_at: int = app.hall.leaderboard_expires_at
-	screen._save_score("LATE", expired_at)
-	_check("late name entry explains that the game still counts", not screen.is_modal_open() and screen._message_label.text == "Leaderboard refreshed. Your game still counts!" and app.hall.total_games() == 15 and app.hall.entries.is_empty())
+	var counts_before_rollover: Dictionary = app.hall.counts.duplicate(true)
+	var rollover_dialog: HallDialog = screen.get_node("ScoreDialog") as HallDialog
+	var rollover_nickname: LineEdit = rollover_dialog.find_child("Nickname", true, false) as LineEdit
+	var rollover_save: Button = rollover_dialog.find_child("SaveScore", true, false) as Button
+	rollover_dialog.save_requested.disconnect(screen._save_score)
+	rollover_dialog.save_requested.connect(screen._save_score.bind(expired_at))
+	rollover_nickname.text = "LATE"
+	rollover_nickname.text_changed.emit(rollover_nickname.text)
+	app.hall.tick(expired_at)
+	_check("nickname dialog remains saveable after automatic rollover", rollover_dialog.visible and not rollover_save.disabled)
+	rollover_save.pressed.emit()
+	_check("dialog saves after expiration with the new-period rank", not screen.is_modal_open() and "NEW RECORD" in screen._message_label.text and "Score Saved" in screen._message_label.text and app.hall.entries.size() == 1 and app.hall.entries[0]["nickname"] == "LATE" and app.hall.leaderboard_expires_at == expired_at + HallOfChaos.LEADERBOARD_DURATION_SECONDS and app.hall.counts == counts_before_rollover and app.hall.total_games() == 15)
 	app.return_to_main_menu()
 	await _settle()
-	_check("expired result returns to menu without losing Booth Stats", app._current_menu != null and app.hall.total_games() == 15)
+	_check("saved rollover result returns to menu without losing Booth Stats", app._current_menu != null and app.hall.total_games() == 15)
 	menu = app._current_menu
 	(menu.get_node("MenuContent/HallButton") as Button).pressed.emit()
+	await _settle()
+	var rollover_hall: HallDialog = menu.get_node("HallDialog") as HallDialog
+	var displays_rollover_result: bool = false
+	if rollover_hall._score_rows.get_child_count() > 2:
+		var visible_row: PanelContainer = rollover_hall._score_rows.get_child(2) as PanelContainer
+		if visible_row != null:
+			var visible_cells: HBoxContainer = visible_row.get_child(0) as HBoxContainer
+			displays_rollover_result = (visible_cells.get_child(0) as Label).text == "1" and (visible_cells.get_child(1) as Label).text == "LATE"
+	_check("main-menu Hall displays the newly saved first-place result", rollover_hall.visible and displays_rollover_result)
+	rollover_hall._tab_buttons[1].pressed.emit()
+	await _settle()
+	var rollover_stats: ProgressBar = rollover_hall.find_child("WinRate", true, false) as ProgressBar
+	_check("main-menu Booth Stats retain all counted rounds after rollover", rollover_stats.max_value == 15.0 and app.hall.counts == counts_before_rollover)
 	await _key(KEY_BACKSPACE, true)
 	(menu.find_child("ConfirmReset", true, false) as Button).pressed.emit()
 	_check("confirmed maintenance reset clears the stored Hall", app.hall.total_games() == 0 and app.hall.entries.is_empty() and not FileAccess.file_exists(_temp.path_join("ui.json")))

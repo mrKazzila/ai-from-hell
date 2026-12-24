@@ -215,6 +215,7 @@ The secret catalog entry is `Dial Up`, Router, study, +15%, no gameplay noise, a
 - [ ] AC-09.4. Two victory outcomes have distinct titles and messages from GDD §11.1. Three loss outcomes distinguish their cause and show `Agent privileges revoked. Autonomous actions disabled.`
 - [ ] AC-09.5. Audio settings apply immediately and independently in the main and pause menus. They persist after restart, return to menu, and reopening in the same browser with local storage available.
 - [ ] AC-09.6. A new player can learn the controls and recognize the final goal from visual cues without help from the project owner.
+- [ ] AC-09.7. A qualifying result remains claimable while its nickname dialog is open through automatic leaderboard expiry. Old entries expire and Booth Stats persist; Save Score reranks against the current Top 10 and starts a new three-hour period only after a valid qualifying save when none is active. Invalid nicknames, Skip, repeated saves, explicit reset, and round replacement cannot create stale or duplicate entries.
 
 ### MVP-10. Presentation
 
@@ -250,6 +251,7 @@ Run these scenarios on an integrated build. Verify deterministic rules and bound
 | E2E-11 | After each of the six outcomes, start a new round or return to the main menu | Fresh initial gameplay state with audio settings retained |
 | E2E-12 | Disable Sound Effects and perform a noisy sabotage | The player hears no sound and the NPC reacts according to the game rules |
 | E2E-13 | Open the published version on itch.io and play a full round | The game launches, responds to controls, and finishes the round in the browser |
+| E2E-14 | Keep a qualifying nickname dialog open through automatic leaderboard expiry, save, return to the menu, and open Hall of Chaos | Old entries are gone, Booth Stats are preserved, and the result appears at its recalculated rank in a new three-hour period |
 
 ## 7. Balance and Playtesting
 

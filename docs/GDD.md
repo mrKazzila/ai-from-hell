@@ -580,3 +580,5 @@ Thoughts are limited to safe Work, Patrol, and on-site breaks. They stay hidden 
 ## Hall of Chaos
 
 The main menu opens the local TOP 10 and Booth Stats. The Hall orders successful runs by victory category (Perfect, Secret, then regular AI victory), then by active gameplay time rounded to tenths. Earlier saved entries win ties. Qualifying players can save with a 3–8 character ASCII alphanumeric nickname or skip. The same nickname can appear on multiple entries. Booth Stats counts every completed round, including defeats and skipped submissions.
+
+The leaderboard automatically expires every three hours: expiry clears saved entries and the active deadline but preserves Booth Stats. A qualifying result remains claimable while its nickname dialog is open, even if the old period expires. Saving recalculates its rank against the current TOP 10; if no period is active, a successful qualifying save starts a new three-hour period. Invalid nicknames do not start a period. Skip, an explicit Booth Data reset, or replacing the round invalidates the pending submission.

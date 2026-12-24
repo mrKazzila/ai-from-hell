@@ -102,10 +102,6 @@ func _save_score(nickname: String, now_unix: int = -1) -> void:
 	var saved: Dictionary = _hall.submit(_offered_result, nickname, now_unix)
 	if saved.is_empty():
 		return
-	if saved.get("expired", false):
-		_message_label.text = "Leaderboard refreshed. Your game still counts!"
-		_close_score()
-		return
 	var rank: int = saved["rank"]
 	var placement: String = "NEW RECORD" if rank == 1 else "YOUR RANK  #%d" % rank
 	var status: String = "Score Saved" if saved["persisted"] else "Score kept for this session"
