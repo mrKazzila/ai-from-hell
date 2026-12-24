@@ -1,7 +1,7 @@
 [group('quality')]
 [doc('Run the native Godot test suite')]
 test: import-assets
-    {{quote(godot_bin)}} --headless --path . --script res://tests/runner.gd
+    @{{quote(godot_bin)}} --headless --path . --script res://tests/runner.gd
 
 [group('quality')]
 [doc('Run one native test group, for example: just test-group audio')]

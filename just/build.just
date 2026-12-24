@@ -11,7 +11,7 @@ check-godot:
 [group('build')]
 [doc('Import project assets with the pinned Godot editor')]
 import-assets: check-godot
-    {{quote(godot_bin)}} --headless --path . --editor --import
+    @{{quote(godot_bin)}} --headless --path . --editor --import
 
 [group('build')]
 [doc('Export the release Web build to build/web')]
